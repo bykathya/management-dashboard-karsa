@@ -65,7 +65,7 @@ export const login = async (req, res) => {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      // Tanpa maxAge (29 Nov 2026): cookie sesi, hilang saat browser ditutup. Masa berlaku token tetap 7 hari.
     })
 
     return res.json({
