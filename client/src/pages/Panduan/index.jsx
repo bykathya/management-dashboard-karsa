@@ -25,7 +25,7 @@ const PANDUAN = {
     ['Kapan saja', 'Di web kerja harian', [['Baca SOP & pengumuman', 'Menu SOP & Aturan, Info & Kalender', K], ['Lengkapi Profil saya', 'Bio tampil di kartu Tim', K]]],
   ],
   Talent: [
-    ['Tiap hari', 'Di web kerja harian', [['Kerjakan order yang diberikan', 'Lihat Daily Sheet › Order Progress', K], ['Catat lembur bila ada', 'Disetujui koordinator', K]]],
+    ['Tiap hari', 'Di web kerja harian', [['Kerjakan order yang diberikan', 'Dari koordinator atau admin', K], ['Lembur? Laporkan ke koordinator', 'Koordinator yang mencatat dan menyetujui', K]]],
     ['Tiap bulan', 'Di web kerja harian', [['Tulis Manifest', 'Sebelum tanggal 1', K], ['Lihat Slip saya', 'Setelah gaji difinalkan', K]]],
     ['Kapan saja', 'Di web kerja harian', [['Lengkapi Profil saya', 'Bio, keahlian, Instagram', K], ['Baca SOP, pengumuman & kalender', 'Menu SOP & Aturan, Info & Kalender', K]]],
   ],
