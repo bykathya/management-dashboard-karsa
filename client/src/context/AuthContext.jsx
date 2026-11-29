@@ -1,4 +1,9 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+
+const TANDA_SESI = 'karsa-sesi-tab'
+const adaSesiTab   = () => { try { return sessionStorage.getItem(TANDA_SESI) === '1' } catch { return true } }
+const tandaiSesiTab = () => { try { sessionStorage.setItem(TANDA_SESI, '1') } catch {} }
+const hapusSesiTab  = () => { try { sessionStorage.removeItem(TANDA_SESI) } catch {} }
 import api, { setAccessToken, clearAccessToken } from '../services/api'
 
 const AuthContext = createContext(null)
@@ -10,6 +15,9 @@ export function AuthProvider({ children }) {
   // Saat app load: coba silent refresh via httpOnly cookie
   // Tidak bergantung pada localStorage — token hanya di memory
   useEffect(() => {
+    // Keluar saat web ditutup (29 Nov 2026, permintaan Kepala Circle): sesi hanya dipulihkan di tab yang sama
+    // (tanda di sessionStorage, hilang saat tab/aplikasi ditutup). Tab baru → halaman masuk.
+    if (!adaSesiTab()) { clearAccessToken(); setUser(null); setLoading(false); return }
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 8000)
 
@@ -35,12 +43,14 @@ export function AuthProvider({ children }) {
     const res = await api.post('/api/auth/login', { email, password })
     const { accessToken, user: userData } = res.data.data
     setAccessToken(accessToken)
+    tandaiSesiTab()
     setUser(userData)
     return userData
   }, [])
 
   const logout = useCallback(async () => {
     try { await api.post('/api/auth/logout') } catch {}
+    hapusSesiTab()
     clearAccessToken()
     setUser(null)
   }, [])
