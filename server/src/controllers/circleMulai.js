@@ -60,7 +60,7 @@ async function kesiapanUnit(studioId, hari) {
   const marketerTanpaAkun = marketer.filter(m => !dipegang.has(m.userId)).length
   const kasSiap = status.some(s => s.kasAwalManual != null || s.status === 'DITUTUP')
   const n = ids.length
-  return { akun: akun.length, n, nKerja: idsKerja.length, timOk: terkonfirmasi.length, alur: !!atur?.alurDisetujui, ahli, lembur: aturanLembur?.mode ?? null, targetAda: tAkun + tUnit > 0, marketer: marketer.length, marketerTanpaAkun, itemTetap, kasSiap, telegram, posisi, rekening, rutinBio, thpBio: bio.gaji.filter(g => g.dari === 'Bio' || g.dari === 'slip').length, shuBio: bio.shu > 0, admin: admin.length, adminBerakun: admin.filter(a => a.akunIds.length).length, profil }
+  return { akun: akun.length, n, nKerja: idsKerja.length, timOk: terkonfirmasi.length, alur: !!atur?.alurDisetujui, ahli, lembur: aturanLembur?.mode ?? null, targetAda: tAkun + tUnit > 0, marketer: marketer.length, marketerTanpaAkun, itemTetap, kasSiap, telegram, posisi, rekening, rutinBio, thpBio: bio.gaji.filter(g => g.dari === 'FF' || g.dari === 'Bio' || g.dari === 'slip').length, shuBio: bio.shu > 0, admin: admin.length, adminBerakun: admin.filter(a => a.akunIds.length).length, profil }
 }
 
 // "Mulai di sini" pribadi (11 Nov 2026) — marketer & talent. `disarankan` = kebiasaan harian yang dicentang dari datanya SENDIRI;
@@ -98,10 +98,11 @@ export const getMulai = wrap(async (req, res) => {
     langkah('akun', 'Isi akun jualan', 'Akun tempat studio berjualan (Fiverr, Etsy, VGen, Instagram, dll.). Setiap pemasukan wajib memilih akunnya, jadi isi minimal satu. Tiap akun: platform, nama akun, dan potongan platform (boleh 0%).', 'akun', k.akun > 0, k.akun > 0 ? `${k.akun} akun` : 'belum ada akun'),
   ]
   const disarankan = [
-    langkah('bio', 'Lengkapi Bio studio (web pusat)', 'Web kerja membaca Bio studio dari web pusat: THP tiap anggota (jadi gaji di Tutup bulan), rekening bank (kas per rekening), dan pengeluaran rutin. Isi sekali di web pusat → Bio studio, tidak perlu diketik ulang di sini.', 'buku', k.thpBio > 0 && k.rekening > 0, `${k.thpBio} orang ber-THP · ${k.rekening} rekening · ${k.rutinBio} pengeluaran rutin`, { tombol: 'Lihat hasilnya' }),
+    // Karsa (30 Nov 2026): THP dari Financial Forecasting, rekening dari Detail Kas + Ekuitas (bukan lagi Bio studio).
+    langkah('bio', 'Isi THP dan rekening di web pusat', 'Web kerja membaca dua hal dari web pusat. THP tiap anggota diisi di Financial Forecasting (kotak Tim Internal & Tunjangan, pos Gaji, Makan, Transport, Komunikasi) dan dipakai di Penggajian dan Tutup bulan. Rekening bank ditambahkan di Detail Kas + Ekuitas, supaya kas terlihat per rekening. Isi sekali di web pusat, tidak perlu diketik ulang di sini.', 'buku', k.thpBio > 0 && k.rekening > 0, `${k.thpBio} orang ber-THP · ${k.rekening} rekening`, { tombol: 'Lihat hasilnya' }),
     langkah('buku', 'Saldo awal kas', k.rekening > 0
-      ? 'Sekali di bulan pertama: Tutup bulan → Kas per rekening → Atur saldo awal → "Isi dari saldo Bio Ekosistem", periksa, lalu Simpan. Bulan berikutnya otomatis dari tutup bulan.'
-      : 'Sekali di bulan pertama: isi kas awal di Tutup bulan → Ringkasan. (Rekening bank belum ada di Bio studio — tambahkan di web pusat supaya kas terlihat per rekening.)',
+      ? 'Sekali di bulan pertama: Tutup bulan → Kas per rekening → Atur saldo awal → "Isi dari saldo web pusat", periksa, lalu Simpan. Bulan berikutnya otomatis dari tutup bulan.'
+      : 'Sekali di bulan pertama: isi kas awal di Tutup bulan → Ringkasan. (Rekening bank belum ada. Tambahkan di web pusat, menu Detail Kas + Ekuitas, supaya kas terlihat per rekening.)',
       'buku', k.kasSiap, k.kasSiap ? 'saldo awal sudah diisi' : 'saldo awal belum diisi'),
     langkah('gaji', 'Penggajian bulan ini', 'Sekali di awal: Atur rincian. Tiap bulan: Siapkan slip → isi bonus/potongan → Finalkan → Tandai dibayar. Anggota melihat slipnya di "Slip saya" setelah final. Honor mentor juga diatur di sini.', 'gaji', slipBulanIni > 0, slipBulanIni > 0 ? `${slipBulanIni} slip bulan ini` : 'slip bulan ini belum disiapkan'),
     langkah('target', 'Target omset bulan ini', 'Supaya Progres Omset bisa menunjukkan pencapaian. Diisi Koordinator di Progres Omset → Atur target.', 'penjualan', k.targetAda, k.targetAda ? 'sudah ada' : 'belum ada target bulan ini'),
