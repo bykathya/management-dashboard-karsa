@@ -294,7 +294,7 @@ async function hitungPerforma(studioId, bulanKunci) {
     lembur: lembur.map(l => ({ ...l, nama: orang.get(l.userId)?.nama ?? '—', durasiJam: l.menit ? r2(l.menit / 60) : null })),
     anggota: [...orang.values()].map(u => ({ id: u.id, nama: u.nama })).sort((a, b) => a.nama.localeCompare(b.nama, 'id')),
     akun: akun.map(a => ({ id: a.id, nama: a.namaAkun, platform: a.platform })),
-    modeLembur: aturan?.mode ?? null,
+    modeLembur: aturan?.mode ?? 'PER_PROYEK', // Karsa: bawaan lembur = fee pekerjaan (30 Nov 2026)
   }
 }
 
