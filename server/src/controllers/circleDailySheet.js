@@ -390,3 +390,29 @@ export const catatLembur = async (req, res) => {
     return res.status(201).json({ success: true, data: { id: l.id } })
   } catch { return gagal(res, 500, 'Gagal mencatat lembur') }
 }
+
+// GET /api/circle/daily-sheet/order-saya?studioId (Karsa, 30 Nov 2026): order Daily Sheet yang dikerjakan orang ini
+// (Talent 1/2). Untuk semua anggota studio — TANPA nilai uang (Aturan Keras 2). Yang tampil: order yang belum Done,
+// ditambah yang Done dalam 30 hari terakhir.
+export const orderSaya = async (req, res) => {
+  try {
+    const { studioId } = req.query
+    if (!studioId) return gagal(res, 422, 'studioId wajib diisi')
+    if (!(await studioBolehDilihat(req, studioId))) return gagal(res, 403, 'Bukan studio dalam wewenangmu')
+    const sebulan = new Date(Date.now() - 30 * 86400000)
+    const order = await prisma.orderProduksi.findMany({
+      where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, assignments: { some: { userId: req.user.id } },
+        OR: [{ progresSheet: { not: 'DONE' } }, { progresSheet: null, status: { not: 'SELESAI' } }, { tanggalSelesai: { gte: sebulan } }, { tanggalMasuk: { gte: sebulan } }] },
+      select: { id: true, judul: true, klien: true, tanggalMasuk: true, tanggalSelesai: true, deadline: true, progresSheet: true, status: true,
+        akun: { select: { namaAkun: true, platform: true } }, assignments: { select: { user: { select: { nama: true } } } } },
+      orderBy: [{ deadline: 'asc' }, { tanggalMasuk: 'desc' }],
+      take: 200,
+    })
+    const data = order.map(o => ({
+      id: o.id, produk: o.judul, klien: o.klien, akun: o.akun ? `${o.akun.namaAkun} · ${o.akun.platform}` : null,
+      tanggalMasuk: o.tanggalMasuk, deadline: o.deadline, progres: o.progresSheet ?? (o.status === 'SELESAI' ? 'DONE' : o.status === 'MASUK' ? 'WAITLIST' : 'WIP'),
+      tim: o.assignments.map(a => a.user?.nama).filter(Boolean),
+    }))
+    return res.json({ success: true, data })
+  } catch { return gagal(res, 500, 'Gagal memuat order') }
+}

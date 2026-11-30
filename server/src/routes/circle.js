@@ -490,6 +490,7 @@ router.patch('/pemasukan/:id/lunas', authenticate, populateRoles, Pm.aturLunas)
 router.delete('/pemasukan/:id',     authenticate, populateRoles, Pm.hapus)
 // Daily Sheet (Karsa Circle, 27 Nov 2026) — inbox, order progress, lempar kerjaan
 router.get('/daily-sheet',                authenticate, populateRoles, Ds.muat)
+router.get('/daily-sheet/order-saya',     authenticate, populateRoles, Ds.orderSaya) // semua anggota, tanpa uang (30 Nov 2026)
 router.post('/daily-sheet/inbox',         authenticate, populateRoles, Ds.tambahInbox)
 router.patch('/daily-sheet/inbox/:id',    authenticate, populateRoles, Ds.ubahInbox)
 router.delete('/daily-sheet/inbox/:id',   authenticate, populateRoles, Ds.hapusInbox)
