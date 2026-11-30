@@ -88,9 +88,12 @@ export function levelMinimumDashboard() {
   }
   return ROLE_LEVEL[nama]
 }
+// Karsa (30 Nov 2026): ADMIN_FUNGSIONAL yang terikat ke satu STUDIO (tanpa circle/rumah usaha) adalah admin jualan studio
+// (pengelola order di web kerja), bukan admin ekosistem — tidak membuka web pusat.
+export const adminStudio = (r) => r.roleType === 'ADMIN_FUNGSIONAL' && !!r.studioId && !r.circleId && !r.rumahUsahaId
 export function bolehMasukDashboard(roles = []) {
   const min = levelMinimumDashboard()
-  return min == null || bestLevel(roles) <= min
+  return min == null || bestLevel(roles.filter(r => !adminStudio(r))) <= min
 }
 export const PESAN_AKSES_DITUTUP = 'Akses dashboard untuk sementara hanya dibuka untuk Koordinator ke atas. Silakan hubungi koordinator unitmu.'
 
