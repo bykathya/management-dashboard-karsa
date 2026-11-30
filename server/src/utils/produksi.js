@@ -39,7 +39,14 @@ export async function canManageProduksiOrder(userRoles, userId, studioId) {
   const admin = await prisma.produksiAdminMarket.findUnique({
     where: { userId_studioId: { userId, studioId } },
   })
-  return !!admin
+  if (admin) return true
+  // Karsa (30 Nov 2026): Admin studio (ADMIN_FUNGSIONAL di studio ini) otomatis jadi Admin Market studio itu —
+  // menu pengaturan Admin Market (Tim lama) disembunyikan di Karsa. Dicatat sekali supaya daftar admin ikut terisi.
+  if ((userRoles ?? []).some(r => r.roleType === 'ADMIN_FUNGSIONAL' && r.studioId === studioId)) {
+    await prisma.produksiAdminMarket.upsert({ where: { userId_studioId: { userId, studioId } }, update: {}, create: { userId, studioId } }).catch(() => {})
+    return true
+  }
+  return false
 }
 
 // Fase 1 (Fondasi Klien/Talent, 8 Agustus 2026) -- cari KlienProduksi existing (case-insensitive-
