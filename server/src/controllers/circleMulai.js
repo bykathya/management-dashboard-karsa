@@ -98,8 +98,9 @@ export const getMulai = wrap(async (req, res) => {
     langkah('akun', 'Isi akun jualan', 'Akun tempat studio berjualan (Fiverr, Etsy, VGen, Instagram, dll.). Setiap pemasukan wajib memilih akunnya, jadi isi minimal satu. Tiap akun: platform, nama akun, dan potongan platform (boleh 0%).', 'akun', k.akun > 0, k.akun > 0 ? `${k.akun} akun` : 'belum ada akun'),
   ]
   const disarankan = [
-    // Karsa (30 Nov 2026): THP dari Financial Forecasting, rekening dari Detail Kas + Ekuitas (bukan lagi Bio studio).
-    langkah('bio', 'Isi THP dan rekening di web pusat', 'Web kerja membaca dua hal dari web pusat. THP tiap anggota diisi di Financial Forecasting (kotak Tim Internal & Tunjangan, pos Gaji, Makan, Transport, Komunikasi) dan dipakai di Penggajian dan Tutup bulan. Rekening bank ditambahkan di Detail Kas + Ekuitas, supaya kas terlihat per rekening. Isi sekali di web pusat, tidak perlu diketik ulang di sini.', 'buku', k.thpBio > 0 && k.rekening > 0, `${k.thpBio} orang ber-THP · ${k.rekening} rekening`, { tombol: 'Lihat hasilnya' }),
+    // Karsa (30 Nov 2026): THP dan rekening dipisah (permintaan Kepala Circle) — dua hal berbeda yang sama-sama diisi di web pusat.
+    langkah('thp', 'Isi THP tim (web pusat)', 'THP tiap anggota diisi di web pusat, menu Financial Forecasting, kotak Tim Internal & Tunjangan (pos Gaji, Makan, Transport, Komunikasi). Angkanya dipakai di Penggajian dan Tutup bulan, tidak perlu diketik ulang di sini.', 'gaji', k.thpBio > 0, `${k.thpBio} orang ber-THP`, { tombol: 'Lihat Penggajian' }),
+    langkah('rekening', 'Isi rekening dan kas (web pusat)', 'Rekening bank dan saldo kas studio saat ini diisi di web pusat, menu Detail Kas + Ekuitas. Dipakai untuk kas per rekening dan saldo awal di Tutup bulan.', 'buku', k.rekening > 0, `${k.rekening} rekening`, { tombol: 'Lihat hasilnya' }),
     langkah('buku', 'Saldo awal kas', k.rekening > 0
       ? 'Sekali di bulan pertama: Tutup bulan → Kas per rekening → Atur saldo awal → "Isi dari saldo web pusat", periksa, lalu Simpan. Bulan berikutnya otomatis dari tutup bulan.'
       : 'Sekali di bulan pertama: isi kas awal di Tutup bulan → Ringkasan. (Rekening bank belum ada. Tambahkan di web pusat, menu Detail Kas + Ekuitas, supaya kas terlihat per rekening.)',
