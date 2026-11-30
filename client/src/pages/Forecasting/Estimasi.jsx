@@ -120,8 +120,8 @@ export default function Estimasi({ daftarStudio, onNavigate }) {
                         <span style={{ flex: 1, minWidth: 140 }}><input className="ff-nama-kat" defaultValue={k.nama} aria-label="Nama kategori" onBlur={e => e.target.value.trim() && e.target.value !== k.nama && aksi(() => api.put(`/api/ff/kategori/${k.id}`, { nama: e.target.value }))} />
                           <small className="arti">{k.item.length} pos · {k.item.filter(i => i.lunas).length}/{k.item.length} lunas</small></span></h2>
                       <b>{formatRp(jumlah(k.item))}</b>
-                      {k.jenis === 'TIM' && <button type="button" className="kecil" title="Orang baru di HR & Database otomatis ditambahkan dengan pos Gaji, Komisi, Bonus, dll." onClick={() => aksi(() => api.post(`/api/ff/kategori/${k.id}/sync-hr`), true)}>⟳ Sync dari HR</button>}
-                      <button type="button" className="kecil" onClick={() => aksi(() => api.post('/api/ff/item', { kategoriId: k.id }))}>+ Pos</button>
+                      {k.jenis === 'TIM' && <button type="button" className="kecil" title="Tambahkan anggota studio ini (dari HR & Database) yang belum ada di daftar, masing-masing dengan pos Gaji, Komisi, Bonus, Makan, Transport, Komunikasi" onClick={() => aksi(() => api.post(`/api/ff/kategori/${k.id}/sync-hr`), true)}>+ Anggota dari HR</button>}
+                      <button type="button" className="kecil" onClick={() => aksi(() => api.post('/api/ff/item', { kategoriId: k.id }))}>+ Pos lain</button>
                       <span className="urut">
                         <button type="button" disabled={ki === 0} aria-label="Kategori ke atas" onClick={() => aksi(() => api.post(`/api/ff/kategori/${k.id}/geser`, { arah: -1 }))}>↑</button>
                         <button type="button" disabled={ki === d.kategori.length - 1} aria-label="Kategori ke bawah" onClick={() => aksi(() => api.post(`/api/ff/kategori/${k.id}/geser`, { arah: 1 }))}>↓</button>
