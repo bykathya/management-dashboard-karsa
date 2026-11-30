@@ -704,6 +704,8 @@ function SimpleDashboard({ onNavigate }) {
   )
 }
 
+const WIDGET_LAPORAN_OMSET = false // lihat catatan Karsa di bawah
+
 export default function Dashboard({ onNavigate }) {
   const { user }                = useAuth()
   const { data, loading, error } = useApi('/api/dashboard/overview')
@@ -722,7 +724,9 @@ export default function Dashboard({ onNavigate }) {
 
   return (
     <>
-      <OverviewKarsa onNavigate={onNavigate} user={user} belumLapor={weekHitung ? weekHitung.filter(x => !x.sudahLapor).length : 0} />
+      {/* Karsa (30 Nov 2026): Laporan Omset mingguan tidak dipakai (Weekly Report terbentuk otomatis dari Daily Sheet),
+          jadi pesan "belum lapor" dan widget lama yang membaca Laporan Omset disembunyikan. Kode tetap utuh. */}
+      <OverviewKarsa onNavigate={onNavigate} user={user} belumLapor={0} />
       {terbatas && (
         <div style={{ marginBottom: 16, padding: '10px 14px', borderRadius: 14, border: '1.5px solid var(--line)', background: 'var(--bg-card)', color: 'var(--text-secondary)', fontSize: 12.5, lineHeight: 1.5 }}>
           🔒 Semua unit tetap terlihat, tapi angka uangnya hanya terbuka untuk <strong>{data.lingkup.jumlahUnit} unit dalam wilayah perananmu</strong>; selebihnya tampil "—".
@@ -730,6 +734,7 @@ export default function Dashboard({ onNavigate }) {
       )}
       {error && <div className="login-error" style={{ marginBottom: 16 }}>{error}</div>}
 
+      {WIDGET_LAPORAN_OMSET && <>
       <KartuKolaborasi list={data?.kolaborasi} onNavigate={onNavigate} />
 
       {/* Financial Summary */}
@@ -1022,6 +1027,7 @@ export default function Dashboard({ onNavigate }) {
           onNavigate={onNavigate}
         />
       )}
+      </>}
     </>
   )
 }

@@ -136,7 +136,7 @@ export default function MonthlyReport({ canEditReport, setEditReport, onNavigate
             borderColor: copied ? 'var(--green)' : undefined,
           }}
         >
-          {copied ? '✓ Tersalin!' : '📋 Copy Telegram'}
+          {copied ? '✓ Tersalin!' : '📋 Salin teks'}
         </button>
 
         {/* PDF bulanan sekarang satu pintu: Unduh Laporan › Monthly Report (format lama dihapus 13 Okt 2026). */}

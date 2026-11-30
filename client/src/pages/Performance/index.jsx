@@ -87,6 +87,8 @@ function MiniSparkline({ minggu, trend }) {
   )
 }
 
+const WIDGET_LAPORAN_OMSET = false
+
 export default function Performance({ onNavigate }) {
   const [bulan, setBulan] = useState(NOW.getMonth() + 1)
   const [tahun, setTahun] = useState(NOW.getFullYear())
@@ -121,6 +123,9 @@ export default function Performance({ onNavigate }) {
     <>
       <Leaderboard bulan={bulan} tahun={tahun} onPilih={(b, t) => { setBulan(b); setTahun(t) }} onNavigate={onNavigate} />
 
+      {/* Karsa (30 Nov 2026): grafik lama di bawah membaca Laporan Omset mingguan yang tidak diisi di Karsa (selalu kosong).
+          Leaderboard di atas sudah memakai Daily Sheet. Kode tetap utuh. */}
+      {WIDGET_LAPORAN_OMSET && <>
       {error && <div className="login-error" style={{ marginBottom: 16 }}>{error}</div>}
 
       <div style={{ marginBottom: 24 }}>
@@ -444,6 +449,7 @@ export default function Performance({ onNavigate }) {
           </div>
         </div>
       )}
+      </>}
     </>
   )
 }

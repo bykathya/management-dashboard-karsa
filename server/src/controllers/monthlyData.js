@@ -3,6 +3,7 @@ import { STUDIO_DIHITUNG, LAPORAN_DIHITUNG, USER_BUKAN_KOLABORASI_SAJA } from '.
 import { kelolaStudio as canManageStudio } from '../utils/roles.js' // per unit (21 Okt 2026)
 import { getCpmMapForStudiosBulan } from '../utils/cpm.js'
 import { getKasMapForStudios } from '../utils/kas.js'
+import { omsetBulananPerStudio, kunciOmset } from '../utils/dailySheet.js'
 import { lingkupKeuangan, filterStudioId, infoLingkup, samarkan } from '../utils/lingkup.js'
 
 
@@ -192,6 +193,10 @@ export const getMonthlySummary = async (req, res) => {
       for (const r of snapshot) if (r.kasSekarang != null) kasMap[r.studioId] = r.kasSekarang
     }
 
+    // Omset dari Daily Sheet (Karsa, 30 Nov 2026): Laporan Omset tidak diisi di Karsa, jadi Global Revenue Overview
+    // memakai rumus yang sama dengan Weekly/Monthly Report (uang masuk: lunas, DP, tip).
+    const kursOmset = (await prisma.weeklyReport.findFirst({ where: { kurs: { gt: 0 } }, orderBy: { periodeAwal: 'desc' }, select: { kurs: true } }))?.kurs ?? 17000
+    const omsetDs = await omsetBulananPerStudio(prisma, studios.filter(s => lingkup.boleh(s.id)).map(s => s.id), kursOmset)
     let totalKas = 0, totalOmsetIdr = 0, totalOmsetUsd = 0, totalCpm = 0, totalEkuitas = 0, totalPengeluaran = 0
     const totalStudio  = studios.filter(s => s.tipe === 'STUDIO').length
     const totalProject = studios.filter(s => s.tipe === 'PROJECT').length
@@ -214,11 +219,12 @@ export const getMonthlySummary = async (req, res) => {
       if (!lingkup.boleh(s.id)) continue
       const reps = reportsByStudio[s.id] ?? []
       const kasAkhir  = kasMap[s.id] ?? 0
-      const omsetIdr  = reps.reduce((a, r) => a + r.totalUsd * r.kurs, 0)
+      const omsetUsd  = omsetDs.get(kunciOmset(s.id, bulan, tahun)) ?? 0
+      const omsetIdr  = omsetUsd * kursOmset
       const pengeluaran = reps.reduce((a, r) => a + (r.pengeluaran ?? 0), 0)
       totalKas          += kasAkhir
       totalOmsetIdr     += omsetIdr
-      totalOmsetUsd     += reps.reduce((a, r) => a + r.totalUsd, 0)
+      totalOmsetUsd     += omsetUsd
       totalCpm          += cpmMap[s.id]?.totalCpm ?? 0
       totalEkuitas      += ekuitasMap[s.id] ?? 0
       totalPengeluaran  += pengeluaran
@@ -263,7 +269,7 @@ export const getMonthlySummary = async (req, res) => {
         runway: totalCpm > 0 ? totalEkuitasUsaha / totalCpm : 0,
         // Overview (desain Karsa 28 Nov 2026): Global Revenue + kurs yang dipakai (laporan terakhir, bawaan 17.000).
         totalOmsetIdr, totalOmsetUsd,
-        kurs: (await prisma.weeklyReport.findFirst({ where: { kurs: { gt: 0 } }, orderBy: { periodeAwal: 'desc' }, select: { kurs: true } }))?.kurs ?? 17000,
+        kurs: kursOmset,
         perStudio,
         lingkup: infoLingkup(lingkup),
       },
