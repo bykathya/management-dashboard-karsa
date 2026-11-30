@@ -17,7 +17,7 @@ export const MODE_JAM = ['PER_JAM', 'BERTINGKAT', 'PER_HARI']
 /** Pilihan mode yang ditampilkan ke koordinator: mode berbasis pekerjaan + mode yang sedang dipakai unit itu. */
 export const pilihanMode = (modeSekarang) => Object.fromEntries(Object.entries(MODE_LEMBUR).filter(([k]) => !MODE_JAM.includes(k) || k === modeSekarang))
 export const PEMBULATAN = [0, 15, 30, 60]
-export const ATURAN_BAWAAN = { mode: 'PER_JAM', tarifPerJam: null, tingkat: null, tarifPerHari: null, pengaliLibur: 1, minimalMenit: 0, pembulatanMenit: 0, batasJamBulanan: null, perluPersetujuan: true, otomatisPerluSetuju: false, lemburDariTunda: false, catatan: null }
+export const ATURAN_BAWAAN = { mode: 'PER_PROYEK', tarifPerJam: null, tingkat: null, tarifPerHari: null, pengaliLibur: 1, minimalMenit: 0, pembulatanMenit: 0, batasJamBulanan: null, perluPersetujuan: true, otomatisPerluSetuju: false, lemburDariTunda: false, catatan: null }
 
 const angka = (v) => (v === '' || v == null ? null : Number(v))
 
