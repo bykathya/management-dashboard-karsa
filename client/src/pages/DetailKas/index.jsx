@@ -125,7 +125,11 @@ export default function DetailKas({ studioId: studioAwal, onNavigate }) {
             <div className="baris" style={{ alignItems: 'flex-start' }}>
               <div style={{ flex: '1 1 380px' }}><h2 style={{ margin: 0, fontSize: 19 }}>Pos Saldo &amp; Bukti Screenshot ({namaStudio})</h2>
                 <p style={{ margin: '6px 0 0', color: 'var(--text-secondary)', fontSize: 14.5 }}>Satu pos = satu tempat uang. Tiap pos boleh punya beberapa screenshot. Klik kotak bukti lalu tekan <kbd>Ctrl+V</kbd>, atau tarik gambar ke sana.</p></div>
-              <button type="button" className="tombol hitam" onClick={() => tambah('Pos baru', 'MARKET')}>+ Tambah Pos</button>
+              <select className="tombol hitam" value="" aria-label="Tambah pos" onChange={e => { const j = e.target.value; if (j) tambah(j === 'BANK' ? 'Rekening baru' : 'Pos baru', j) }} style={{ cursor: 'pointer', width: 'auto', flex: '0 0 auto', borderRadius: 999, appearance: 'none', WebkitAppearance: 'none', padding: '12px 22px', textAlign: 'center' }}>
+                <option value="" disabled>+ Tambah Pos</option>
+                <option value="BANK">Rekening bank</option>
+                {Object.entries(JENIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
             </div>
             <div className="alat" style={{ marginTop: 16 }}><span className="lbl">Pilihan cepat:</span>
               {PRESET.map(([n, j]) => <button key={n} type="button" className="tombol k" onClick={() => tambah(n, j)}>+ {n}</button>)}
@@ -160,7 +164,7 @@ export default function DetailKas({ studioId: studioAwal, onNavigate }) {
               <div>
                 <div className="baris">
                   <span className="no">{d.rekening.length + i + 1}</span>
-                  <select className="jenis" defaultValue={p.jenis} onChange={e => ubahPos(p, { jenis: e.target.value })} aria-label="Jenis pos">{Object.entries(JENIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+                  <select className="jenis" value={p.jenis} onChange={e => { const j = e.target.value; if (j === 'BANK' && !window.confirm(`Jadikan ${p.nama} rekening bank? Nominal dan screenshot ikut pindah.`)) return; ubahPos(p, { jenis: j }) }} aria-label="Jenis pos"><option value="BANK">Rekening bank</option>{Object.entries(JENIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
                   <TandaValid x={p} jenis="pos" boleh={d.bolehValidasi} onUbah={muat} setGalat={setGalat} />
                   <button type="button" className="hapus" aria-label="Hapus pos" onClick={() => { if (window.confirm(`Hapus pos ${p.nama} beserta screenshotnya?`)) aksi(() => api.delete(`/api/kas-detail/pos/${p.id}`)) }}>×</button>
                 </div>
