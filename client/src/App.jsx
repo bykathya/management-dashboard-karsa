@@ -143,8 +143,9 @@ function useBadges(user) {
       } catch {}
     }
 
-    // Weekly report: studio belum lapor minggu ini
-    if (canReport) {
+    // Weekly report: studio belum lapor minggu ini.
+    // Karsa (30 Nov 2026): Laporan Omset tidak diisi manual (Weekly Report otomatis dari Daily Sheet), jadi angka merah dimatikan.
+    if (canReport && false) {
       try {
         const res  = await api.get('/api/weekly-reports/status/week')
         const list = res.data.data ?? []

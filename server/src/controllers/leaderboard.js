@@ -1,6 +1,6 @@
 // LEADERBOARD (Karsa, 27 Nov 2026, pola web Mas Zakin) — satu endpoint baca-saja untuk menu Executive › Leaderboard:
-//   • Global Revenue bulan ini per platform + bulan lalu — dari Laporan Omset resmi (WeeklyReport).
-//   • Top Performing Studio — omset Laporan Omset bulan itu, diurutkan.
+//   • Global Revenue bulan ini per platform + bulan lalu — dari Daily Sheet (30 Nov 2026; Laporan Omset tidak diisi di Karsa).
+//   • Top Performing Studio — omset Daily Sheet bulan itu (uang masuk: lunas, DP, tip), diurutkan.
 //   • Market Accounts (akun jualan) — dari ORDER web kerja harian (tanggal masuk, tanpa batal & order internal), nilai kotor.
 //     Ko-fi/Artistree dan platform lain tampil apa adanya dari akun jualan.
 //   • ATH/ATL — bulan omset tertinggi & terendah sepanjang riwayat Laporan Omset (bulan yang ada laporannya).
@@ -11,6 +11,7 @@ import { STUDIO_DIHITUNG, LAPORAN_DIHITUNG } from '../utils/kolaborasi.js'
 import { lingkupKeuangan, filterStudioId, infoLingkup } from '../utils/lingkup.js'
 import { ORDER_KLIEN } from '../utils/produksi.js'
 import { KOLOM } from '../utils/omsetBayangan.js'
+import { omsetBulananPerStudio, kunciOmset, uangMasukUsd } from '../utils/dailySheet.js'
 import { kursRata, KURS_BAWAAN } from '../utils/uang.js'
 
 const r2 = (n) => Math.round((n ?? 0) * 100) / 100
@@ -40,29 +41,28 @@ export const getLeaderboard = async (req, res) => {
     ])
     const idAktif = new Set(studios.map(s => s.id))
     const laporanBulan = semuaLaporan.filter(r => isReportInMonth(r, bulan, tahun))
-    const laporanLalu = semuaLaporan.filter(r => isReportInMonth(r, lalu.bulan, lalu.tahun))
-    const kurs = kursRata(laporanBulan.map(l => l.kurs)) || KURS_BAWAAN
+    const kurs = kursRata(laporanBulan.map(l => l.kurs)) || (await prisma.weeklyReport.findFirst({ where: { kurs: { gt: 0 } }, orderBy: { periodeAwal: 'desc' }, select: { kurs: true } }))?.kurs || KURS_BAWAAN
 
-    // Global Revenue per platform (USD)
-    const perPlatform = KOLOM.map(k => ({ platform: k.label, usd: r2(laporanBulan.reduce((a, r) => a + (Number(r[k.kolom]) || 0), 0)) }))
-    const totalUsd = r2(laporanBulan.reduce((a, r) => a + r.totalUsd, 0))
-    const totalLaluUsd = r2(laporanLalu.reduce((a, r) => a + r.totalUsd, 0))
-    const totalIdr = Math.round(laporanBulan.reduce((a, r) => a + r.totalUsd * r.kurs, 0))
+    // Omset dari Daily Sheet: rumus yang sama dengan Weekly/Monthly Report dan Overview.
+    const omset = await omsetBulananPerStudio(prisma, [...idAktif], kurs)
+    const om = (id, b, t) => omset.get(kunciOmset(id, b, t)) ?? 0
+    const totalUsd = r2(studios.reduce((a, s) => a + om(s.id, bulan, tahun), 0))
+    const totalLaluUsd = r2(studios.reduce((a, s) => a + om(s.id, lalu.bulan, lalu.tahun), 0))
+    const totalIdr = Math.round(totalUsd * kurs)
 
     // Top Performing Studio
     const studioRank = studios.map(s => {
-      const reps = laporanBulan.filter(r => r.studioId === s.id), repsLalu = laporanLalu.filter(r => r.studioId === s.id)
-      const usd = r2(reps.reduce((a, r) => a + r.totalUsd, 0)), usdLalu = r2(repsLalu.reduce((a, r) => a + r.totalUsd, 0))
-      return { studioId: s.id, nama: s.nama, koordinator: s.userRoles.map(r => r.user?.nama).filter(Boolean).join(', ') || null, koordinatorFoto: s.userRoles.find(r => r.user?.fotoUrl)?.user.fotoUrl ?? null, usd, idr: Math.round(reps.reduce((a, r) => a + r.totalUsd * r.kurs, 0)), usdLalu, jumlahLaporan: reps.length }
+      const usd = r2(om(s.id, bulan, tahun)), usdLalu = r2(om(s.id, lalu.bulan, lalu.tahun))
+      return { studioId: s.id, nama: s.nama, koordinator: s.userRoles.map(r => r.user?.nama).filter(Boolean).join(', ') || null, koordinatorFoto: s.userRoles.find(r => r.user?.fotoUrl)?.user.fotoUrl ?? null, usd, idr: Math.round(usd * kurs), usdLalu, perubahanPct: usdLalu > 0 ? r2(((usd - usdLalu) / usdLalu) * 100) : null }
     }).sort((a, b) => b.usd - a.usd || a.nama.localeCompare(b.nama))
 
-    // ATH / ATL per bulan (hanya bulan yang punya laporan)
+    // ATH / ATL per bulan (bulan yang punya order)
     const perBulan = new Map()
-    for (const r of semuaLaporan) {
-      if (!idAktif.has(r.studioId) && !lingkup.semua) continue
-      const { bulan: b, tahun: t } = bulanLaporan(r), k = kunci(b, t)
-      const g = perBulan.get(k) ?? { bulan: b, tahun: t, usd: 0 }
-      g.usd += r.totalUsd; perBulan.set(k, g)
+    for (const [k, usd] of omset) {
+      const [id, bt] = k.split('|'); if (!idAktif.has(id)) continue
+      const [t, b] = bt.split('-').map(Number), kk = kunci(b, t)
+      const g = perBulan.get(kk) ?? { bulan: b, tahun: t, usd: 0 }
+      g.usd += usd; perBulan.set(kk, g)
     }
     const riwayat = [...perBulan.values()].map(g => ({ ...g, usd: r2(g.usd) })).sort((a, b) => kunci(a.bulan, a.tahun).localeCompare(kunci(b.bulan, b.tahun)))
     const ath = riwayat.length ? riwayat.reduce((m, x) => (x.usd > m.usd ? x : m)) : null
@@ -74,12 +74,13 @@ export const getLeaderboard = async (req, res) => {
     const akunList = await prisma.akunProduksi.findMany({
       where: { studioId: { in: [...idAktif] } },
       select: { id: true, platform: true, namaAkun: true, studioId: true, studio: { select: { nama: true } },
-        orders: { where: { ...ORDER_KLIEN, status: { not: 'BATAL' }, tanggalMasuk: { gte: awal, lt: akhir } }, select: { nilaiKotor: true, mataUang: true, kurs: true, nilaiUsd: true } } },
+        orders: { where: { ...ORDER_KLIEN, status: { not: 'BATAL' }, tanggalMasuk: { gte: awal, lt: akhir } }, select: { nilaiKotor: true, mataUang: true, kurs: true, nilaiUsd: true, statusBayar: true, partialUsd: true, tipUsd: true } } },
     })
     const akun = akunList
       .filter(a => String(a.platform).toLowerCase() !== 'internal')
       .map(a => {
-        const usd = a.orders.reduce((s, o) => s + (o.mataUang === 'USD' && o.nilaiUsd != null ? Number(o.nilaiUsd) : (o.nilaiKotor ?? 0) / (o.mataUang === 'USD' && o.kurs > 0 ? o.kurs : kurs)), 0)
+        // Uang masuk (lunas, DP, tip) seperti Weekly Report, supaya jumlah per akun = Global Revenue (30 Nov 2026)
+        const usd = a.orders.reduce((s, o) => s + uangMasukUsd(o, kurs), 0)
         return { akunId: a.id, platform: a.platform, namaAkun: a.namaAkun, studioId: a.studioId, studio: a.studio?.nama ?? null, jumlahOrder: a.orders.length, usd: r2(usd) }
       })
       .sort((a, b) => b.usd - a.usd || b.jumlahOrder - a.jumlahOrder || a.namaAkun.localeCompare(b.namaAkun))
@@ -89,14 +90,9 @@ export const getLeaderboard = async (req, res) => {
     }, new Map()).values()].sort((a, b) => b.usd - a.usd)
 
     // Studio Standings (desain Karsa 28 Nov 2026): ATH/ATL tiap studio + akun jualannya.
-    const perStudioBulan = new Map()
-    for (const r of semuaLaporan) {
-      if (!idAktif.has(r.studioId)) continue
-      const { bulan: b, tahun: t } = bulanLaporan(r), k = `${r.studioId}|${kunci(b, t)}`
-      perStudioBulan.set(k, (perStudioBulan.get(k) ?? 0) + r.totalUsd)
-    }
+    const perPlatform = platformAkun.map(p => ({ platform: p.platform, usd: p.usd }))
     for (const s of studioRank) {
-      const nilai = [...perStudioBulan].filter(([k]) => k.startsWith(`${s.studioId}|`)).map(([, v]) => r2(v))
+      const nilai = [...omset].filter(([k]) => k.startsWith(`${s.studioId}|`)).map(([, v]) => r2(v))
       s.ath = nilai.length ? Math.max(...nilai) : null
       s.atl = nilai.length ? Math.min(...nilai) : null
       const milik = akun.filter(a => a.studioId === s.studioId)

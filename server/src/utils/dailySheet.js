@@ -17,3 +17,23 @@ export function rentangBulanWib(bulan, tahun) {
   return { gte: new Date(`${tahun}-${pad(bulan)}-01T00:00:00+07:00`), lt: new Date(`${bulan === 12 ? tahun + 1 : tahun}-${pad(bulan === 12 ? 1 : bulan + 1)}-01T00:00:00+07:00`) }
 }
 export const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100
+
+// Omset per studio per bulan dari Daily Sheet (Karsa, 30 Nov 2026): satu rumus untuk Overview, Leaderboard, dan
+// Weekly/Monthly Report. Di Karsa tidak ada yang mengisi Laporan Omset (WeeklyReport), jadi angka omset diambil dari order.
+// Hasil: Map `${studioId}|${tahun}-${bulan}` → USD, untuk semua bulan yang punya order (dipakai juga untuk ATH/ATL).
+export async function omsetBulananPerStudio(prisma, studioIds, kurs = KURS_BAWAAN) {
+  if (!studioIds.length) return new Map()
+  const { ORDER_KLIEN } = await import('./produksi.js')
+  const order = await prisma.orderProduksi.findMany({
+    where: { ...ORDER_KLIEN, studioId: { in: studioIds }, status: { not: 'BATAL' } },
+    select: { studioId: true, tanggalMasuk: true, nilaiKotor: true, nilaiUsd: true, kurs: true, statusBayar: true, partialUsd: true, tipUsd: true, akunId: true },
+  })
+  const hasil = new Map()
+  for (const o of order) {
+    const t = new Date(new Date(o.tanggalMasuk).getTime() + 7 * 3600000)
+    const k = `${o.studioId}|${t.getUTCFullYear()}-${t.getUTCMonth() + 1}`
+    hasil.set(k, r2((hasil.get(k) ?? 0) + uangMasukUsd(o, kurs)))
+  }
+  return hasil
+}
+export const kunciOmset = (studioId, bulan, tahun) => `${studioId}|${tahun}-${bulan}`
