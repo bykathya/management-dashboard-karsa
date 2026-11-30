@@ -100,6 +100,20 @@ export const tambahPos = wrap(async (req, res) => {
 export const ubahPos = wrap(async (req, res) => {
   const p = await prisma.posKas.findUnique({ where: { id: req.params.id } }); if (!p) return gagal(res, 404, 'Pos tidak ditemukan')
   if (!(await izin(req, res, p.studioId))) return
+  // Pindah jenis jadi rekening bank (30 Nov 2026): pos yang terlanjur dibuat sebagai "marketplace" lewat + Tambah Pos.
+  // Isian, status valid, dan screenshot ikut pindah; pos lama dihapus.
+  if (req.body.jenis === 'BANK') {
+    if ((p.dolar ?? 0) > 0) return gagal(res, 422, 'Rekening bank dicatat dalam Rupiah. Kosongkan isian Dolar dulu, lalu ganti jenisnya.')
+    const r = await prisma.$transaction(async (tx) => {
+      const r = await tx.studioRekening.create({ data: { studioId: p.studioId, namaBank: p.nama, nomorRekening: '-', atasNama: p.atasNama || '-', saldo: p.rupiah ?? 0, catatan: p.catatan, valid: p.valid, validOleh: p.validOleh, validPada: p.validPada } })
+      await tx.buktiKas.updateMany({ where: { posId: p.id }, data: { posId: null, rekeningId: r.id } })
+      await tx.posKas.delete({ where: { id: p.id } })
+      return r
+    })
+    await snapshotKasMingguIni(p.studioId).catch(() => {})
+    await sinkronEkuitas(p.studioId)
+    return res.json({ success: true, data: { id: r.id, jadi: 'rekening' } })
+  }
   const v = isiPos(req.body, p); if (v.galat) return gagal(res, 422, v.galat)
   const berubah = v.data.rupiah !== p.rupiah || v.data.dolar !== p.dolar
   await prisma.posKas.update({ where: { id: p.id }, data: { ...v.data, ...(berubah ? { valid: false, validOleh: null, validPada: null } : {}) } })
