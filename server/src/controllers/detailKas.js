@@ -25,7 +25,9 @@ async function izin(req, res, studioId) {
   return true
 }
 async function kursTerakhir(studioId) {
-  const r = await prisma.weeklyReport.findFirst({ where: { studioId }, orderBy: { periodeAwal: 'desc' }, select: { kurs: true } })
+  // Kurs studio ini; bila belum ada, kurs terakhir di ekosistem (sama dengan Overview), lalu kurs bawaan (2 Des 2026)
+  const r = await prisma.weeklyReport.findFirst({ where: { studioId, kurs: { gt: 0 } }, orderBy: { periodeAwal: 'desc' }, select: { kurs: true } })
+    ?? await prisma.weeklyReport.findFirst({ where: { kurs: { gt: 0 } }, orderBy: { periodeAwal: 'desc' }, select: { kurs: true } })
   return r?.kurs > 0 ? r.kurs : KURS_BAWAAN
 }
 const bulanIniWIB = () => { const d = new Date(Date.now() + 7 * 3600000); return { bulan: d.getUTCMonth() + 1, tahun: d.getUTCFullYear() } }
