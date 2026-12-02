@@ -1,5 +1,6 @@
 import crypto from 'crypto'
 import prisma from '../prisma.js'
+import { KURS_BAWAAN } from '../utils/uang.js'
 import { ORDER_KLIEN } from '../utils/produksi.js'
 import { SUPER_ADMIN, STAFF_PLUS, hasAnyRole, kelolaStudio } from '../utils/roles.js'
 import { peranKerja, studioBolehDilihat, pengelolaAtauPemilikBaca } from './circle.js'
@@ -359,6 +360,14 @@ export const getSaldoPlatform = wrap(async (req, res) => {
   const { studioId, bulan } = req.query
   if (!(await bolehUnit(req, res, studioId))) return
   if (!bulanOk(bulan)) return gagal(res, 422, 'bulan harus YYYY-MM')
+  // Karsa (2 Des 2026): saldo platform & uang di luar rekening diisi di Detail Kas + Ekuitas (web pusat) → satu sumber.
+  // Bila unit sudah punya pos di Detail Kas, itulah yang dipakai (hanya baca di sini).
+  const pos = await prisma.posKas.findMany({ where: { studioId }, orderBy: [{ urutan: 'asc' }, { createdAt: 'asc' }] })
+  if (pos.length) {
+    const nilai = (p) => Math.round(p.dolar > 0 ? p.dolar * KURS_BAWAAN : p.rupiah)
+    const diperbarui = pos.reduce((m, p) => (!m || p.updatedAt > m ? p.updatedAt : m), null)
+    return res.json({ success: true, data: { bulan, diperbarui, dariDetailKas: true, platform: pos.map(p => p.nama), saldo: pos.map(p => ({ platform: p.nama, jumlah: nilai(p), diperbarui: p.updatedAt })) } })
+  }
   const baris = await prisma.saldoPlatformBulanan.findMany({ where: { studioId, bulan } })
   // terakhir diperbarui (18 Nov 2026): saldo platform sebaiknya diperbarui seminggu sekali (bareng Laporan Mingguan) & saat WD
   const diperbarui = baris.reduce((m, b) => (!m || b.updatedAt > m ? b.updatedAt : m), null)
