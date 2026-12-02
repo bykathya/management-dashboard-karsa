@@ -87,7 +87,7 @@ export default function DetailKas({ studioId: studioAwal, onNavigate }) {
   if (ringkasan && !daftarStudio.length) return <div className="kd"><div className="kartu" style={{ padding: 24 }}>Detail Kas + Ekuitas hanya untuk pengelola studio.</div></div>
 
   const kurs = d?.kurs ?? 0
-  const nilaiPos = (p) => p.rupiah + p.dolar * kurs
+  const nilaiPos = (p) => (p.dolar > 0 ? p.dolar * kurs : p.rupiah) // pos dolar: Rupiah otomatis, tidak dijumlah dua kali (2 Des 2026)
   const totalBank = (d?.rekening ?? []).reduce((s, r) => s + r.saldo, 0)
   const totalPos = (d?.pos ?? []).reduce((s, p) => s + nilaiPos(p), 0)
   const semua = [...(d?.rekening ?? []), ...(d?.pos ?? [])]
@@ -170,8 +170,11 @@ export default function DetailKas({ studioId: studioAwal, onNavigate }) {
                 </div>
                 <div className="isian">
                   <Isian label="Bank / akun"><input defaultValue={p.nama} onBlur={simpanKalauBerubah(p.nama, v => ubahPos(p, { nama: v }))} /></Isian>
-                  <Isian label="Nominal Rupiah"><input type="number" min="0" inputMode="numeric" defaultValue={p.rupiah} onBlur={simpanKalauBerubah(p.rupiah, v => ubahPos(p, { rupiah: Number(v) || 0 }))} /></Isian>
-                  <Isian label="Dolar (kalau ada)"><input type="number" min="0" step="0.01" inputMode="decimal" defaultValue={p.dolar} onBlur={simpanKalauBerubah(p.dolar, v => ubahPos(p, { dolar: Number(v) || 0 }))} /></Isian>
+                  {/* 2 Des 2026: isi Dolar → Rupiah terisi sendiri (Dolar × kurs) supaya satu pos tidak terhitung dua kali */}
+                  {p.dolar > 0
+                    ? <Isian label="Nominal Rupiah (otomatis)"><input type="text" readOnly value={formatRp(Math.round(p.dolar * kurs))} title={`$${p.dolar} × kurs ${formatRp(kurs)}. Kosongkan Dolar untuk mengisi Rupiah sendiri.`} style={{ opacity: 0.75 }} /></Isian>
+                    : <Isian label="Nominal Rupiah"><input type="number" min="0" inputMode="numeric" defaultValue={p.rupiah} onBlur={simpanKalauBerubah(p.rupiah, v => ubahPos(p, { rupiah: Number(v) || 0 }))} /></Isian>}
+                  <Isian label="Dolar (kalau saldonya dolar)"><input type="number" min="0" step="0.01" inputMode="decimal" defaultValue={p.dolar} onBlur={simpanKalauBerubah(p.dolar, v => ubahPos(p, { dolar: Number(v) || 0, ...(Number(v) > 0 ? { rupiah: 0 } : {}) }))} /></Isian>
                 </div>
                 <div className="isian">
                   <Isian label="Atas nama"><input placeholder="a.n. pemilik rekening/akun" defaultValue={p.atasNama ?? ''} onBlur={simpanKalauBerubah(p.atasNama, v => ubahPos(p, { atasNama: v }))} /></Isian>

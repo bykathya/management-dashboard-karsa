@@ -75,7 +75,7 @@ export const muat = wrap(async (req, res) => {
   ])
   const kurs = kursLap?.kurs > 0 ? kursLap.kurs : KURS_BAWAAN
   const namaOrang = new Map(orang.map(o => [o.id, o.nama]))
-  const kas = rekening.reduce((s, r) => s + r.saldo, 0), ekuitas = pos.reduce((s, x) => s + x.rupiah + x.dolar * kurs, 0)
+  const kas = rekening.reduce((s, r) => s + r.saldo, 0), ekuitas = pos.reduce((s, x) => s + (x.dolar > 0 ? x.dolar * kurs : x.rupiah), 0)
   const semuaPos = [...rekening, ...pos]
   // Omset per akun per minggu (W1 = tgl 1–7, W2 = 8–14, W3 = 15–21, W4 = 22–akhir), uang masuk seperti Daily Sheet
   const tglWib = (d) => Number(new Date(new Date(d).getTime() + 7 * 3600000).toISOString().slice(8, 10))

@@ -32,7 +32,7 @@ const bulanIniWIB = () => { const d = new Date(Date.now() + 7 * 3600000); return
 // Jumlah pos non-bank → Dana di luar kas bulan berjalan
 async function sinkronEkuitas(studioId) {
   const [pos, kurs] = await Promise.all([prisma.posKas.findMany({ where: { studioId } }), kursTerakhir(studioId)])
-  const ekuitas = Math.round(pos.reduce((s, p) => s + p.rupiah + p.dolar * kurs, 0))
+  const ekuitas = Math.round(pos.reduce((s, p) => s + (p.dolar > 0 ? p.dolar * kurs : p.rupiah), 0))
   const { bulan, tahun } = bulanIniWIB()
   await prisma.studioMonthlyNote.upsert({ where: { studioId_bulan_tahun: { studioId, bulan, tahun } }, update: { ekuitas }, create: { studioId, bulan, tahun, ekuitas } })
 }
@@ -50,6 +50,14 @@ export const muat = wrap(async (req, res) => {
     atasanStudio(req.userRoles ?? [], studioId),
     prisma.studio.findUnique({ where: { id: studioId }, select: { nama: true } }),
   ])
+  // 2 Des 2026: pos dolar yang dulu juga diisi Rupiah → Rupiah dikosongkan (sekarang otomatis dari dolar × kurs),
+  // lalu Dana di luar kas Overview disegarkan supaya pos itu tidak terhitung dua kali.
+  const dobel = pos.filter(p => p.dolar > 0 && p.rupiah > 0)
+  if (dobel.length) {
+    await prisma.posKas.updateMany({ where: { id: { in: dobel.map(p => p.id) } }, data: { rupiah: 0 } })
+    for (const p of dobel) p.rupiah = 0
+    await sinkronEkuitas(studioId).catch(() => {})
+  }
   return res.json({ success: true, data: { studio: studio?.nama ?? null, kurs, bolehValidasi, jenisPos: JENIS_POS,
     rekening: rekening.map(r => ({ ...r, bukti: bukti.filter(b => b.rekeningId === r.id) })),
     pos: pos.map(p => ({ ...p, bukti: bukti.filter(b => b.posId === p.id) })) } })
@@ -82,8 +90,10 @@ export const ubahRekening = wrap(async (req, res) => {
 function isiPos(body, lama = {}) {
   const jenis = body.jenis ?? lama.jenis; if (!JENIS_POS.includes(jenis)) return { galat: 'Jenis pos tidak dikenal' }
   const nama = teks(body.nama ?? lama.nama, 80); if (!nama) return { galat: 'Nama pos wajib diisi' }
-  const rupiah = uang(body.rupiah ?? lama.rupiah ?? 0), dolar = uang(body.dolar ?? lama.dolar ?? 0)
+  let rupiah = uang(body.rupiah ?? lama.rupiah ?? 0), dolar = uang(body.dolar ?? lama.dolar ?? 0)
   if (rupiah === undefined || dolar === undefined) return { galat: 'Nominal harus angka 0 ke atas' }
+  // 2 Des 2026: pos dolar dirupiahkan otomatis (dolar × kurs) — Rupiah dikosongkan supaya tidak terhitung dua kali.
+  if (dolar > 0) rupiah = 0
   return { data: { jenis, nama, rupiah, dolar, atasNama: body.atasNama !== undefined ? teks(body.atasNama, 120) : lama.atasNama ?? null, catatan: body.catatan !== undefined ? teks(body.catatan, 300) : lama.catatan ?? null } }
 }
 // POST /api/kas-detail/pos { studioId, jenis, nama, rupiah?, dolar?, atasNama?, catatan? }
