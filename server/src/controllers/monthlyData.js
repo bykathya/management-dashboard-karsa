@@ -4,6 +4,7 @@ import { kelolaStudio as canManageStudio } from '../utils/roles.js' // per unit 
 import { getCpmMapForStudiosBulan } from '../utils/cpm.js'
 import { getKasMapForStudios } from '../utils/kas.js'
 import { omsetBulananPerStudio, kunciOmset } from '../utils/dailySheet.js'
+import { KURS_BAWAAN } from '../utils/uang.js'
 import { lingkupKeuangan, filterStudioId, infoLingkup, samarkan } from '../utils/lingkup.js'
 
 
@@ -195,7 +196,7 @@ export const getMonthlySummary = async (req, res) => {
 
     // Omset dari Daily Sheet (Karsa, 30 Nov 2026): Laporan Omset tidak diisi di Karsa, jadi Global Revenue Overview
     // memakai rumus yang sama dengan Weekly/Monthly Report (uang masuk: lunas, DP, tip).
-    const kursOmset = (await prisma.weeklyReport.findFirst({ where: { kurs: { gt: 0 } }, orderBy: { periodeAwal: 'desc' }, select: { kurs: true } }))?.kurs ?? 17000
+    const kursOmset = KURS_BAWAAN // kurs ekosistem dari Pengaturan Kurs (2 Des 2026)
     const omsetDs = await omsetBulananPerStudio(prisma, studios.filter(s => lingkup.boleh(s.id)).map(s => s.id), kursOmset)
     let totalKas = 0, totalOmsetIdr = 0, totalOmsetUsd = 0, totalCpm = 0, totalEkuitas = 0, totalPengeluaran = 0
     const totalStudio  = studios.filter(s => s.tipe === 'STUDIO').length
