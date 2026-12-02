@@ -118,7 +118,7 @@ export async function gajiShuBio(studioId, bulan) {
 
 // Karsa (2 Des 2026, keputusan Kepala Circle): pengeluaran bulanan diisi di Financial Forecasting saja.
 // Biaya rutin unit = pos FF tanpa nama orang di estimasi FF terbaru yang tidak lewat bulan ini (gaji orang sudah lewat
-// gajiShuBio; pos Mentor dibayar lewat menu Mentor). Bila unit belum punya FF, dipakai biaya rutin lama (Bio + item tetap).
+// gajiShuBio). Termasuk Gaji Mentor. Bila unit belum punya FF, dipakai biaya rutin lama (Bio + item tetap).
 async function biayaFf(studioId, bulan) {
   const [t, b] = bulan.split('-').map(Number), target = t * 12 + (b - 1)
   const kat = await prisma.ffKategori.findMany({ where: { studioId }, select: { tahun: true, bulan: true } })
@@ -126,7 +126,7 @@ async function biayaFf(studioId, bulan) {
   if (!periode.length) return null
   const p = Math.max(...periode), tahun = Math.floor(p / 12), bln = (p % 12) + 1
   const item = await prisma.ffItem.findMany({ where: { studioId, tahun, bulan: bln, userId: null, rupiah: { gt: 0 } }, include: { kategori: { select: { nama: true } } }, orderBy: [{ urutan: 'asc' }] })
-  return item.filter(i => i.kategori.nama.trim().toLowerCase() !== 'mentor')
+  return item // termasuk Gaji Mentor (2 Des 2026: menu Mentor tidak mencatat ke Tutup bulan, jadi biaya mentor diambil dari FF)
 }
 async function kategoriFf(nama) {
   let k = await prisma.kategoriLedger.findFirst({ where: { nama, arus: 'EXPENSE' } })
