@@ -276,7 +276,11 @@ async function hitungPerforma(studioId, bulanKunci) {
   // Admin: yang tersimpan + Admin Market unit (akun pertama yang dipegangnya)
   const adminIds = new Map(simpanan.filter(x => x.jenis === 'ADMIN').map(x => [x.userId, x]))
   for (const a of adminMarket) if (!adminIds.has(a.userId) && orang.has(a.userId)) adminIds.set(a.userId, { userId: a.userId, akunId: a.akunIds[0] ?? null, targetUsd: 0, persen: 0 })
-  const admin = [...adminIds.values()].filter(x => orang.has(x.userId)).map(x => {
+  // Persentase bonus otomatis (2 Des 2026, permintaan Kepala Circle): porsi target orang itu dari total target kelompoknya,
+  // jadi total selalu 100% dan yang targetnya lebih besar mendapat bagian dana bonus lebih besar.
+  const persenDariTarget = (rows) => { const total = rows.reduce((a, x) => a + (x.targetUsd ?? 0), 0); return (x) => total > 0 ? r2(((x.targetUsd ?? 0) / total) * 100) : 0 }
+  const adminRows = [...adminIds.values()].filter(x => orang.has(x.userId)), persenAdmin = persenDariTarget(adminRows)
+  const admin = adminRows.map(x => ({ ...x, persen: persenAdmin(x) })).map(x => {
     const pend = x.akunId ? pendAkun(x.akunId) : 0
     return { userId: x.userId, nama: orang.get(x.userId).nama, akunId: x.akunId, targetUsd: x.targetUsd, persen: x.persen, pendapatanUsd: pend, slip: slipDari(x.userId),
       ...hitungBonusKomisi({ pendapatanUsd: pend, targetUsd: x.targetUsd, pool: set.poolAdmin, persen: x.persen, komisiPersen: set.komisiPersen, kurs: set.kurs }) }
@@ -284,7 +288,8 @@ async function hitungPerforma(studioId, bulanKunci) {
   // Artist: yang tersimpan + siapa pun yang mengerjakan order bulan ini
   const artisIds = new Map(simpanan.filter(x => x.jenis === 'ARTIS').map(x => [x.userId, x]))
   for (const o of orders) for (const a of o.assignments) if (!artisIds.has(a.userId) && orang.has(a.userId)) artisIds.set(a.userId, { userId: a.userId, targetUsd: 0, persen: 0 })
-  const artis = [...artisIds.values()].filter(x => orang.has(x.userId)).map(x => {
+  const artisRows = [...artisIds.values()].filter(x => orang.has(x.userId)), persenArtis = persenDariTarget(artisRows)
+  const artis = artisRows.map(x => ({ ...x, persen: persenArtis(x) })).map(x => {
     const { p, n } = pendArtis(x.userId)
     return { userId: x.userId, nama: orang.get(x.userId).nama, peran: orang.get(x.userId).posisi ?? null, jumlahOrder: n, targetUsd: x.targetUsd, persen: x.persen, pendapatanUsd: p, slip: slipDari(x.userId),
       ...hitungBonusKomisi({ pendapatanUsd: p, targetUsd: x.targetUsd, pool: set.poolArtis, persen: x.persen, komisiPersen: set.komisiPersen, kurs: set.kurs }) }
