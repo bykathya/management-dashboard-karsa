@@ -69,8 +69,7 @@ function DaftarSiswa({ periode, onBuka }) {
   if (semua.length === 0) {
     return (
       <div className={`card ${s.kosong}`}>
-        Belum ada siswa Vokasi/KBU yang kamu bimbing atau kelola. Status siswa diatur di SDM › Anggota (Status Keanggotaan),
-        lalu mentornya ditunjuk di sini oleh pengelola unit.
+        Belum ada siswa Vokasi atau KBU yang kamu bimbing. Status siswa diatur di SDM › Anggota.
       </div>
     )
   }
@@ -530,7 +529,7 @@ export default function Raport() {
     <>
       <div className="page-header">
         <h1>Raport Siswa</h1>
-        <p>Raport Karir Anak untuk siswa Vokasi & KBU per 3 bulan — ditulis mentor, dibaca siswa, orang tua & sekolah.</p>
+        <p>Raport siswa Vokasi dan KBU tiap 3 bulan, ditulis mentor.</p>
       </div>
       {siswaSendiri && pengurus && !buka && (
         <div className={s.mode}>

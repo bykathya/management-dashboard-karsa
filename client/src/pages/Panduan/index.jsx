@@ -41,9 +41,9 @@ export default function Panduan({ onNavigate }) {
   return (
     <div className="kd">
       <div className="kepala"><h1>Mulai dari Sini</h1><span className="chip">Panduan per peran</span></div>
-      <p className="sub">Pilih peran untuk melihat tugas rutinnya. Klik tugas untuk langsung membuka halamannya. Label <span className="ke web-p">Pusat</span> = web pusat, <span className="ke web-k">Kerja</span> = web kerja harian.</p>
+      <p className="sub">Pilih peran, lalu klik tugas untuk membuka halamannya. Label <span className="ke web-p">Pusat</span> = web pusat, <span className="ke web-k">Kerja</span> = web kerja harian.</p>
       <div className="chips">{Object.keys(PANDUAN).map(p => <button key={p} type="button" className={p === peran ? 'on' : ''} onClick={() => { setPeran(p); setInfo('') }}>{p}</button>)}</div>
-      {(peran === 'Admin' || peran === 'Talent') && <p className="catatan" style={{ margin: '-6px 0 14px' }}>{peran} tidak bisa masuk ke web pusat. Panduan yang sama tampil untuk mereka di menu <b>Mulai di sini</b> web kerja harian.</p>}
+      {(peran === 'Admin' || peran === 'Talent') && <p className="catatan" style={{ margin: '-6px 0 14px' }}>{peran} tidak masuk web pusat. Panduannya ada di menu <b>Mulai di sini</b> web kerja.</p>}
       {info && <div className="kartu" style={{ padding: '12px 16px', marginBottom: 12, background: 'color-mix(in srgb, var(--accent) 28%, var(--bg-card))' }}>{info}</div>}
       <div className="waktu">
         {PANDUAN[peran].map(([w, ket, isi]) => (

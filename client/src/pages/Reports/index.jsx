@@ -142,7 +142,7 @@ export default function Reports({ onNavigate }) {
   return (
     <div className="kd">
       <div className="kepala"><h1>Unduh Laporan</h1><span className="chip">PDF · CSV</span></div>
-      <p className="sub">Laporan siap unduh untuk rapat dan arsip. Angkanya diambil otomatis dari Daily Sheet semua studio.</p>
+      <p className="sub">Laporan siap unduh, angkanya dari Daily Sheet semua studio.</p>
 
       {errorMsg && (
         <div className="login-error" style={{ marginBottom: 20 }}>{errorMsg}</div>

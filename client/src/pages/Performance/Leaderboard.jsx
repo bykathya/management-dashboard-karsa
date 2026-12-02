@@ -48,7 +48,7 @@ export default function Leaderboard({ bulan, tahun, onPilih, onNavigate }) {
           <span className="lime" title={`Kurs Rp ${Math.round(kurs).toLocaleString('id-ID')} per USD`}>Rp {Math.round(kurs / 1000)}k</span>
         </div>
       </div>
-      <p className="sub">Peringkat omset studio dan akun jualan {ECOSYSTEM_NAME_FULL}. Angka terhitung otomatis dari Daily Sheet tiap studio.</p>
+      <p className="sub">Peringkat omset studio dan akun jualan {ECOSYSTEM_NAME_FULL}, dari Daily Sheet tiap studio.</p>
       {error && <div className="login-error" style={{ marginBottom: 16 }}>{error}</div>}
 
       <div className="stats">

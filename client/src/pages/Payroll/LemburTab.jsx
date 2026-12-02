@@ -15,11 +15,11 @@ function LemburPresensi({ studioId, bulan, tahun }) {
       <div className="card-header"><span className="card-title">Lembur dari presensi web circle</span></div>
       <div style={{ padding: '0 16px 16px' }}>
         <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 10 }}>
-          Menit kerja setelah jam resmi yang tercatat di presensi (otomatis dari jam pulang, atau dicatat manual). Yang belum masuk slip akan ditambahkan saat Koordinator menyiapkan slip di web circle › Penggajian.
+          Lembur yang sudah tercatat. Yang belum masuk slip ditambahkan saat Koordinator menyiapkan slip di web kerja › Penggajian.
         </div>
         <div style={{ fontSize: 13, marginBottom: 12 }}>
           Aturan lembur unit: <b>{data?.mode ? LABEL_MODE[data.mode] ?? data.mode : 'belum diatur'}</b>{data?.mode === 'PER_JAM' && data?.tarifPerJam ? ` · Rp ${Number(data.tarifPerJam).toLocaleString('id-ID')}/jam` : ''}
-          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}> — diatur Koordinator unit di web circle (Kehadiran › Jam kerja & lembur), termasuk persetujuan lembur manual.</span>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}> (diatur Koordinator di web kerja)</span>
         </div>
         {loading ? <div className="spinner" /> : !data?.orang?.length ? (
           <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Tidak ada lembur presensi pada periode ini.</div>

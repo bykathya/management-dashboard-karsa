@@ -73,13 +73,13 @@ async function mulaiPribadi(req, studioId, p) {
     prisma.profilAnggota.findUnique({ where: { userId: uid }, select: { bio: true } }),
     prisma.penggajian.count({ where: { userId: uid, studioId, status: { in: ['FINAL', 'DIBAYAR'] } } }),
   ])
-  const disarankan = [langkah('profil', 'Lengkapi profilmu', 'Isi bio singkat, keahlian, jam aktif, dan Instagram di Profil saya. Profilmu tampil di kartu Tim supaya teman satu circle kenal kamu.', 'profil', !!profil?.bio, profil?.bio ? 'bio sudah diisi' : 'bio belum diisi')]
+  const disarankan = [langkah('profil', 'Lengkapi profilmu', 'Isi bio, keahlian, dan Instagram di Profil saya supaya teman satu circle kenal kamu.', 'profil', !!profil?.bio, profil?.bio ? 'bio sudah diisi' : 'bio belum diisi')]
   const panduan = [
     // Karsa (30 Nov 2026): Admin mencatat di Daily Sheet; semua anggota melihat order yang dikerjakannya di Order saya.
-    ...(p.adminMarket ? [langkah('pemasukan', 'Daily Sheet', 'Tiap hari: catat chat masuk, order baru (pilih akun jualan dan talent yang mengerjakan), lalu perbarui progres dan pembayaran sampai Lunas.', 'pemasukan', null)] : []),
-    langkah('ordersaya', 'Order saya', 'Order yang kamu kerjakan, lengkap dengan progres dan deadline-nya.', 'ordersaya', null),
-    langkah('kru', 'Tim', 'Kenali teman satu studio: klik kartunya untuk membaca bio mereka.', 'kru', null),
-    langkah('slip', 'Slip saya', 'Slip gaji muncul setelah difinalkan Koordinator, dan bisa diunduh PDF.', 'slip', null, slipFinal > 0 ? `${slipFinal} slip tersedia` : 'belum ada slip'),
+    ...(p.adminMarket ? [langkah('pemasukan', 'Daily Sheet', 'Tiap hari: catat chat dan order baru, lalu perbarui progres dan pembayaran sampai Lunas.', 'pemasukan', null)] : []),
+    langkah('ordersaya', 'Order saya', 'Order yang kamu kerjakan, dengan progres dan deadline.', 'ordersaya', null),
+    langkah('kru', 'Tim', 'Klik kartu teman untuk membaca bionya.', 'kru', null),
+    langkah('slip', 'Slip saya', 'Slip muncul setelah difinalkan Koordinator.', 'slip', null, slipFinal > 0 ? `${slipFinal} slip tersedia` : 'belum ada slip'),
   ]
   return { peran: p.marketer ? 'marketer' : 'talent', wajib: [], wajibSelesai: true, disarankan, panduan, disarankanSelesai: disarankan.filter(l => l.selesai).length, disarankanTotal: disarankan.length }
 }
@@ -98,19 +98,19 @@ export const getMulai = wrap(async (req, res) => {
   // Karsa Circle (27 Nov 2026): order dicatat di menu Pemasukan (bukan alur tahapan), jadi Konfirmasi Tim, Alur kerja, keahlian,
   // penerbit invoice, marketer, lembur, Telegram, dan posisi tidak ditanyakan — menunya disembunyikan. Versi template ada di riwayat git.
   const wajib = [
-    langkah('akun', 'Isi akun jualan', 'Akun tempat studio berjualan (Fiverr, Etsy, VGen, Instagram, dll.). Setiap pemasukan wajib memilih akunnya, jadi isi minimal satu. Tiap akun: platform, nama akun, dan potongan platform (boleh 0%).', 'akun', k.akun > 0, k.akun > 0 ? `${k.akun} akun` : 'belum ada akun'),
+    langkah('akun', 'Isi akun jualan', 'Akun tempat studio berjualan (Fiverr, Etsy, VGen, dan lainnya). Isi minimal satu.', 'akun', k.akun > 0, k.akun > 0 ? `${k.akun} akun` : 'belum ada akun'),
   ]
   const disarankan = [
     // Karsa (30 Nov 2026): THP dan rekening dipisah (permintaan Kepala Circle) — dua hal berbeda yang sama-sama diisi di web pusat.
-    langkah('thp', 'Isi THP tim (web pusat)', 'THP tiap anggota diisi di web pusat, menu Financial Forecasting, kotak Tim Internal & Tunjangan (pos Gaji, Makan, Transport, Komunikasi). Angkanya dipakai di Penggajian dan Tutup bulan, tidak perlu diketik ulang di sini.', 'gaji', k.thpBio > 0, `${k.thpBio} orang ber-THP`, { tombol: 'Lihat Penggajian' }),
-    langkah('rekening', 'Isi rekening dan kas (web pusat)', 'Rekening bank dan saldo kas studio saat ini diisi di web pusat, menu Detail Kas + Ekuitas. Dipakai untuk kas per rekening dan saldo awal di Tutup bulan.', 'buku', k.rekening > 0, `${k.rekening} rekening`, { tombol: 'Lihat hasilnya' }),
+    langkah('thp', 'Isi THP tim (web pusat)', 'Diisi di web pusat, menu Financial Forecasting. Angkanya otomatis dipakai di Penggajian dan Tutup bulan.', 'gaji', k.thpBio > 0, `${k.thpBio} orang ber-THP`, { tombol: 'Lihat Penggajian' }),
+    langkah('rekening', 'Isi rekening dan kas (web pusat)', 'Diisi di web pusat, menu Detail Kas + Ekuitas.', 'buku', k.rekening > 0, `${k.rekening} rekening`, { tombol: 'Lihat hasilnya' }),
     langkah('buku', 'Saldo awal kas', k.rekening > 0
-      ? 'Sekali di bulan pertama: Tutup bulan → Kas per rekening → Atur saldo awal → "Isi dari saldo web pusat", periksa, lalu Simpan. Bulan berikutnya otomatis dari tutup bulan.'
-      : 'Sekali di bulan pertama: isi kas awal di Tutup bulan → Ringkasan. (Rekening bank belum ada. Tambahkan di web pusat, menu Detail Kas + Ekuitas, supaya kas terlihat per rekening.)',
+      ? 'Sekali di bulan pertama: Tutup bulan → Atur saldo awal → "Isi dari saldo web pusat" → Simpan. Bulan berikutnya otomatis.'
+      : 'Sekali di bulan pertama: isi kas awal di Tutup bulan → Ringkasan.',
       'buku', k.kasSiap, k.kasSiap ? 'saldo awal sudah diisi' : 'saldo awal belum diisi'),
-    langkah('gaji', 'Penggajian bulan ini', 'Sekali di awal: Atur rincian. Tiap bulan: Siapkan slip → isi bonus/potongan → Finalkan → Tandai dibayar. Anggota melihat slipnya di "Slip saya" setelah final. Honor mentor juga diatur di sini.', 'gaji', slipBulanIni > 0, slipBulanIni > 0 ? `${slipBulanIni} slip bulan ini` : 'slip bulan ini belum disiapkan'),
-    langkah('target', 'Target omset bulan ini', 'Supaya Progres Omset bisa menunjukkan pencapaian. Diisi Koordinator di Progres Omset → Atur target.', 'penjualan', k.targetAda, k.targetAda ? 'sudah ada' : 'belum ada target bulan ini'),
-    langkah('profil', 'Profil anggota', 'Tiap anggota mengisi sendiri bionya di menu Profil saya; hasilnya tampil di kartu Tim. Ingatkan yang belum.', 'kru', k.n > 0 && k.profil >= k.n, `${k.profil} dari ${k.n} anggota sudah mengisi bio`, { tombol: 'Lihat Tim' }),
+    langkah('gaji', 'Penggajian bulan ini', 'Tiap bulan: Siapkan slip → isi bonus atau potongan → Finalkan → Tandai dibayar.', 'gaji', slipBulanIni > 0, slipBulanIni > 0 ? `${slipBulanIni} slip bulan ini` : 'slip bulan ini belum disiapkan'),
+    langkah('target', 'Target omset bulan ini', 'Diisi Koordinator di Progres Omset → Atur target.', 'penjualan', k.targetAda, k.targetAda ? 'sudah ada' : 'belum ada target bulan ini'),
+    langkah('profil', 'Profil anggota', 'Anggota mengisi bio sendiri di Profil saya. Ingatkan yang belum.', 'kru', k.n > 0 && k.profil >= k.n, `${k.profil} dari ${k.n} anggota sudah mengisi bio`, { tombol: 'Lihat Tim' }),
   ]
   const data = { akun: k.akun, timTerkonfirmasi: k.timOk, order, alurDisetujui: k.alur, wajib, disarankan, wajibSelesai: wajib.every(l => l.selesai), disarankanSelesai: disarankan.filter(l => l.selesai).length, disarankanTotal: disarankan.length, atasan: atasan(req, web), superAdmin: superAdmin(req) }
   if (atasan(req, web)) {
@@ -127,9 +127,9 @@ export const getMulai = wrap(async (req, res) => {
     ])
     const tanpaTarget = baris.filter(b => !b.target).length
     data.lingkup = [
-      langkah('libur', `Kalender kerja ${tahun}: hari libur`, 'Jam kerja bersih (Analitik, Rekap kerja, Kinerja) menganggap hari libur nasional sebagai hari kerja kalau belum diisi. Super Admin mengisinya di Analitik → Kalender kerja.', 'analitik', libur > 0, libur > 0 ? `${libur} hari libur terisi` : 'belum ada hari libur', { khusus: 'Super Admin' }),
-      langkah('pemetaan', 'Pasangkan kategori biaya → laporan keuangan', 'Biaya yang disetujui tapi kategorinya belum dipasangkan TIDAK ikut Laba rugi / Tutup bulan. Super Admin: Tutup bulan → Atur kategori.', 'buku', totalKategori > 0 && belumPeta === 0, totalKategori ? `${belumPeta} dari ${totalKategori} kategori belum dipasangkan` : 'belum ada kategori biaya', { khusus: 'Super Admin' }),
-      langkah('targetSemua', 'Target omset semua unit bulan ini', 'Target diisi Koordinator tiap unit (CEO unitnya) per akun di Penjualan → Atur target; di sini dipantau unit mana yang belum mengisi.', 'penjualan', baris.length > 0 && tanpaTarget === 0, baris.length ? `${baris.length - tanpaTarget} dari ${baris.length} unit punya target` : '—'),
+      langkah('libur', `Kalender kerja ${tahun}: hari libur`, 'Kalau belum diisi, hari libur dihitung hari kerja. Diisi Super Admin di Analitik → Kalender kerja.', 'analitik', libur > 0, libur > 0 ? `${libur} hari libur terisi` : 'belum ada hari libur', { khusus: 'Super Admin' }),
+      langkah('pemetaan', 'Pasangkan kategori biaya → laporan keuangan', 'Kategori yang belum dipasangkan tidak ikut Tutup bulan. Diisi Super Admin di Tutup bulan → Atur kategori.', 'buku', totalKategori > 0 && belumPeta === 0, totalKategori ? `${belumPeta} dari ${totalKategori} kategori belum dipasangkan` : 'belum ada kategori biaya', { khusus: 'Super Admin' }),
+      langkah('targetSemua', 'Target omset semua unit bulan ini', 'Diisi Koordinator tiap unit. Di sini terlihat unit mana yang belum mengisi.', 'penjualan', baris.length > 0 && tanpaTarget === 0, baris.length ? `${baris.length - tanpaTarget} dari ${baris.length} unit punya target` : '—'),
     ]
     data.unitSiap = baris.sort((a, b) => Number(a.siap) - Number(b.siap) || a.nama.localeCompare(b.nama, 'id'))
     data.pengingatAktif = process.env.OTOMASI_AKTIF === '1'

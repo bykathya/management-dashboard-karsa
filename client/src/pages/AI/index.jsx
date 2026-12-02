@@ -96,7 +96,7 @@ function SetupPrompt() {
         AI Intelligence
       </h2>
       <p style={{ fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.7, marginBottom: 24 }}>
-        Fitur ini menggunakan Google Gemini untuk menganalisis data ekosistem {ECOSYSTEM_NAME} secara otomatis dan memberikan insight + rekomendasi.
+        Fitur ini memakai Google Gemini untuk membaca data {ECOSYSTEM_NAME} dan memberi saran.
       </p>
       <div className="card" style={{ textAlign: 'left', padding: 20, marginBottom: 20 }}>
         <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 12, color: 'var(--text)' }}>Setup API Key:</div>

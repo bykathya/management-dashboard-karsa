@@ -225,7 +225,7 @@ export default function Profile({ onNavigate }) {
     <div className="kd pf-satu">
       <div className="kepala"><h1>Profil saya</h1><span className="chip">{profile?.email}</span>
         <button type="button" className="tombol k ml" style={{ color: 'var(--red)' }} onClick={logout}>Keluar</button></div>
-      <p className="sub">Semua data dirimu di satu halaman. Isi sekali, lalu klik <b>Simpan semua</b> di bawah. Data ini dipakai di HR &amp; Database, kartu Tim web kerja, dan Kalender (ulang tahun).</p>
+      <p className="sub">Isi data dirimu sekali, lalu klik <b>Simpan semua</b> di bawah.</p>
 
       <form onSubmit={handleSaveProfile} className="kartu" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 18 }}>
         <h2 style={{ margin: 0, fontSize: 19 }}>Data diri</h2>
@@ -409,7 +409,7 @@ export default function Profile({ onNavigate }) {
         <div style={{ borderTop: '1px solid var(--border)', paddingTop: 18 }}>
           <div className="form-label">THP (Take Home Pay) 🔒</div>
           <b style={{ fontFamily: 'var(--font-judul)', fontSize: 22 }}>{formatRp(totalThp)}</b>
-          <small className="arti">Otomatis dari Financial Forecasting: jumlah pos atas namamu (gaji, komisi, bonus, tunjangan) di bulan terbaru. Tidak perlu diisi di sini. Rinciannya per studio ada di bawah.</small>
+          <small className="arti">Otomatis dari Financial Forecasting bulan terbaru. Tidak perlu diisi.</small>
         </div>
 
         {profileMsg && (
@@ -422,7 +422,7 @@ export default function Profile({ onNavigate }) {
       {(profile?.roles?.length > 0 || profile?.studioPemilik?.length > 0) && (
         <div className="kartu" style={{ padding: 22 }}>
           <div className="card-header" style={{ marginBottom: 14 }}>
-            <h2 style={{ margin: 0, fontSize: 19 }}>Studio, posisi &amp; THP</h2><small className="arti">THP diambil otomatis dari Financial Forecasting bulan terbaru (pos atas namamu: gaji, komisi, bonus, tunjangan)</small>
+            <h2 style={{ margin: 0, fontSize: 19 }}>Studio, posisi &amp; THP</h2><small className="arti">THP otomatis dari Financial Forecasting bulan terbaru</small>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {profile.roles.map(r => {

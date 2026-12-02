@@ -81,7 +81,7 @@ function PenilaianTalent({ tim, dimuat, keluar = [], onKeluar, onNavigate }) {
         })}
       </div>
       <p className="pl-catatan">
-        Centang = talent masuk halaman Team laporan ({tim.length - tim.filter(a => keluar.includes(a.userId)).length} dari {tim.length}). Status dari Penilaian Kader bulan ini; kalau belum ada, dipakai penilaian terakhir yang sudah diisi (Baik ≥ 3 · Perhatian &lt; 3 · Kritis &lt; 2).{' '}
+        Centang = talent masuk halaman Team ({tim.length - tim.filter(a => keluar.includes(a.userId)).length} dari {tim.length}). Status dari Penilaian Kader terbaru.{' '}
         {onNavigate && <button type="button" className="pl-tautan" onClick={() => onNavigate('SDM', { tab: 'kader' })}>Isi penilaian di SDM › Performa Kader →</button>}
       </p>
     </>
@@ -188,7 +188,7 @@ export default function PembuatLaporanMingguan({ awalUnit = null, onNavigate }) 
         <span className="pl-ikon" aria-hidden>🗓</span>
         <div>
           <h2>Weekly Report Unit</h2>
-          <p>Slide 16:9 satu unit satu bulan — Financial Forecasting (gaji yang sudah dibayar tercentang), kas & sumber dana, omset per platform tiap minggu, order & lead yang berjalan, goals, dan penilaian tiap talent — semuanya langsung dari data aplikasi.</p>
+          <p>Slide satu unit satu bulan: biaya, kas, omset per minggu, order, goals, dan penilaian talent.</p>
         </div>
       </header>
 
@@ -200,7 +200,7 @@ export default function PembuatLaporanMingguan({ awalUnit = null, onNavigate }) 
             ) : error ? (
               <div className="login-error">Daftar unit gagal dimuat.</div>
             ) : !daftar.length ? (
-              <p className="pl-pesan">Belum ada unit yang berkaitan denganmu — Weekly Report hanya bisa dibuat oleh pengurus unitnya.</p>
+              <p className="pl-pesan">Belum ada unit yang kamu urus. Weekly Report dibuat pengurus unitnya.</p>
             ) : (
               <>
               <PilihDaftar id="pl-pilih-unit-mingguan" label="Unit usaha" nilai={studioId} onUbah={pilihUnit} kosong="Pilih unit usaha…"
@@ -265,7 +265,7 @@ export default function PembuatLaporanMingguan({ awalUnit = null, onNavigate }) 
               {proses ? <><span className="spinner" /> Menyusun PDF…</> : <>⬇ Unduh Weekly Report</>}
             </button>
           </div>
-          <p className="pl-catatan">Nomor rekening tidak pernah dicetak. Penilaian talent diambil dari SDM › Performa Kader bulan yang dipilih.</p>
+          <p className="pl-catatan">Nomor rekening tidak pernah dicetak.</p>
         </aside>
       </div>
     </section>

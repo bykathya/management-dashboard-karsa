@@ -159,7 +159,7 @@ export default function StudioBioAnggota({ studio, canEdit, studios, users, onNa
                 <option value="">— Pilih —</option>
                 {anggotaCandidates.map(u => <option key={u.id} value={u.id}>{u.nama}</option>)}
               </select>
-              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Termasuk orang yang sudah jadi anggota studio lain, atau punya role global (mis. Kepala Ekosistem) yang selama ini gak nempel ke studio manapun.</span>
+              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Termasuk anggota studio lain dan pemegang peran pusat.</span>
             </div>
           ) : (
             <>
@@ -170,7 +170,7 @@ export default function StudioBioAnggota({ studio, canEdit, studios, users, onNa
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                 <input type="checkbox" id="taWithLogin" checked={taForm.withLogin}
                   onChange={e => setTaForm(f => ({ ...f, withLogin: e.target.checked }))} />
-                <label htmlFor="taWithLogin" style={{ fontSize: 13 }}>Kasih akses login (kalau nggak dicentang, orang ini tercatat tapi nggak bisa login ke app)</label>
+                <label htmlFor="taWithLogin" style={{ fontSize: 13 }}>Beri akses login (kalau tidak dicentang, orang ini tercatat tapi tidak bisa masuk)</label>
               </div>
               {taForm.withLogin && (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>

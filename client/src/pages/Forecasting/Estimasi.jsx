@@ -69,7 +69,7 @@ export default function Estimasi({ daftarStudio, onNavigate }) {
           {kurs > 0 && <span className="lime" title={`Kurs Rp ${kurs.toLocaleString('id-ID')} per USD`}>Rp {Math.round(kurs / 1000)}k</span>}
         </div>
       </div>
-      <p className="sub">Perkiraan biaya bulanan studio (CPM) dibanding perkiraan omset. Totalnya otomatis jadi angka <b>CPM</b> dan <b>Runway</b> di Overview. Hanya bisa dibuka Koordinator (studionya sendiri), Kepala Circle, dan Super Admin.</p>
+      <p className="sub">Perkiraan biaya bulanan studio. Totalnya jadi angka <b>CPM</b> dan <b>Runway</b> di Overview.</p>
       {galat && <div className="login-error" style={{ marginBottom: 12 }}>{galat}</div>}
       {info && <div className="kartu" style={{ marginBottom: 12, padding: '10px 16px', background: 'color-mix(in srgb, var(--accent) 28%, var(--bg-card))' }}>{info}</div>}
       {!d ? (!galat && <div className="kartu" style={{ padding: 24, color: 'var(--text-muted)' }}>Memuat…</div>) : (
@@ -83,7 +83,7 @@ export default function Estimasi({ daftarStudio, onNavigate }) {
           {d.kategori.length === 0 ? (
             <div className="kat" style={{ padding: 22 }}>
               <h2 style={{ margin: '0 0 6px', fontSize: 18 }}>Belum ada estimasi untuk {label}</h2>
-              <p style={{ margin: '0 0 14px', color: 'var(--text-secondary)', fontSize: 14.5 }}>Mulai dari contoh (kategori tim diambil dari HR, kategori lain berisi pos umum yang bisa diubah), atau salin semua pos dari bulan lalu.</p>
+              <p style={{ margin: '0 0 14px', color: 'var(--text-secondary)', fontSize: 14.5 }}>Mulai dari contoh, atau salin semua pos dari bulan lalu.</p>
               <div className="baris">
                 <button type="button" className="tombol p" onClick={() => aksi(() => api.post('/api/ff/mulai', { studioId, ...periode, dari: 'templat' }))}>Mulai dari contoh</button>
                 {d.adaSebelum && <button type="button" className="tombol" onClick={() => aksi(() => api.post('/api/ff/mulai', { studioId, ...periode, dari: 'salin' }), true)}>⟳ Salin dari {BULAN[(periode.bulan + 10) % 12]}</button>}
@@ -93,7 +93,7 @@ export default function Estimasi({ daftarStudio, onNavigate }) {
             <>
               <div className="kat">
                 <div className="kat-h" style={{ borderBottom: formKat ? undefined : 0 }}>
-                  <h2>Estimasi Pengeluaran Bulanan <small className="arti">{semua.length} pos · klik nama orang untuk membuka rinciannya · klik "Belum" kalau sudah dibayar</small></h2>
+                  <h2>Estimasi Pengeluaran Bulanan <small className="arti">{semua.length} pos, klik "Belum" kalau sudah dibayar</small></h2>
                   <span className="chip" style={{ background: 'var(--accent)', color: '#111' }}>Lunas: {formatRp(lunas)}</span>
                   <span className="chip" style={{ background: 'var(--pink-candy)', color: '#111' }}>Belum: {formatRp(total - lunas)}</span>
                   <button type="button" className="kecil" onClick={() => setFormKat(true)}>+ Kategori</button>
@@ -152,7 +152,7 @@ export default function Estimasi({ daftarStudio, onNavigate }) {
           )}
 
           <div className="kartu" style={{ marginTop: 2 }}>
-            <div className="judul-tabel"><div><h2>Progres Omset &amp; Estimasi Pendapatan ({d.omset.length} akun)</h2><p>Terisi otomatis dari Daily Sheet · uang masuk W1–W4 bulan ini (W1 = tanggal 1–7)</p></div>
+            <div className="judul-tabel"><div><h2>Progres Omset &amp; Estimasi Pendapatan ({d.omset.length} akun)</h2><p>Dari Daily Sheet, uang masuk per minggu (W1 = tanggal 1–7)</p></div>
               <a className="tombol ml" href={WEB_KERJA} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>Buka Daily Sheet ↗</a></div>
             <div className="scroll"><table className="hp">
               <thead><tr><th>Akun</th><th>Platform</th><th className="r">W1–W4</th><th className="r">Total (USD)</th><th className="r">Nominal (Rp)</th></tr></thead>

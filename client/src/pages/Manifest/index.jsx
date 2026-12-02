@@ -34,7 +34,7 @@ export default function Manifest() {
         {d && <span className="chip">{d.sudahOrang}/{d.totalOrang} anggota sudah menulis</span>}
         <div className="pita"><button type="button" className="pita-panah" onClick={() => geser(-1)} aria-label="Bulan sebelumnya">‹</button><span style={{ fontWeight: 600 }}>{BULAN[p.bulan - 1].slice(0, 3)} {p.tahun}</span><button type="button" className="pita-panah" onClick={() => geser(1)} aria-label="Bulan berikutnya">›</button></div>
       </div>
-      <p className="sub">Tiap anggota menulis manifestasinya sendiri di web kerja harian (menu <b>Manifest</b>), paling lambat tanggal 1. Di sini semuanya terkumpul per studio.</p>
+      <p className="sub">Anggota menulis manifestasinya di web kerja (menu <b>Manifest</b>) paling lambat tanggal 1. Di sini terkumpul per studio.</p>
       {galat && <div className="login-error" style={{ marginBottom: 12 }}>{galat}</div>}
       {!d ? (!galat && <div className="kartu" style={{ padding: 24, color: 'var(--text-muted)' }}>Memuat…</div>) : (
         <>
@@ -77,7 +77,7 @@ export default function Manifest() {
               </div>
             </div>
           )}
-          <p className="catatan">Kepala Circle dan koordinator membaca di sini. Anggota menulis dan mengubah manifestasinya sendiri di web kerja harian sampai tanggal 1; setelah itu terkunci.</p>
+          <p className="catatan">Anggota menulis di web kerja sampai tanggal 1, setelah itu terkunci.</p>
         </>
       )}
     </div>

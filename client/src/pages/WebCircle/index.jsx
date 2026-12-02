@@ -124,11 +124,11 @@ export default function WebCircle() {
     <>
       <div className="page-header">
         <h1>Web Circle</h1>
-        <p>Ringkasan kerja harian semua unit web circle: antrean produksi, nilai order, tagihan klien, dan keuangan unit, tanpa membuka web circle satu per satu.</p>
+        <p>Ringkasan kerja harian semua unit: produksi, nilai order, tagihan, dan keuangan.</p>
       </div>
 
       <div style={{ fontSize: 13, color: 'var(--text-secondary)', background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 10, padding: '10px 14px', marginBottom: 20, lineHeight: 1.6 }}>
-        💡 Angka dibaca langsung dari web circle (selalu terbaru) dan berstatus <strong>bayangan</strong>. Omset resmi tetap dari Laporan Omset di menu Keuangan.
+        💡 Angka langsung dari web kerja, selalu terbaru.
         {d && !d.semuaWilayah && <> Kamu melihat unit dalam wewenangmu saja.</>}
         {' '}Klik nama unit untuk melihat rinciannya. <span style={{ cursor: 'pointer', color: 'var(--accent)' }} onClick={refetch}>Muat ulang</span>
       </div>
@@ -174,7 +174,7 @@ export default function WebCircle() {
               <TabelKelompok k={k} />
             </div>
           ))}
-          <p style={{ fontSize: 12, color: REDUP, lineHeight: 1.6 }}>{d.catatan} Macet = pekerjaan yang tertahan lebih dari satu hari kerja (sama dengan Analitik, Kondisi hari ini). Laba rugi dan kas = buku besar web circle bulan berjalan (Tutup bulan), status bayangan.</p>
+          <p style={{ fontSize: 12, color: REDUP, lineHeight: 1.6 }}>{d.catatan} Macet = tertahan lebih dari satu hari kerja. Laba rugi dan kas dari Tutup bulan di web kerja.</p>
         </>
       )}
     </>

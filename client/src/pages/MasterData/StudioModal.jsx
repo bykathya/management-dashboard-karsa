@@ -62,7 +62,7 @@ export default function StudioModal({ circles, rumahUsaha, korporasiList, users,
 
           {form.tipe === 'KORPORASI' ? (
             <div style={{ gridColumn: '1 / -1', fontSize: 12, color: 'var(--text-muted)' }}>
-              Pilih tipe Korporasi HANYA untuk PT-nya sendiri — langsung di bawah ekosistem. Unit milik PT (mis. project milik PT) tetap bertipe Studio/Project, lalu pilih naungan Korporasi → nama PT-nya.
+              Tipe Korporasi hanya untuk PT-nya sendiri. Unit milik PT tetap bertipe Studio atau Project, lalu pilih naungan PT-nya.
             </div>
           ) : <>
           <div className="form-group" style={{ gridColumn: '1 / -1' }}>

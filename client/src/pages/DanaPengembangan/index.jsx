@@ -238,7 +238,7 @@ export default function DanaPengembangan() {
       <div className="page-header page-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
         <div>
           <h1>Dana Pengembangan</h1>
-          <p>Modul khusus — hanya untuk Pengelola Dana. Modal &amp; saldo dicatat dalam USD, dikonversi ke Rupiah pakai kurs di bawah.</p>
+          <p>Khusus Pengelola Dana. Modal dan saldo dicatat dalam USD, dirupiahkan dengan kurs di bawah.</p>
         </div>
         <button className="btn btn-ghost" onClick={exportPdf} disabled={pdfLoading || unitsLoading} style={{ whiteSpace: 'nowrap' }}>
           {pdfLoading ? 'Membuat PDF...' : '⬇ Export PDF'}
@@ -851,7 +851,7 @@ function TransaksiSection({ unitId, kurs }) {
         )}
       </div>
       <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 16 }}>
-        Tiap transaksi punya kurs sendiri (kurs saat itu terjadi, bisa beda dari kurs live di kartu Dana Awal). Catatan: transaksi di sini murni riwayat pergerakan modal — belum otomatis mengurangi/menambah P/L Mingguan di tabel Equity di atas.
+        Tiap transaksi memakai kurs saat itu. Transaksi di sini hanya riwayat modal dan belum mengubah P/L di tabel atas.
       </div>
 
       <div className="table-wrap responsive-table" style={{ marginBottom: 20 }}>

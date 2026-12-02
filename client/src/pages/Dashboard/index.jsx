@@ -413,7 +413,7 @@ function OverviewKarsa({ onNavigate, user, belumLapor }) {
           <KursPita kurs={kurs} />
         </div>
       </div>
-      <p className="sub">{greeting()}, {user?.nama?.split(' ')[0]}! Ringkasan keuangan {ECOSYSTEM_NAME_FULL} bulan ini. Angka terhitung otomatis dari Daily Sheet tiap studio.{belumLapor ? <> <b>{belumLapor} studio belum lapor minggu ini</b>, jadi angkanya masih Rp 0.</> : null}</p>
+      <p className="sub">{greeting()}, {user?.nama?.split(' ')[0]}! Ringkasan keuangan {ECOSYSTEM_NAME_FULL} bulan ini, dari Daily Sheet tiap studio.{belumLapor ? <> <b>{belumLapor} studio belum lapor minggu ini</b>, jadi angkanya masih Rp 0.</> : null}</p>
       {error && <div className="login-error" style={{ marginBottom: 16 }}>{error}</div>}
 
       <div className="stats">
@@ -730,7 +730,7 @@ export default function Dashboard({ onNavigate }) {
       <OverviewKarsa onNavigate={onNavigate} user={user} belumLapor={0} />
       {terbatas && (
         <div style={{ marginBottom: 16, padding: '10px 14px', borderRadius: 14, border: '1.5px solid var(--line)', background: 'var(--bg-card)', color: 'var(--text-secondary)', fontSize: 12.5, lineHeight: 1.5 }}>
-          🔒 Semua unit tetap terlihat, tapi angka uangnya hanya terbuka untuk <strong>{data.lingkup.jumlahUnit} unit dalam wilayah perananmu</strong>; selebihnya tampil "—".
+          🔒 Angka uang hanya terbuka untuk <strong>{data.lingkup.jumlahUnit} unit dalam wilayahmu</strong>. Unit lain tampil "—".
         </div>
       )}
       {error && <div className="login-error" style={{ marginBottom: 16 }}>{error}</div>}
@@ -788,7 +788,7 @@ export default function Dashboard({ onNavigate }) {
               )
             })}
             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 8 }}>
-              ▲▼ = perubahan omset dibanding bulan lalu. "Lapor" = studio aktif yang sudah lapor minggu ini. Total Dana Usaha = Kas (Rekening Bank) + Dana di Luar Kas.
+              ▲▼ = naik atau turun dari bulan lalu. Total Dana Usaha = kas rekening + dana di luar kas.
             </div>
           </div>
         )
