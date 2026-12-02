@@ -1,5 +1,5 @@
 import prisma from '../prisma.js'
-import { thpDariFf, POS_TIDAK_TETAP } from '../utils/thpFf.js'
+import { thpDariFf, rincianDariFf, POS_TIDAK_TETAP } from '../utils/thpFf.js'
 import { kelolaStudio } from '../utils/roles.js'
 import { peranKerja, studioBolehDilihat } from './circle.js'
 import { hitungThp } from '../utils/payroll.js'
@@ -44,6 +44,13 @@ async function anggotaUnit(studioId) {
   const m = new Map(); for (const r of rows) m.set(r.user.id, r.user)
   return [...m.values()].sort((a, b) => a.nama.localeCompare(b.nama, 'id'))
 }
+// Rincian per orang: dari FF bila ada (gaji pokok = pos Gaji, sisanya tunjangan), selain itu rincian manual koordinator.
+async function rincianPerOrang(studioId, userIds) {
+  const [ff, manual] = await Promise.all([rincianDariFf(studioId, userIds), prisma.rincianGajiTetap.findMany({ where: { studioId }, orderBy: [{ urutan: 'asc' }, { nama: 'asc' }] })])
+  const m = new Map()
+  for (const id of userIds) m.set(id, ff.has(id) ? { dariFf: true, daftar: ff.get(id) } : { dariFf: false, daftar: manual.filter(x => x.userId === id) })
+  return m
+}
 const jumlahRincian = (arr) => arr.reduce((s, x) => s + x.jumlah, 0)
 const totalTunjangan = async (penggajianId) => (await prisma.tunjanganPenggajian.aggregate({ where: { penggajianId }, _sum: { jumlah: true } }))._sum.jumlah ?? 0
 async function hitungUlangThp(id) {
@@ -58,17 +65,17 @@ export const getGaji = wrap(async (req, res) => {
   if (!(await izinUnit(req, res, studioId))) return
   const d = new Date(Date.now() + 7 * 3600000)
   const p = periode(req.query.bulan ?? d.getUTCMonth() + 1, req.query.tahun ?? d.getUTCFullYear()); if (!p) return gagal(res, 422, 'bulan (1–12) & tahun tidak valid')
-  const [bio, anggota, rincianAll, slips] = await Promise.all([
+  const [bio, anggota, slips] = await Promise.all([
     thpBio(studioId), anggotaUnit(studioId),
-    prisma.rincianGajiTetap.findMany({ where: { studioId }, orderBy: [{ urutan: 'asc' }, { nama: 'asc' }] }),
     prisma.penggajian.findMany({ where: { studioId, bulan: p.bulan, tahun: p.tahun }, include: { tunjangan: { orderBy: { createdAt: 'asc' } }, user: { select: { id: true, nama: true, posisi: true } } } }),
   ])
   const slipPer = new Map(slips.map(s => [s.userId, s]))
   const orang = new Map(anggota.map(a => [a.id, a])); for (const s of slips) if (!orang.has(s.userId)) orang.set(s.userId, s.user)
+  const rincianOrang = await rincianPerOrang(studioId, [...orang.keys()])
   const baris = [...orang.values()].sort((a, b) => a.nama.localeCompare(b.nama, 'id')).map(a => {
-    const thp = bio.get(a.id) ?? 0, rincian = rincianAll.filter(x => x.userId === a.id), s = slipPer.get(a.id), sum = jumlahRincian(rincian)
+    const thp = bio.get(a.id) ?? 0, ro = rincianOrang.get(a.id), rincian = ro.daftar, s = slipPer.get(a.id), sum = jumlahRincian(rincian)
     return {
-      userId: a.id, nama: a.nama, posisi: a.posisi, thpBio: thp, rincian: rincian.map(x => ({ id: x.id, nama: x.nama, jumlah: x.jumlah })), jumlahRincian: sum, gajiPokokDasar: thp - sum, rincianMelebihi: sum > thp,
+      userId: a.id, nama: a.nama, posisi: a.posisi, thpBio: thp, rincian: rincian.map(x => ({ id: x.id, nama: x.nama, jumlah: x.jumlah })), rincianDariFf: ro.dariFf, jumlahRincian: sum, gajiPokokDasar: thp - sum, rincianMelebihi: sum > thp,
       slip: s ? { id: s.id, status: s.status, gajiPokok: s.gajiPokok, bonus: s.bonus, komisi: s.komisi, shu: s.shu, lembur: s.lembur, potongan: s.potongan, thp: s.thp, catatan: s.catatan, dilaporkanOleh: s.dilaporkanOleh, tanggalBayar: tglIso(s.tanggalBayar), tanggalBayarShu: tglIso(s.tanggalBayarShu),
         baris: s.tunjangan.map(t => ({ id: t.id, nama: t.nama, jumlah: t.jumlah, tetap: !!t.rincianId })), perluSegarkan: s.status === 'DRAFT' && (Math.abs(s.gajiPokok - Math.max(0, thp - sum)) > 0.5) } : null,
     }
@@ -94,6 +101,7 @@ export const simpanRincian = wrap(async (req, res) => {
   const { studioId, userId } = req.body ?? {}
   if (!(await izinUnit(req, res, studioId))) return
   if (!userId || !(await prisma.userRole.findFirst({ where: { studioId, userId } }))) return gagal(res, 422, 'Orang itu bukan anggota unit ini')
+  if ((await rincianDariFf(studioId, [userId])).has(userId)) return gagal(res, 422, 'Rincian orang ini diambil dari Financial Forecasting. Ubah pos-posnya di web pusat.')
   const thp = (await thpBio(studioId)).get(userId) ?? 0
   if (!(thp > 0)) return gagal(res, 422, 'THP orang ini belum diisi di Bio studio (isi dulu di Management Dashboard → Bio studio)')
   const masuk = Array.isArray(req.body?.komponen) ? req.body.komponen : []
@@ -134,13 +142,14 @@ export const siapkanSlip = wrap(async (req, res) => {
   const { studioId } = req.body ?? {}
   if (!(await izinUnit(req, res, studioId))) return
   const p = periode(req.body?.bulan, req.body?.tahun); if (!p) return gagal(res, 422, 'bulan (1–12) & tahun tidak valid')
-  const [bio, anggota, rincianAll, aturan, oleh] = await Promise.all([thpBio(studioId), anggotaUnit(studioId), prisma.rincianGajiTetap.findMany({ where: { studioId }, orderBy: [{ urutan: 'asc' }] }), prisma.pengaturanLembur.findUnique({ where: { studioId } }), namaPengguna(req)])
+  const [bio, anggota, aturan, oleh] = await Promise.all([thpBio(studioId), anggotaUnit(studioId), prisma.pengaturanLembur.findUnique({ where: { studioId } }), namaPengguna(req)])
+  const rincianOrang = await rincianPerOrang(studioId, anggota.map(a => a.id))
   const lemburBerbayar = hitungLembur([], aturan).adaTarif
   let dibuat = 0, disegarkan = 0; const dilewati = []
   for (const a of anggota) {
     const thp = bio.get(a.id) ?? 0
     if (!(thp > 0)) { dilewati.push({ nama: a.nama, alasan: 'THP di Bio belum diisi' }); continue }
-    const r = await siapkanSatu({ userId: a.id, studioId, p, thp, rincian: rincianAll.filter(x => x.userId === a.id), aturan, lemburBerbayar, oleh })
+    const r = await siapkanSatu({ userId: a.id, studioId, p, thp, rincian: rincianOrang.get(a.id).daftar, aturan, lemburBerbayar, oleh })
     if (r.lewati) dilewati.push({ nama: a.nama, alasan: r.lewati }); else if (r.baru) dibuat++; else disegarkan++
   }
   return res.json({ success: true, data: { dibuat, disegarkan, dilewati }, message: `Slip ${p.label}: ${dibuat} dibuat, ${disegarkan} disegarkan${dilewati.length ? `, ${dilewati.length} dilewati` : ''}` })
