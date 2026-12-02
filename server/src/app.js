@@ -60,6 +60,8 @@ import laporanStudioRoutes from './routes/laporanStudio.js'
 import orgFundReportRoutes from './routes/orgFundReport.js'
 import danaPengembanganRoutes from './routes/danaPengembangan.js'
 import circleRoutes        from './routes/circle.js'
+import kursRoutes          from './routes/kurs.js'
+import { muatKurs }        from './utils/kurs.js'
 import ringkasanCircleRoutes from './routes/ringkasanCircle.js'
 import payrollRoutes       from './routes/payroll.js'
 import danaTengahRoutes    from './routes/danaTengah.js'
@@ -139,6 +141,7 @@ app.get('/api/ping', (_req, res) => {
 })
 
 app.use('/api/auth',           authRoutes)
+app.use('/api/kurs',           kursRoutes) // kurs ekosistem (2 Des 2026)
 app.use('/api/vokasi',         vokasiRoutes)
 app.use('/api/dashboard',     dashboardRoutes)
 app.use('/api/members',       membersRoutes)
@@ -221,6 +224,7 @@ app.use((err, req, res, next) => {
 // X-Forwarded-For bisa dipalsukan (pembatas login per IP jadi bisa diakali) dan login lewat HTTP polos. Semua lalu lintas
 // harus lewat nginx (127.0.0.1). HOST=0.0.0.0 hanya bila memang perlu diakses dari luar mesin.
 const HOST = process.env.HOST || '127.0.0.1'
+muatKurs().catch(() => {}) // kurs ekosistem ke memori sebelum melayani permintaan
 app.listen(PORT, HOST, () => {
   console.log(`Server running on http://${HOST}:${PORT}`)
 })

@@ -7,6 +7,7 @@ import { ECOSYSTEM_NAME, ECOSYSTEM_NAME_FULL } from '../../config/ecosystem'
 import { fotoAtauStiker } from '../../components/layout/Topbar'
 import { onActivate } from '../../utils/a11y'
 import { getRoleOrgUnit, hasMinRole } from '../../utils/roles'
+import KursPita from '../../components/KursPita'
 import { dihitungDiEkosistem } from '../../components/common/BadgeKolaborasi'
 
 function greeting() {
@@ -409,7 +410,7 @@ function OverviewKarsa({ onNavigate, user, belumLapor }) {
           <select aria-label="Bulan" value={pilih} onChange={e => setPilih(e.target.value)}>
             {pilihan.map(o => <option key={o.v} value={o.v}>{o.l}</option>)}
           </select>
-          <span className="lime" title={`Kurs Rp ${kurs.toLocaleString('id-ID')} per USD`}>Rp {Math.round(kurs / 1000)}k</span>
+          <KursPita kurs={kurs} />
         </div>
       </div>
       <p className="sub">{greeting()}, {user?.nama?.split(' ')[0]}! Ringkasan keuangan {ECOSYSTEM_NAME_FULL} bulan ini. Angka terhitung otomatis dari Daily Sheet tiap studio.{belumLapor ? <> <b>{belumLapor} studio belum lapor minggu ini</b>, jadi angkanya masih Rp 0.</> : null}</p>

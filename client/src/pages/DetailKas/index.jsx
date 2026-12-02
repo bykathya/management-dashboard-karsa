@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useApi } from '../../hooks/useApi'
 import api from '../../services/api'
+import KursPita from '../../components/KursPita'
 import { formatRp, formatUSD } from '../../utils/format'
 
 // DETAIL KAS + EKUITAS (Karsa, 27 Nov 2026): semua tempat uang studio + screenshot saldonya.
@@ -109,7 +110,7 @@ export default function DetailKas({ studioId: studioAwal, onNavigate }) {
         <select className="jenis" value={studioId ?? ''} onChange={e => setStudioId(e.target.value)} aria-label="Studio">
           {daftarStudio.map(s => <option key={s.studioId} value={s.studioId}>{s.nama}</option>)}
         </select>
-        <div className="pita"><span style={{ fontWeight: 600 }}>{bulanIni}</span>{kurs > 0 && <span className="lime" title={`Kurs Rp ${kurs.toLocaleString('id-ID')} per USD`}>Rp {Math.round(kurs / 1000)}k</span>}</div>
+        <div className="pita"><span style={{ fontWeight: 600 }}>{bulanIni}</span><KursPita kurs={kurs} /></div>
       </div>
       <p className="sub">Catat semua tempat uang studio berada, lengkap dengan screenshot saldonya. Totalnya otomatis jadi angka <b>Kas + Ekuitas</b> di Overview.</p>
       {galat && <div className="login-error" style={{ marginBottom: 12 }}>{galat}</div>}

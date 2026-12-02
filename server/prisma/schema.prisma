@@ -2928,3 +2928,12 @@ model DokumenAnggota {
 
   @@unique([userId, jenis])
 }
+
+// Kurs ekosistem (2 Des 2026, permintaan Kepala Circle): satu angka Rp per 1 USD yang dipakai bila tidak ada kurs lain
+// (order tanpa kurs, Detail Kas, Overview, Leaderboard). Diatur Kepala Circle / Super Admin di web pusat.
+model PengaturanKurs {
+  id         String   @id @default("utama")
+  kurs       Float
+  diubahOleh String?
+  updatedAt  DateTime @updatedAt
+}

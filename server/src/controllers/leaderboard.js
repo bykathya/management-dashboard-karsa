@@ -41,7 +41,7 @@ export const getLeaderboard = async (req, res) => {
     ])
     const idAktif = new Set(studios.map(s => s.id))
     const laporanBulan = semuaLaporan.filter(r => isReportInMonth(r, bulan, tahun))
-    const kurs = kursRata(laporanBulan.map(l => l.kurs)) || (await prisma.weeklyReport.findFirst({ where: { kurs: { gt: 0 } }, orderBy: { periodeAwal: 'desc' }, select: { kurs: true } }))?.kurs || KURS_BAWAAN
+    const kurs = KURS_BAWAAN // kurs ekosistem dari Pengaturan Kurs (2 Des 2026)
 
     // Omset dari Daily Sheet: rumus yang sama dengan Weekly/Monthly Report dan Overview.
     const omset = await omsetBulananPerStudio(prisma, [...idAktif], kurs)
