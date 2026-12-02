@@ -282,7 +282,7 @@ export const getRingkasan = wrap(async (req, res) => {
   // Pengingat Saldo platform & pendapatan tanpa rekening (18 Nov 2026): sebelum tutup bulan, saldo Fiverr/Etsy/Vgen/Upwork sebaiknya diperbarui
   // (≤ 7 hari) dan pendapatan otomatis dari cicilan sudah dipilih rekeningnya (supaya Kas per rekening tidak "Belum dipilih").
   const [sp, tanpaRekening] = await Promise.all([
-    prisma.saldoPlatformBulanan.aggregate({ where: { studioId, bulan }, _max: { updatedAt: true } }),
+    prisma.saldoPlatformBulanan.aggregate({ where: { studioId, bulan }, _max: { updatedAt: true } }).then(async x => { const p = await prisma.posKas.aggregate({ where: { studioId }, _max: { updatedAt: true } }); return p._max.updatedAt ? p : x }), // Detail Kas didahulukan (2 Des 2026)
     prisma.penarikanPendapatan.count({ where: { studioId, bulan, rekeningId: null } }),
   ])
   return res.json({ success: true, data: { studioId, bulan, ...ringkasan(h), perKategori: [...perKategori.values()], rekening: await perRekening(studioId, bulan, h), bisaTutup: await atasan(req, studioId), bisaBukaLagi: superAdmin(req), saldoPlatformDiperbarui: sp._max.updatedAt ?? null, pendapatanTanpaRekening: tanpaRekening } })
