@@ -84,6 +84,33 @@ async function mulaiPribadi(req, studioId, p) {
   return { peran: p.marketer ? 'marketer' : 'talent', wajib: [], wajibSelesai: true, disarankan, panduan, disarankanSelesai: disarankan.filter(l => l.selesai).length, disarankanTotal: disarankan.length }
 }
 
+// ADMIN KEUANGAN circle (2 Des 2026, permintaan Kepala Circle Karsa): daftar tugas bayar-membayar bulan ini di unit yang dipilih.
+// Dicentang otomatis dari data: slip Final, slip Dibayar, biaya rutin FF dicentang dibayar, fee freelance lunas.
+async function mulaiKeuangan(studioId, hari) {
+  const tahun = Number(hari.slice(0, 4)), bulan = Number(hari.slice(5, 7)), ym = hari.slice(0, 7)
+  const [slip, posFf, dibayarFf, utangFl] = await Promise.all([
+    prisma.penggajian.findMany({ where: { studioId, bulan, tahun }, select: { status: true } }),
+    prisma.ffItem.count({ where: { studioId, tahun, bulan, userId: null, rupiah: { gt: 0 } } }),
+    prisma.bayarRutin.count({ where: { studioId, bulan: ym, sumber: 'FF' } }),
+    prisma.assignmentProduksi.count({ where: { namaEksternal: { not: null }, userId: null, feeTalent: { gt: 0 }, statusBayar: { not: 'LUNAS' }, order: { studioId, status: { not: 'BATAL' } } } }),
+  ])
+  const nSlip = slip.length, nFinal = slip.filter(x => x.status !== 'DRAFT').length, nBayar = slip.filter(x => x.status === 'DIBAYAR').length
+  const disarankan = [
+    langkah('slip', 'Siapkan slip gaji (tanggal 27)', 'Penggajian → Siapkan slip → isi bonus atau potongan → Final. Koordinator lalu mengirim slip ke talent.', 'gaji', nSlip > 0 && nFinal === nSlip, nSlip ? `${nFinal} dari ${nSlip} slip sudah Final` : 'slip bulan ini belum disiapkan'),
+    langkah('transfer', 'Transfer gaji, lalu tandai Dibayar', 'Rekening tiap orang ada di Penggajian. Setelah transfer, klik Dibayar di slipnya.', 'gaji', nSlip > 0 && nBayar === nSlip, nSlip ? `${nBayar} dari ${nSlip} slip sudah dibayar` : 'belum ada slip'),
+    langkah('rutin', 'Bayar biaya rutin', 'Arus Kas → centang biaya yang sudah ditransfer, pilih tanggal dan rekening. Status di Financial Forecasting ikut Lunas.', 'arus', posFf > 0 && dibayarFf >= posFf, posFf ? `${Math.min(dibayarFf, posFf)} dari ${posFf} biaya sudah dibayar` : 'belum ada biaya rutin di Financial Forecasting bulan ini'),
+    langkah('freelance', 'Bayar fee freelance', 'Bayar freelance → klik DP atau Lunas setelah transfer. Rekening freelancer ada di barisnya.', 'bayarfreelance', utangFl === 0, utangFl ? `${utangFl} fee belum lunas` : 'tidak ada utang fee'),
+  ]
+  const panduan = [
+    langkah('gaji', 'Penggajian', 'Slip gaji, rekening, dan honor mentor.', 'gaji', null),
+    langkah('arus', 'Arus Kas', 'Uang masuk, uang keluar, dan biaya rutin bulan ini.', 'arus', null),
+    langkah('bayarfreelance', 'Bayar freelance', 'Fee freelancer yang belum dibayar.', 'bayarfreelance', null),
+    langkah('buku', 'Tutup bulan', 'Ringkasan bulan dan saldo tiap rekening.', 'buku', null),
+    langkah('pemasukan', 'Daily Sheet', 'Order dan pendapatan tiap akun (lihat saja).', 'pemasukan', null),
+  ]
+  return { peran: 'keuangan', wajib: [], wajibSelesai: true, disarankan, panduan, disarankanSelesai: disarankan.filter(l => l.selesai).length, disarankanTotal: disarankan.length }
+}
+
 export const getMulai = wrap(async (req, res) => {
   const { studioId } = req.query
   const web = await sesi(req, res); if (!web) return
@@ -91,6 +118,7 @@ export const getMulai = wrap(async (req, res) => {
   // 11 Nov 2026: "Mulai di sini" untuk SEMUA peran. Koordinator (pengelola unit; pemilik ikut melihat) → daftar kesiapan unit.
   // Marketer & talent → panduan kerja pribadi (dicentang otomatis dari datanya sendiri). Admin Market memakai daftar marketer/talent.
   const p = await peranStudio(req, studioId)
+  if (p.keuangan) return res.json({ success: true, data: await mulaiKeuangan(studioId, hariIniWIB()) })
   if (!(p.manajer && !p.adminMarket)) return res.json({ success: true, data: await mulaiPribadi(req, studioId, p) })
   const hari = hariIniWIB(), k = await kesiapanUnit(studioId, hari)
   const slipBulanIni = await prisma.penggajian.count({ where: { studioId, bulan: Number(hari.slice(5, 7)), tahun: Number(hari.slice(0, 4)) } })

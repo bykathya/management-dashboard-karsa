@@ -4,7 +4,7 @@
 // dan omset per akun W1–W4 dari Daily Sheet.
 // Akses (keputusan pemilik): Koordinator unit itu, Kepala Circle/Rumah Usaha pemiliknya, Super Admin — BUKAN Admin/Pendamping.
 import prisma from '../prisma.js'
-import { atasanStudio } from '../utils/roles.js'
+import { atasanStudio, adminKeuangan } from '../utils/roles.js'
 import { ORDER_KLIEN } from '../utils/produksi.js'
 import { KURS_BAWAAN } from '../utils/uang.js'
 
@@ -28,6 +28,7 @@ const teks = (v, n) => String(v ?? '').trim().slice(0, n)
 export async function bolehFf(roles = [], studioId) {
   if (!studioId) return false
   if (await atasanStudio(roles, studioId)) return true
+  if (await adminKeuangan(roles, studioId)) return true // admin keuangan circle (2 Des 2026)
   return roles.some(r => r.roleType === 'KOORDINATOR' && r.studioId === studioId)
 }
 async function izin(req, res, studioId) {

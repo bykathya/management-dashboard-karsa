@@ -1,5 +1,5 @@
 import prisma from '../prisma.js'
-import { kelolaStudio } from '../utils/roles.js'
+import { keuanganStudio } from '../utils/roles.js'
 import { peranKerja, studioBolehDilihat, peranStudio, saringAkun, orderDalamAkun } from './circle.js'
 import { dibayarFreelance } from '../utils/produksi.js'
 import { rekeningSah, bacaRekeningId } from '../utils/rekeningKas.js'
@@ -34,17 +34,20 @@ export const getBayarFreelance = wrap(async (req, res) => {
     // Order yang DIHAPUS tetap tampil bila fee freelance-nya sudah (sebagian) dibayar (17 Nov 2026, laporan tim: order uji dihapus setelah
     // fee dilunasi → pembayarannya hilang dari daftar & biaya Fee Freelance tak bisa dibatalkan). Baris itu hanya bisa "Batalkan".
     where: { namaEksternal: { not: null }, userId: null, OR: [{ order: { studioId, status: { not: 'BATAL' }, ...saringAkun(p) } }, { order: { studioId, status: 'BATAL', ...saringAkun(p) }, statusBayar: { not: 'BELUM_LUNAS' } }], ...(semua ? {} : { statusBayar: { not: 'LUNAS' } }), ...(req.query.ajuan === '1' ? { ajuanJenis: { not: null } } : {}) },
-    include: { order: { select: { id: true, judul: true, klien: true, status: true } } }, orderBy: { createdAt: 'desc' }, take: 300,
+    include: { order: { select: { id: true, judul: true, klien: true, status: true } }, talentEksternal: { select: { bank: true, noRekening: true, atasNamaRekening: true } } }, orderBy: { createdAt: 'desc' }, take: 300,
   })
-  const baris = a.map(rapi).map(b => (b.order.status === 'BATAL' ? { ...b, sisa: 0, orderDihapus: true, ajuan: null } : b)) // order dihapus: bukan utang lagi
-  return res.json({ success: true, data: { baris, bisaBayar: await kelolaStudio(peranKerja(req), studioId), bisaAjukan: !p.lihatSaja, ringkas: { utang: r2(baris.reduce((s, b) => s + b.sisa, 0)), tanpaFee: baris.filter(b => !b.fee).length, ajuan: baris.filter(b => b.ajuan).length } } })
+  // Rekening LENGKAP untuk yang mentransfer (Koordinator unit / admin keuangan), keputusan Kepala Circle 2 Des 2026. Lainnya tidak dikirim.
+  const bisaBayar = await keuanganStudio(peranKerja(req), studioId)
+  const rek = (t) => (bisaBayar && t?.noRekening ? { bank: t.bank, nomor: t.noRekening, atasNama: t.atasNamaRekening } : null)
+  const baris = a.map(x => ({ ...rapi(x), rekening: rek(x.talentEksternal) })).map(b => (b.order.status === 'BATAL' ? { ...b, sisa: 0, orderDihapus: true, ajuan: null } : b)) // order dihapus: bukan utang lagi
+  return res.json({ success: true, data: { baris, bisaBayar, bisaAjukan: !p.lihatSaja, ringkas: { utang: r2(baris.reduce((s, b) => s + b.sisa, 0)), tanpaFee: baris.filter(b => !b.fee).length, ajuan: baris.filter(b => b.ajuan).length } } })
 })
 
 async function muat(req, res) {
   const a = await prisma.assignmentProduksi.findUnique({ where: { id: req.params.id }, include: { order: { select: { id: true, judul: true, klien: true, status: true, studioId: true } } } })
   if (!a || !a.namaEksternal || a.userId) { gagal(res, 404, 'Freelance tidak ditemukan'); return null }
   if (!(await studioBolehDilihat(req, a.order.studioId))) { gagal(res, 403, 'Bukan unit dalam wewenangmu'); return null }
-  if (!(await kelolaStudio(peranKerja(req), a.order.studioId))) { gagal(res, 403, 'Pembayaran ke freelance hanya oleh Koordinator/Pendamping unit ini ke atas'); return null }
+  if (!(await keuanganStudio(peranKerja(req), a.order.studioId))) { gagal(res, 403, 'Pembayaran ke freelance hanya oleh Koordinator unit ini atau admin keuangan'); return null }
   if (req.user?.imp) { gagal(res, 403, 'Tidak bisa saat menyamar'); return null }
   return a
 }
