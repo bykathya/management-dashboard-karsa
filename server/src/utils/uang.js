@@ -1,6 +1,6 @@
 // Mata uang order (audit OGS: transaksi USD + kurs + fee platform). Semua nilai tetap TERSIMPAN dalam Rupiah (nilaiKotor/nilaiBersih/item/termin);
 // USD hanyalah asal nilai (mataUang='USD', nilaiUsd, kurs) supaya dashboard bisa menampilkan USD tanpa mengubah seluruh pipeline uang. MURNI.
-export const KURS_BAWAAN = 16000
+export const KURS_BAWAAN = 17000 // Karsa (2 Des 2026): kurs yang dipakai Kepala Circle
 const r2 = (n) => Math.round(n * 100) / 100
 export const MATA_UANG = ['IDR', 'USD']
 /** Validasi masukan USD. Mengembalikan pesan galat atau null. */
