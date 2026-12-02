@@ -164,7 +164,7 @@ export default function Health({ onNavigate }) {
         </div>
         <section className="card">
           <p style={{ margin: 0, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-            Halaman ini untuk pengelola studio. Cara absen dan mengirim laporan harianmu ada di halaman Mulai dari Sini.
+            Halaman ini untuk pengelola studio. Panduan absen ada di Mulai dari Sini.
           </p>
           <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={() => onNavigate?.('Panduan')}>
             Buka Mulai dari Sini
@@ -178,11 +178,11 @@ export default function Health({ onNavigate }) {
     <>
       <div className="page-header">
         <h1>Kepatuhan Laporan</h1>
-        <p>Kepatuhan lapor mingguan &amp; aktivitas dasar studio di ekosistem {ECOSYSTEM_NAME} -- buat kesehatan finansial (target/tren omset), cek halaman Performa</p>
+        <p>Kepatuhan lapor dan aktivitas studio. Untuk target dan tren omset, buka Performa.</p>
       </div>
 
       <div style={{ fontSize: 12, color: 'var(--text-secondary)', background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 10, padding: '10px 14px', marginBottom: 20, lineHeight: 1.6 }}>
-        💡 <strong>👥 Tim</strong> = kondisi anggota dari Penilaian Kader terbaru (baik ≥ 3 · perhatian &lt; 3 atau menurun · kritis &lt; 2), terpisah dari persen. Persen tiap studio = jumlah 4 poin ini: <strong>40</strong> lapor minggu ini + <strong>30</strong> ada omset minggu ini + <strong>20</strong> ada omset bulan ini + <strong>10</strong> semangat ≥4. Rincian mana yang kepenuhi ada di bawah nama tiap studio.
+        💡 <strong>👥 Tim</strong> = kondisi anggota dari Penilaian Kader terbaru. Persen studio = <strong>40</strong> lapor minggu ini + <strong>30</strong> ada omset minggu ini + <strong>20</strong> ada omset bulan ini + <strong>10</strong> semangat ≥4.
       </div>
 
       {error && <div className="login-error" style={{ marginBottom: 16 }}>{error}</div>}
@@ -288,7 +288,7 @@ export default function Health({ onNavigate }) {
             <div className="card" style={{ marginTop: 20, borderLeft: '3px solid var(--cyan)' }}>
               <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', marginBottom: 2 }}>🤝 Studio Kolaborasi</div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>
-                Angkanya dihitung di circle mitra — tidak masuk skor dan total ekosistem. Laporannya tetap dipantau di sini.
+                Dihitung di circle mitra, jadi tidak masuk total ekosistem.
               </div>
               {data.kolaborasi.map(s => <StudioRow key={s.id} s={s} onNavigate={onNavigate} />)}
             </div>

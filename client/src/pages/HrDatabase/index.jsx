@@ -114,7 +114,7 @@ function Detail({ o, studios, onTutup, onUbah }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><span style={{ fontWeight: 700 }}>Dokumen</span><b>{nDok(o)}/4 lengkap</b></div>
           <div style={{ height: 7, borderRadius: 99, background: 'var(--track)', margin: '6px 0 10px' }}><div style={{ width: `${nDok(o) * 25}%`, height: '100%', borderRadius: 99, background: 'var(--accent)' }} /></div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>{DOK.map(([k, l]) => <SlotDokumen key={k} o={o} jenis={k} label={l} onUbah={onUbah} setGalat={setGalat} />)}</div>
-          <div style={{ ...arti, marginTop: 6 }}>Gambar (PNG/JPG/WebP) atau PDF, maks 8 MB. Tersimpan privat: hanya Kepala Circle dan Koordinator studionya yang bisa membuka.{o.ndaUrl ? ' NDA versi tautan juga ada di kartu Tim web kerja.' : ''}</div>
+          <div style={{ ...arti, marginTop: 6 }}>Gambar atau PDF, maks 8 MB. Hanya Kepala Circle dan Koordinator studionya yang bisa membuka.{o.ndaUrl ? ' NDA versi tautan juga ada di kartu Tim web kerja.' : ''}</div>
         </div>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>Catatan HR
           <textarea className="form-input" style={{ paddingLeft: 10, paddingTop: 8, minHeight: 70 }} defaultValue={o.catatan ?? ''} onBlur={simpan('catatan')} maxLength={1000} />
@@ -149,7 +149,7 @@ export default function HrDatabase({ onNavigate }) {
       <div className="kepala">
         <h1>HR &amp; Database</h1><span className="chip">{semua.length} anggota</span><span className="chip" style={{ background: 'var(--accent)', color: '#111' }}>{hitung(o => nDok(o) === 4)} dokumen lengkap</span>
       </div>
-      <p className="sub">Data anggota per studio: kontak, kontrak, rekening, dan dokumen (KTP, NDA, SKCK, buku rekening). Hanya Kepala Circle dan koordinator studionya yang bisa membuka. Klik kartu untuk mengisi.</p>
+      <p className="sub">Kontak, kontrak, rekening, dan dokumen anggota. Hanya Kepala Circle dan koordinatornya yang bisa membuka. Klik kartu untuk mengisi.</p>
       {galat && <div className="login-error" style={{ marginBottom: 12 }}>{galat}</div>}
       <div className="chips" style={{ alignItems: 'center' }}>
         <select className="jenis-pil" value={unit} onChange={e => setUnit(e.target.value)} aria-label="Unit"><option value="SEMUA">Semua</option><option value="manajemen">Manajemen</option>{d.studios.map(s => <option key={s.id} value={s.id}>{s.nama}</option>)}</select>

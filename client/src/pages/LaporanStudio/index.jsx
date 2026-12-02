@@ -70,7 +70,7 @@ function Mingguan({ d, akun, setAkun }) {
           </div>
         </div>
       </div>
-      <h2 style={{ margin: '0 0 12px', fontSize: 22 }}>Rincian per Admin PIC &amp; Aktivitas 7 Hari<small className="arti">PIC = admin penanggung jawab akun (dari Performa di Daily Sheet atau Admin Market unit)</small></h2>
+      <h2 style={{ margin: '0 0 12px', fontSize: 22 }}>Rincian per Admin PIC &amp; Aktivitas 7 Hari<small className="arti">PIC = admin yang memegang akun</small></h2>
       {d.admin.length === 0 ? <p className="kosong">Studio ini belum punya admin. Atur di Daily Sheet › Performa, Bonus &amp; Lembur.</p> : (
         <div className="pic">
           {d.admin.map(a => (
@@ -226,7 +226,7 @@ export default function LaporanStudio({ jenis = 'mingguan' }) {
       {galat && <div className="login-error" style={{ marginBottom: 12 }}>{galat}</div>}
       {!d ? (!galat && <div className="kartu" style={{ padding: 24, color: 'var(--text-muted)' }}>Memuat…</div>)
         : jenis === 'mingguan' ? <Mingguan d={d} akun={akun} setAkun={setAkun} /> : <Bulanan d={d} />}
-      <p className="catatan">W1 = tanggal 1–7, W2 = 8–14, W3 = 15–21, W4 = 22 sampai akhir bulan. Omset = uang masuk (lunas, DP, dan tip). Laporan PDF lengkap (Executive Summary) ada di menu Unduh Laporan.</p>
+      <p className="catatan">W1 = tanggal 1–7, W2 = 8–14, W3 = 15–21, W4 = 22 sampai akhir bulan. Omset = uang masuk (lunas, DP, tip). PDF lengkap ada di Unduh Laporan.</p>
     </div>
   )
 }

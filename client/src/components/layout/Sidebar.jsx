@@ -356,7 +356,7 @@ function TombolInstall() {
         <div role="dialog" aria-label="Pasang sebagai aplikasi" onClick={() => setBuka(false)} style={{ position: 'fixed', inset: 0, background: 'var(--backdrop)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div className="card" onClick={e => e.stopPropagation()} style={{ maxWidth: 440, borderRadius: 26 }}>
             <h2 style={{ margin: '0 0 6px', fontSize: 20 }}>Pasang sebagai aplikasi</h2>
-            <p style={{ margin: '0 0 14px', color: 'var(--text-secondary)' }}>Web pusat bisa dipasang di laptop atau HP seperti aplikasi: punya ikon sendiri dan terbuka tanpa bilah browser.</p>
+            <p style={{ margin: '0 0 14px', color: 'var(--text-secondary)' }}>Web pusat bisa dipasang di laptop atau HP seperti aplikasi.</p>
             <ol style={{ margin: '0 0 16px', paddingLeft: 20, lineHeight: 1.7 }}>
               <li><b>Laptop (Chrome/Edge):</b> klik tombol Pasang di bawah.</li>
               <li><b>Android:</b> menu ⋮ → <i>Tambahkan ke layar utama</i>.</li>
@@ -366,7 +366,7 @@ function TombolInstall() {
               <button className="btn btn-ghost btn-sm" onClick={() => setBuka(false)}>Nanti</button>
               {bisa && <button className="btn btn-primary btn-sm" onClick={async () => { await pasang(); setBuka(false) }}>Pasang</button>}
             </div>
-            {!bisa && <p style={{ margin: '10px 0 0', fontSize: 12.5, color: 'var(--text-muted)' }}>Kalau tombol Pasang tidak muncul, web ini sudah terpasang atau browsernya memakai cara di atas.</p>}
+            {!bisa && <p style={{ margin: '10px 0 0', fontSize: 12.5, color: 'var(--text-muted)' }}>Kalau tombol Pasang tidak muncul, pakai cara di atas.</p>}
           </div>
         </div>, document.body)}
     </>

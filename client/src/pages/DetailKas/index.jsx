@@ -112,7 +112,7 @@ export default function DetailKas({ studioId: studioAwal, onNavigate }) {
         </select>
         <div className="pita"><span style={{ fontWeight: 600 }}>{bulanIni}</span><KursPita kurs={kurs} /></div>
       </div>
-      <p className="sub">Catat semua tempat uang studio berada, lengkap dengan screenshot saldonya. Totalnya otomatis jadi angka <b>Kas + Ekuitas</b> di Overview.</p>
+      <p className="sub">Catat semua tempat uang studio dengan screenshot saldonya. Totalnya jadi angka <b>Kas + Ekuitas</b> di Overview.</p>
       {galat && <div className="login-error" style={{ marginBottom: 12 }}>{galat}</div>}
       {!d ? <div className="kartu" style={{ padding: 24, color: 'var(--text-muted)' }}>Memuat…</div> : (
         <>
@@ -185,7 +185,7 @@ export default function DetailKas({ studioId: studioAwal, onNavigate }) {
               <KotakBukti studioId={studioId} pemilik={{ jenis: 'pos', id: p.id }} nama={p.nama} bukti={p.bukti} onUbah={muat} onBuka={setLihat} setGalat={setGalat} />
             </div>
           ))}
-          <p className="catatan">Centang <b>Valid</b> hanya bisa diisi Kepala Circle atau Super Admin setelah mencocokkan screenshot. Koordinator mengisi pos dan buktinya untuk studionya sendiri. Kalau nominal diubah, statusnya kembali belum valid.</p>
+          <p className="catatan"><b>Valid</b> dicentang Kepala Circle atau Super Admin setelah mencocokkan screenshot. Kalau nominal diubah, status kembali belum valid.</p>
         </>
       )}
       {lihat && (

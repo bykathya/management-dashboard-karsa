@@ -456,7 +456,7 @@ export default function Kader() {
             {activeDetailTab === 'jurnal' && (
               <div>
                 <div style={{ marginBottom: 16, padding: '10px 14px', background: 'var(--bg-surface)', borderRadius: 8, fontSize: 12, color: 'var(--text-muted)' }}>
-                  📦 Arsip riwayat lama — laporan naratif sekarang jadi bagian dari tab "Penilaian Kader". Entri di bawah gak bisa diedit/dihapus lagi.
+                  📦 Arsip lama, tidak bisa diubah lagi. Laporan baru ada di tab "Penilaian Kader".
                 </div>
 
                 {loadingJurnal ? (

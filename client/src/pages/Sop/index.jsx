@@ -19,7 +19,7 @@ export default function Sop() {
         <span className="chip">{d.daftar.length} panduan</span>
         <div className="pita"><select value={studioId ?? ''} onChange={e => setStudioId(e.target.value)} aria-label="Studio">{d.studios.map(s => <option key={s.id} value={s.id}>{s.nama}</option>)}</select></div>
       </div>
-      <p className="sub">SOP tiap studio berbeda. Koordinator menulisnya di <b>web kerja harian</b> (menu SOP &amp; Aturan) supaya admin dan talent bisa membaca. Di web pusat ini Kepala Circle bisa melihat SOP semua studio.</p>
+      <p className="sub">SOP ditulis Koordinator di <b>web kerja</b> (menu SOP &amp; Aturan). Di sini Kepala Circle bisa melihat SOP semua studio.</p>
       {galat && <div className="login-error" style={{ marginBottom: 12 }}>{galat}</div>}
       <div className="baris" style={{ marginBottom: 16 }}>
         <input className="kd-cari-isi" placeholder="Cari SOP, VGen, NDA, QC…" value={cari} onChange={e => setCari(e.target.value)} aria-label="Cari panduan" />

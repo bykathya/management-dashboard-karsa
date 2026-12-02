@@ -137,7 +137,7 @@ export default function Calendar({ onNavigate }) {
   return (
     <div className="kd">
       <div className="kepala"><h1>Kalender</h1><span className="chip">{ECOSYSTEM_NAME_FULL}</span></div>
-      <p className="sub">Semua acara circle di satu kalender: event, ulang tahun anggota, deadline order, hari libur, dan pengingat. Event yang dibuat di sini atau di Info &amp; Dokumen (tab Event) muncul juga di web kerja harian.</p>
+      <p className="sub">Event, ulang tahun, deadline, hari libur, dan pengingat circle. Event di sini juga muncul di web kerja.</p>
       {(events ?? []).length > 0 && (
         <div className="chips">
           <button type="button" className={filterTipe === 'all' ? 'on' : ''} onClick={() => setFilterTipe('all')}>Semua ({(events ?? []).length})</button>

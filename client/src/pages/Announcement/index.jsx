@@ -359,7 +359,7 @@ export default function Announcement({ onNavigate, buat }) {
         <span className="chip">{data?.length ?? 0} Postingan</span>
         {canPost && <button type="button" className="tombol hitam ml" onClick={() => { setShowForm(v => !v); setMsg(null) }}>{showForm ? 'Tutup' : '+ Buat Postingan'}</button>}
       </div>
-      <p className="sub">Pusat pengumuman resmi, jadwal event, kontrak, tautan Google Drive, dan dokumen kerja {ECOSYSTEM_NAME_FULL}. Pengumuman dan event tampil juga di web kerja harian (menu Info &amp; Kalender) untuk anggota yang dituju; postingan berjenis Event masuk ke Kalender.</p>
+      <p className="sub">Pengumuman, event, kontrak, tautan Drive, dan dokumen kerja {ECOSYSTEM_NAME_FULL}. Pengumuman dan event juga tampil di web kerja (Info &amp; Kalender).</p>
 
       {/* Form */}
       {showForm && (
@@ -510,7 +510,7 @@ export default function Announcement({ onNavigate, buat }) {
         {tampil.length === 0 ? (
         <div className="kartu" style={{ marginTop: 12, padding: 36, textAlign: 'center' }}>
           <b style={{ fontFamily: 'var(--font-judul)', fontWeight: 600 }}>Belum ada info atau dokumen{data?.length ? ' yang cocok' : ''}.</b>
-          <p style={{ color: 'var(--text-secondary)', margin: '6px 0 0' }}>Klik "+ Buat Postingan" untuk membagikan pengumuman, jadwal event, kontrak, atau tautan Drive.</p>
+          <p style={{ color: 'var(--text-secondary)', margin: '6px 0 0' }}>Klik "+ Buat Postingan" untuk membagikan pengumuman, event, atau dokumen.</p>
         </div>
       ) : (
         <div>

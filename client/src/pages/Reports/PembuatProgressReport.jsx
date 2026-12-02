@@ -126,7 +126,7 @@ export default function PembuatProgressReport() {
         <span className="pl-ikon" aria-hidden>📊</span>
         <div>
           <h2>Monthly Report</h2>
-          <p>Progress Report bulanan, slide 16:9 — per circle{ekosistem ? ' atau satu ekosistem' : ''}, lengkap dengan grafik omset, kas akhir, dan rincian pengeluaran. Khusus Kepala Circle ke atas.</p>
+          <p>Laporan bulanan per circle{ekosistem ? ' atau satu ekosistem' : ''}: grafik omset, kas akhir, dan pengeluaran. Khusus Kepala Circle ke atas.</p>
         </div>
       </header>
 
@@ -202,7 +202,7 @@ export default function PembuatProgressReport() {
               {proses ? <><span className="spinner" /> Menyusun PDF…</> : <>⬇ Unduh Monthly Report</>}
             </button>
           </div>
-          <p className="pl-catatan">PDF disusun langsung di peramban. Foto sampul yang diunggah disimpan di galeri circle-nya supaya bisa dipakai lagi.</p>
+          <p className="pl-catatan">PDF dibuat di browser. Foto sampul disimpan di galeri circle untuk dipakai lagi.</p>
         </aside>
       </div>
 

@@ -141,8 +141,7 @@ export default function Pengeluaran({ user, onNavigate, studioIdAwal }) {
       </div>
 
       <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 16, lineHeight: 1.5 }}>
-        <LabelJalur jenis="resmi" /> Pengeluaran yang dicatat di sini masuk Laporan Omset minggu itu secara otomatis.
-        Pengeluaran yang dicatat lewat web circle (Keuangan → Minggu ini) juga muncul di sini.
+        <LabelJalur jenis="resmi" /> Pengeluaran di sini otomatis masuk Laporan Omset minggu itu.
       </div>
 
       <div className="stat-grid" style={{ marginBottom: 16 }}>

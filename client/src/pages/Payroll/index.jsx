@@ -42,8 +42,7 @@ export default function Payroll() {
       </div>
 
       <div style={{ fontSize: 13, color: 'var(--text-secondary)', background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 10, padding: '10px 14px', marginBottom: 16, lineHeight: 1.6 }}>
-        👀 <strong>Hanya untuk memantau.</strong> Slip gaji disiapkan, difinalkan, dan ditandai dibayar oleh Koordinator unit di
-        {' '}<strong>web circle › Penggajian</strong>. Aturan dan persetujuan lembur ada di web circle › Kehadiran › Jam kerja &amp; lembur.
+        👀 <strong>Hanya untuk memantau.</strong> Slip gaji disiapkan dan dibayar Koordinator di <strong>web kerja › Penggajian</strong>.
       </div>
 
       <div style={{ display: 'flex', gap: 4, marginBottom: 20, background: 'var(--bg-surface)', borderRadius: 10, padding: 4, width: 'fit-content' }}>

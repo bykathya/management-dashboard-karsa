@@ -85,7 +85,7 @@ export default function StudioBioInfoDasar({ info, setInfo, canEdit, circles, ru
         </div>
         {infoForm.tipe === 'KORPORASI' ? (
           <div style={{ gridColumn: '1 / -1', fontSize: 12, color: 'var(--text-muted)' }}>
-            Pilih tipe Korporasi HANYA untuk PT-nya sendiri — langsung di bawah ekosistem. Unit milik PT (mis. project milik PT) tetap bertipe Studio/Project, lalu pilih naungan Korporasi → nama PT-nya.
+            Tipe Korporasi hanya untuk PT-nya sendiri. Unit milik PT tetap bertipe Studio atau Project, lalu pilih naungan PT-nya.
           </div>
         ) : <>
         <div className="form-group" style={{ gridColumn: '1 / -1', margin: 0 }}>
@@ -157,8 +157,7 @@ export default function StudioBioInfoDasar({ info, setInfo, canEdit, circles, ru
               <span>
                 <span className="form-label" style={{ margin: 0 }}>Studio kolaborasi — angkanya dihitung di circle mitra</span>
                 <span style={{ display: 'block', fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2, lineHeight: 1.45 }}>
-                  Tidak ikut total omset/kas/pengeluaran/anggota ekosistem maupun Monthly Report. Tetap aktif dan terpantau
-                  (laporan mingguan, market, tim). Aman dimatikan lagi kapan saja.
+                  Tidak ikut total ekosistem dan Monthly Report, tapi tetap terpantau. Bisa dimatikan kapan saja.
                 </span>
               </span>
             </label>

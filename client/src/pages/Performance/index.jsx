@@ -243,7 +243,7 @@ export default function Performance({ onNavigate }) {
               <span className="card-title">💚 Kesehatan Finansial Studio — {getBulanLabel(bulan, tahun)}</span>
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)', background: 'var(--bg-surface)', border: '1px solid var(--border)', borderRadius: 10, padding: '10px 14px', marginBottom: 16, lineHeight: 1.6 }}>
-              💡 Status ditentukan dari 2 sinyal: <strong>tren omset mingguan</strong> (naik/turun) dan <strong>cakupan biaya operasional</strong> (omset bulan ini vs CPM Target studio). Studio tanpa CPM Target ditandai ⚪, ditentukan cuma dari tren.
+              💡 Status dilihat dari <strong>tren omset</strong> dan <strong>omset dibanding CPM</strong>. Studio tanpa CPM ditandai ⚪.
             </div>
 
             {/* Ringkasan + tile klikable */}

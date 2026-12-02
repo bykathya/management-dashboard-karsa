@@ -41,7 +41,7 @@ export default function PembuatExecutiveSummary() {
   return (
     <div className="card" style={{ padding: 24 }}>
       <h2 style={{ margin: '0 0 4px' }}>Executive Summary bulanan</h2>
-      <p style={{ color: 'var(--text-secondary)', marginTop: 0, fontSize: 14 }}>Ringkasan circle untuk dikirim tiap awal bulan. Angka terisi otomatis dari Pemasukan, Arus Kas, dan Dana Tengah tiap studio.</p>
+      <p style={{ color: 'var(--text-secondary)', marginTop: 0, fontSize: 14 }}>Ringkasan circle untuk dikirim tiap awal bulan. Angkanya terisi otomatis.</p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 }}>
         <select className="form-input" style={{ width: 'auto' }} value={bulan} onChange={e => setBulan(Number(e.target.value))} aria-label="Bulan">{BULAN.map((b, i) => <option key={b} value={i + 1}>{b}</option>)}</select>
         <select className="form-input" style={{ width: 'auto' }} value={tahun} onChange={e => setTahun(Number(e.target.value))} aria-label="Tahun">{[0, 1, 2].map(i => <option key={i} value={kini.getFullYear() - i}>{kini.getFullYear() - i}</option>)}</select>
