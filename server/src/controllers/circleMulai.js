@@ -75,6 +75,9 @@ async function mulaiPribadi(req, studioId, p) {
   ])
   const disarankan = [langkah('profil', 'Lengkapi profilmu', 'Isi bio singkat, keahlian, jam aktif, dan Instagram di Profil saya. Profilmu tampil di kartu Tim supaya teman satu circle kenal kamu.', 'profil', !!profil?.bio, profil?.bio ? 'bio sudah diisi' : 'bio belum diisi')]
   const panduan = [
+    // Karsa (30 Nov 2026): Admin mencatat di Daily Sheet; semua anggota melihat order yang dikerjakannya di Order saya.
+    ...(p.adminMarket ? [langkah('pemasukan', 'Daily Sheet', 'Tiap hari: catat chat masuk, order baru (pilih akun jualan dan talent yang mengerjakan), lalu perbarui progres dan pembayaran sampai Lunas.', 'pemasukan', null)] : []),
+    langkah('ordersaya', 'Order saya', 'Order yang kamu kerjakan, lengkap dengan progres dan deadline-nya.', 'ordersaya', null),
     langkah('kru', 'Tim', 'Kenali teman satu studio: klik kartunya untuk membaca bio mereka.', 'kru', null),
     langkah('slip', 'Slip saya', 'Slip gaji muncul setelah difinalkan Koordinator, dan bisa diunduh PDF.', 'slip', null, slipFinal > 0 ? `${slipFinal} slip tersedia` : 'belum ada slip'),
   ]
