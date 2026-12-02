@@ -116,6 +116,45 @@ export async function gajiShuBio(studioId, bulan) {
   return { gaji, shu }
 }
 
+// Karsa (2 Des 2026, keputusan Kepala Circle): pengeluaran bulanan diisi di Financial Forecasting saja.
+// Biaya rutin unit = pos FF tanpa nama orang di estimasi FF terbaru yang tidak lewat bulan ini (gaji orang sudah lewat
+// gajiShuBio; pos Mentor dibayar lewat menu Mentor). Bila unit belum punya FF, dipakai biaya rutin lama (Bio + item tetap).
+async function biayaFf(studioId, bulan) {
+  const [t, b] = bulan.split('-').map(Number), target = t * 12 + (b - 1)
+  const kat = await prisma.ffKategori.findMany({ where: { studioId }, select: { tahun: true, bulan: true } })
+  const periode = kat.map(k => k.tahun * 12 + (k.bulan - 1)).filter(p => p <= target)
+  if (!periode.length) return null
+  const p = Math.max(...periode), tahun = Math.floor(p / 12), bln = (p % 12) + 1
+  const item = await prisma.ffItem.findMany({ where: { studioId, tahun, bulan: bln, userId: null, rupiah: { gt: 0 } }, include: { kategori: { select: { nama: true } } }, orderBy: [{ urutan: 'asc' }] })
+  return item.filter(i => i.kategori.nama.trim().toLowerCase() !== 'mentor')
+}
+async function kategoriFf(nama) {
+  let k = await prisma.kategoriLedger.findFirst({ where: { nama, arus: 'EXPENSE' } })
+  if (!k) k = await prisma.kategoriLedger.create({ data: { nama, arus: 'EXPENSE', sifat: 'TETAP', urutan: 20 } })
+  return k
+}
+// Pemasukan unit (2 Des 2026): uang yang sudah dibayar klien di Daily Sheet (lunas, DP, tip) bulan itu, dirupiahkan dengan
+// kurs order — sama dengan Weekly Report. Satu baris per akun jualan.
+async function pemasukanDailySheet(studioId, awal, akhir) {
+  const { ORDER_KLIEN } = await import('../utils/produksi.js')
+  const { uangMasukUsd } = await import('../utils/dailySheet.js')
+  const { KURS_BAWAAN } = await import('../utils/uang.js')
+  const wib = 7 * 3600000
+  const order = await prisma.orderProduksi.findMany({
+    where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, tanggalMasuk: { gte: new Date(awal.getTime() - wib), lt: new Date(akhir.getTime() - wib) } },
+    select: { akunId: true, nilaiKotor: true, nilaiUsd: true, kurs: true, mataUang: true, statusBayar: true, partialUsd: true, tipUsd: true, akun: { select: { namaAkun: true, platform: true } } },
+  })
+  const per = new Map()
+  for (const o of order) {
+    const kurs = o.kurs > 0 ? o.kurs : KURS_BAWAAN
+    const rp = uangMasukUsd(o, kurs) * kurs
+    if (!(rp > 0)) continue
+    const g = per.get(o.akunId) ?? { akunId: o.akunId, nama: o.akun ? `${o.akun.namaAkun} · ${o.akun.platform}` : 'Tanpa akun', jumlah: 0 }
+    g.jumlah += rp; per.set(o.akunId, g)
+  }
+  return [...per.values()].map(g => ({ ...g, jumlah: Math.round(g.jumlah) }))
+}
+
 // ── Perhitungan bulan (langsung bila terbuka; snapshot bila ditutup) ─────────────────────────────────────────────────────
 // Buku besar satu unit satu bulan (masuk, keluar, laba rugi, kas) — juga dibaca halaman Web Circle di Management Dashboard (14 Nov 2026)
 export async function hitung(studioId, bulan) {
@@ -140,6 +179,10 @@ export async function hitung(studioId, bulan) {
       prisma.itemTetap.findMany({ where: { aktif: true, OR: [{ studioId }, { studioId: null }], kategori: { sifat: 'TETAP', aktif: true } }, include: { kategori: true, bulanan: { where: { bulan } } }, orderBy: [{ urutan: 'asc' }, { nama: 'asc' }] }),
     ])
     if (pemasukanId) for (const t of transfer) { const k = kat.get(pemasukanId); baris.push({ id: null, sumber: 'WD', sumberId: t.id, rekeningId: t.rekeningId, kategoriId: k.id, kategori: k.nama, arus: 'INCOME', sifat: null, tanggal: ISO(t.tanggal), deskripsi: `Penarikan ${t.nomor} · ${t.dariPlatform} → ${t.bankTujuan}${t.catatan ? ` · ${t.catatan}` : ''}`.slice(0, 255), jumlah: t.jumlah, terkunci: false }) }
+    if (pemasukanId) {
+      const k = kat.get(pemasukanId), akhirBulan = new Date(akhir.getTime() - 86400000).toISOString().slice(0, 10)
+      for (const g of await pemasukanDailySheet(studioId, awal, akhir)) baris.push({ id: null, sumber: 'DAILY_SHEET', sumberId: g.akunId, rekeningId: null, kategoriId: k.id, kategori: k.nama, arus: 'INCOME', sifat: null, tanggal: akhirBulan, deskripsi: `Daily Sheet · ${g.nama}`, jumlah: g.jumlah, terkunci: true })
+    }
     const master = await prisma.kategoriBiaya.findMany({ where: { nama: { in: [...new Set(biaya.map(b => b.kategori))] } } })
     for (const b of biaya) {
       if (b.persetujuan === 'MENUNGGU') { menunggu.jumlah += b.jumlah; menunggu.jumlahItem++; continue }
@@ -160,7 +203,12 @@ export async function hitung(studioId, bulan) {
     const abaikan = (i) => (gs.gaji.length && [KATEGORI_GAJI, KATEGORI_DIGNITY].includes(i.kategori.nama)) || (gs.shu && i.kategori.nama === KATEGORI_SHU)
     for (const i of item) if (abaikan(i)) gajiCircleDiabaikan.push(i.nama)
     item = item.filter(i => !abaikan(i))
-    const bio = await prisma.studioPengeluaranRutin.findMany({ where: { studioId, jumlah: { gt: 0 } }, orderBy: [{ kategori: 'asc' }, { nama: 'asc' }] })
+    const ff = await biayaFf(studioId, bulan)
+    if (ff) {
+      for (const i of ff) { const k = await kategoriFf(i.kategori.nama); baris.push({ id: null, sumber: 'FF', sumberId: i.id, rekeningId: null, kategoriId: k.id, kategori: k.nama, arus: 'EXPENSE', sifat: 'TETAP', tanggal: `${bulan}-26`, deskripsi: `${i.nama} (Financial Forecasting)`, jumlah: i.rupiah, terkunci: false, dariFf: true }) }
+      item = []
+    }
+    const bio = ff ? [] : await prisma.studioPengeluaranRutin.findMany({ where: { studioId, jumlah: { gt: 0 } }, orderBy: [{ kategori: 'asc' }, { nama: 'asc' }] })
     if (bio.length) {
       const kb = await kategoriBio()
       for (const b of bio) {
@@ -174,7 +222,7 @@ export async function hitung(studioId, bulan) {
     // saldo rekening itu, ikut "Saldo hari ini"); yang belum tetap tgl 26 (perkiraan). Gaji dari slip yang sudah DIBAYAR otomatis dianggap dibayar.
     const bayar = new Map((await prisma.bayarRutin.findMany({ where: { studioId, bulan } })).map(x => [`${x.sumber}|${x.sumberId}`, x]))
     for (const b of baris) {
-      if (b.sumber !== 'BIO' && b.sumber !== 'ITEM_TETAP') continue
+      if (b.sumber !== 'BIO' && b.sumber !== 'ITEM_TETAP' && b.sumber !== 'FF') continue
       const x = bayar.get(`${b.sumber}|${b.sumberId}`)
       if (x) Object.assign(b, { tanggal: ISO(x.dibayarPada), rekeningId: x.rekeningId ?? b.rekeningId, dibayar: true, dibayarOleh: x.oleh, bisaBatal: true })
       else if (b.slipDibayarPada) Object.assign(b, { tanggal: b.slipDibayarPada, dibayar: true, bisaBatal: false })
@@ -447,7 +495,7 @@ export const tutupBulan = wrap(async (req, res) => {
   const rk = await perRekening(studioId, bulan, h)
   const saldoRekening = { awal: Object.fromEntries(rk.daftar.map(r => [r.id, r.awal])), akhir: Object.fromEntries(rk.daftar.map(r => [r.id, r.akhir])) }
   await prisma.$transaction(async (tx) => {
-    await tx.entriLedger.deleteMany({ where: { studioId, bulan, sumberTipe: { in: ['TRANSFER', 'WD', 'BIAYA', 'ITEM_TETAP', 'BIO'] } } })
+    await tx.entriLedger.deleteMany({ where: { studioId, bulan, sumberTipe: { in: ['TRANSFER', 'WD', 'BIAYA', 'ITEM_TETAP', 'BIO', 'FF', 'DAILY_SHEET'] } } })
     const sumber = h.baris.filter(b => b.sumber !== 'MANUAL')
     if (sumber.length) await tx.entriLedger.createMany({ data: sumber.map(b => ({ studioId, kategoriId: b.kategoriId, tanggal: new Date(b.tanggal + 'T00:00:00Z'), deskripsi: b.deskripsi, jumlah: b.jumlah, sumberTipe: b.sumber, sumberId: b.sumberId ?? null, rekeningId: b.rekeningId ?? null, bulan, terkunci: true, dibuatOleh: oleh })) })
     await tx.entriLedger.updateMany({ where: { studioId, bulan }, data: { terkunci: true } })
@@ -464,7 +512,7 @@ export const bukaLagi = wrap(async (req, res) => {
   const [aw] = rentang(bulan); const next = new Date(aw); next.setUTCMonth(next.getUTCMonth() + 1)
   if (await bulanTertutup(studioId, next.toISOString().slice(0, 7))) return gagal(res, 409, 'Bulan berikutnya sudah ditutup. Buka bulan berikutnya dulu.')
   await prisma.$transaction([
-    prisma.entriLedger.deleteMany({ where: { studioId, bulan, sumberTipe: { in: ['TRANSFER', 'WD', 'BIAYA', 'ITEM_TETAP', 'BIO'] } } }),
+    prisma.entriLedger.deleteMany({ where: { studioId, bulan, sumberTipe: { in: ['TRANSFER', 'WD', 'BIAYA', 'ITEM_TETAP', 'BIO', 'FF', 'DAILY_SHEET'] } } }),
     prisma.entriLedger.updateMany({ where: { studioId, bulan }, data: { terkunci: false } }),
     prisma.statusBulan.update({ where: { studioId_bulan: { studioId, bulan } }, data: { status: 'BERJALAN', saldoRekening: null, kasAwal: null, masuk: null, variabel: null, tetap: null, kasAkhir: null, ditutupPada: null, ditutupOleh: null } }),
   ])
@@ -552,7 +600,7 @@ export const bayarRutin = wrap(async (req, res) => {
   if (!(await rekeningSah(studioId, rekeningId))) return gagal(res, 422, 'Rekening bukan milik unit ini')
   if (!Array.isArray(baris) || !baris.length || baris.length > 200) return gagal(res, 422, 'Pilih baris biaya rutin (1–200)')
   const h = await hitung(studioId, bulan)
-  const sah = new Set(h.baris.filter(b => b.sumber === 'BIO' || b.sumber === 'ITEM_TETAP').map(b => `${b.sumber}|${b.sumberId}`))
+  const sah = new Set(h.baris.filter(b => b.sumber === 'BIO' || b.sumber === 'ITEM_TETAP' || b.sumber === 'FF').map(b => `${b.sumber}|${b.sumberId}`))
   if (baris.some(x => !sah.has(`${x?.sumber}|${x?.sumberId}`))) return gagal(res, 422, 'Ada baris yang bukan biaya rutin bulan ini')
   const oleh = await namaPengguna(req)
   await prisma.$transaction(baris.map(x => prisma.bayarRutin.upsert({ where: { studioId_bulan_sumber_sumberId: { studioId, bulan, sumber: x.sumber, sumberId: x.sumberId } }, update: { dibayarPada: t, rekeningId, oleh }, create: { studioId, bulan, sumber: x.sumber, sumberId: x.sumberId, dibayarPada: t, rekeningId, oleh } })))
