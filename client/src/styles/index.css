@@ -1,5 +1,5 @@
 /* Token tema Karsa Circle (tahap 3, 26 Nov 2026): hitam, krem, lime neon, pink permen.
-   Huruf judul Unbounded, huruf isi Space Grotesk. Sidebar selalu hitam (lihat blok Gaya Karsa di bawah).
+   Huruf judul Unbounded, huruf isi Plus Jakarta Sans. Sidebar selalu hitam (lihat blok Gaya Karsa di bawah).
    Mode TERANG (krem) jadi bawaan; mode gelap tetap ada. SEMUA warna komponen wajib lewat variabel di sini.
    Lime terlalu terang untuk teks di atas krem → teks beraksen pakai --accent-light (hijau zaitun tua),
    dan teks di atas latar lime pakai --on-accent (hitam). */
@@ -46,8 +46,8 @@
   --track:          rgba(255,255,255,0.10);
   --backdrop:       rgba(0,0,0,0.65);
 
-  --font-judul: 'Unbounded', 'Space Grotesk', system-ui, sans-serif;
-  --font-isi:   'Space Grotesk', system-ui, sans-serif;
+  --font-judul: 'Unbounded', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-isi:   'Plus Jakarta Sans', system-ui, sans-serif;
 
   --sidebar-w: 256px;
   --header-h:  64px;

@@ -6,7 +6,7 @@
 ## Ringkasan visual
 
 - **Tema Karsa Circle:** hitam, krem, lime neon `#d6f53a`, pink permen `#f6a8e8`; garis hitam tegas (`--line`),
-  tombol kapsul (`--pill`), bintang kilau (`--kilau`). Huruf judul **Unbounded**, huruf isi **Space Grotesk**.
+  tombol kapsul (`--pill`), bintang kilau (`--kilau`). Huruf judul **Unbounded**, huruf isi **Plus Jakarta Sans**.
   Sidebar selalu hitam. Gambar kru di `client/public/maskot/`.
 - **Dua mode:** terang/krem (`:root[data-theme="light"]`, bawaan) dan gelap (`:root`). Pilihan disimpan di localStorage
   `md-tema` (`utils/tema.js`: `useTema`, `aturTema`) dan dipasang oleh skrip awal di `client/index.html`; kosong =
