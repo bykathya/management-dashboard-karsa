@@ -1,6 +1,7 @@
 import prisma from '../prisma.js'
 import { thpDariFf, rincianDariFf, POS_TIDAK_TETAP } from '../utils/thpFf.js'
-import { kelolaStudio } from '../utils/roles.js'
+import { kelolaStudio, keuanganStudio } from '../utils/roles.js'
+import { lunasFfOrang } from '../utils/ffLunas.js'
 import { peranKerja, studioBolehDilihat } from './circle.js'
 import { hitungThp } from '../utils/payroll.js'
 import { hitungLembur } from '../utils/lembur.js'
@@ -22,7 +23,8 @@ const dt = (v) => (v ? new Date(v + 'T00:00:00.000Z') : null)
 
 async function izinUnit(req, res, studioId) {
   if (!studioId || !(await studioBolehDilihat(req, studioId))) { gagal(res, 403, 'Bukan unit dalam wewenangmu'); return false }
-  if (!(await kelolaStudio(peranKerja(req), studioId))) { gagal(res, 403, 'Penggajian hanya untuk Koordinator/Pendamping unit ini atau atasannya'); return false }
+  // Admin keuangan circle ikut menyiapkan slip sampai Final dan menandai Dibayar (2 Des 2026, keputusan Kepala Circle)
+  if (!(await keuanganStudio(peranKerja(req), studioId))) { gagal(res, 403, 'Penggajian hanya untuk Koordinator unit ini, admin keuangan, atau atasannya'); return false }
   return true
 }
 function periode(b, t) {
@@ -39,8 +41,9 @@ async function thpBio(studioId) {
   for (const id of m.keys()) { const v = ff.get(`${id}|${studioId}`); if (v !== undefined) m.set(id, v) }
   return m
 }
-async function anggotaUnit(studioId) {
-  const rows = await prisma.userRole.findMany({ where: { studioId, user: { statusAktif: true } }, select: { user: { select: { id: true, nama: true, posisi: true } } } })
+async function anggotaUnit(studioId, rekening = false) {
+  // rekening = data bank anggota untuk transfer gaji; hanya dikirim di Penggajian (Koordinator unit, admin keuangan, atasan) — 2 Des 2026
+  const rows = await prisma.userRole.findMany({ where: { studioId, user: { statusAktif: true } }, select: { user: { select: { id: true, nama: true, posisi: true, ...(rekening ? { namaBank: true, noRekening: true, atasNamaRekening: true } : {}) } } } })
   const m = new Map(); for (const r of rows) m.set(r.user.id, r.user)
   return [...m.values()].sort((a, b) => a.nama.localeCompare(b.nama, 'id'))
 }
@@ -66,7 +69,7 @@ export const getGaji = wrap(async (req, res) => {
   const d = new Date(Date.now() + 7 * 3600000)
   const p = periode(req.query.bulan ?? d.getUTCMonth() + 1, req.query.tahun ?? d.getUTCFullYear()); if (!p) return gagal(res, 422, 'bulan (1–12) & tahun tidak valid')
   const [bio, anggota, slips] = await Promise.all([
-    thpBio(studioId), anggotaUnit(studioId),
+    thpBio(studioId), anggotaUnit(studioId, true),
     prisma.penggajian.findMany({ where: { studioId, bulan: p.bulan, tahun: p.tahun }, include: { tunjangan: { orderBy: { createdAt: 'asc' } }, user: { select: { id: true, nama: true, posisi: true } } } }),
   ])
   const slipPer = new Map(slips.map(s => [s.userId, s]))
@@ -75,7 +78,7 @@ export const getGaji = wrap(async (req, res) => {
   const baris = [...orang.values()].sort((a, b) => a.nama.localeCompare(b.nama, 'id')).map(a => {
     const thp = bio.get(a.id) ?? 0, ro = rincianOrang.get(a.id), rincian = ro.daftar, s = slipPer.get(a.id), sum = jumlahRincian(rincian)
     return {
-      userId: a.id, nama: a.nama, posisi: a.posisi, thpBio: thp, rincian: rincian.map(x => ({ id: x.id, nama: x.nama, jumlah: x.jumlah })), rincianDariFf: ro.dariFf, jumlahRincian: sum, gajiPokokDasar: thp - sum, rincianMelebihi: sum > thp,
+      userId: a.id, nama: a.nama, posisi: a.posisi, rekening: a.noRekening ? { bank: a.namaBank ?? null, nomor: a.noRekening, atasNama: a.atasNamaRekening || a.nama } : null, thpBio: thp, rincian: rincian.map(x => ({ id: x.id, nama: x.nama, jumlah: x.jumlah })), rincianDariFf: ro.dariFf, jumlahRincian: sum, gajiPokokDasar: thp - sum, rincianMelebihi: sum > thp,
       slip: s ? { id: s.id, status: s.status, gajiPokok: s.gajiPokok, bonus: s.bonus, komisi: s.komisi, shu: s.shu, lembur: s.lembur, potongan: s.potongan, thp: s.thp, catatan: s.catatan, dilaporkanOleh: s.dilaporkanOleh, tanggalBayar: tglIso(s.tanggalBayar), tanggalBayarShu: tglIso(s.tanggalBayarShu),
         baris: s.tunjangan.map(t => ({ id: t.id, nama: t.nama, jumlah: t.jumlah, tetap: !!t.rincianId })), perluSegarkan: s.status === 'DRAFT' && (Math.abs(s.gajiPokok - Math.max(0, thp - sum)) > 0.5) } : null,
     }
@@ -242,6 +245,7 @@ export const bayarSlip = wrap(async (req, res) => {
   if (s.status !== 'FINAL') return gagal(res, 409, 'Hanya slip FINAL yang bisa ditandai dibayar')
   const tgl = req.body?.tanggalBayar || null
   if (tgl && !tglOk(tgl)) return gagal(res, 422, 'tanggalBayar harus YYYY-MM-DD')
+  await lunasFfOrang(s.studioId, s.userId, s.bulan, s.tahun) // pos FF orang ini bulan itu ikut Lunas
   await prisma.penggajian.update({ where: { id: s.id }, data: { status: 'DIBAYAR', dikonfirmasiOleh: await namaPengguna(req), buktiBayar: req.body?.bukti ? String(req.body.bukti).slice(0, 300) : null, ...(tgl ? { tanggalBayar: dt(tgl) } : {}) } })
   return res.json({ success: true, message: 'Slip ditandai dibayar' })
 })
@@ -250,7 +254,7 @@ export const bayarSlip = wrap(async (req, res) => {
 export const getSlipCetak = wrap(async (req, res) => {
   const s = await prisma.penggajian.findUnique({ where: { id: req.params.id }, include: { user: { select: { nama: true, posisi: true, namaBank: true, noRekening: true, atasNamaRekening: true } }, studio: { select: { nama: true, circle: { select: { nama: true } }, rumahUsaha: { select: { nama: true } } } }, tunjangan: { orderBy: { createdAt: 'asc' } }, lemburPresensi: { select: { menit: true, tanggalKerja: true } } } })
   if (!s) return gagal(res, 404, 'Slip tidak ditemukan')
-  const pengelola = await kelolaStudio(peranKerja(req), s.studioId)
+  const pengelola = await keuanganStudio(peranKerja(req), s.studioId)
   const miliknya = s.userId === req.user.id
   if (!pengelola && !miliknya) return gagal(res, 403, 'Tidak punya akses ke slip ini')
   if (!pengelola && s.status === 'DRAFT') return gagal(res, 403, 'Slip belum difinalkan')

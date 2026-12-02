@@ -12,7 +12,7 @@ const namaPengguna = async (req) => (await prisma.user.findUnique({ where: { id:
 async function akses(req, res, studioId, { tulis = false } = {}) {
   if (!studioId || !(await studioBolehDilihat(req, studioId))) { gagal(res, 403, 'Bukan studio dalam wewenangmu'); return null }
   const p = await peranStudio(req, studioId)
-  const boleh = p.pengelola || (p.lihatSaja && !tulis)
+  const boleh = p.pengelola || p.keuangan || (p.lihatSaja && !tulis) // admin keuangan ikut mencentang jadwal rutin (2 Des 2026)
   if (!boleh) { gagal(res, 403, tulis ? 'Hanya Koordinator unit yang bisa mengubah jadwal' : 'Jadwal Arus Kas hanya untuk Koordinator unit'); return null }
   return p
 }
@@ -27,7 +27,7 @@ export const daftar = wrap(async (req, res) => {
     include: { centang: { where: { bulan }, select: { oleh: true, pada: true } } },
   })
   return res.json({ success: true, data: {
-    bulan, bisaUbah: !!p.pengelola,
+    bulan, bisaUbah: !!(p.pengelola || p.keuangan),
     item: item.map(i => ({ id: i.id, hari: i.hari, tugas: i.tugas, selesai: i.centang.length > 0, oleh: i.centang[0]?.oleh ?? null, pada: i.centang[0]?.pada ?? null })),
   } })
 })

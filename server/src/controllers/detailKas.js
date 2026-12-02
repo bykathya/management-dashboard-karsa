@@ -8,7 +8,7 @@
 import path from 'path'
 import { unlink } from 'fs/promises'
 import prisma from '../prisma.js'
-import { kelolaStudio, atasanStudio } from '../utils/roles.js'
+import { keuanganStudio, atasanStudio } from '../utils/roles.js'
 import { snapshotKasMingguIni } from '../utils/kas.js'
 import { buktiKasDir } from '../middleware/upload.js'
 import { KURS_BAWAAN } from '../utils/uang.js'
@@ -21,7 +21,8 @@ const teks = (v, n) => (v == null || String(v).trim() === '' ? null : String(v).
 const uang = (v) => { const n = Number(v ?? 0); return Number.isFinite(n) && n >= 0 && n <= 1e13 ? n : undefined }
 
 async function izin(req, res, studioId) {
-  if (!studioId || !(await kelolaStudio(req.userRoles ?? [], studioId))) { gagal(res, 403, 'Detail kas hanya untuk pengelola unit ini'); return false }
+  // admin keuangan circle ikut mengisi (2 Des 2026); centang Valid tetap Kepala Circle / Super Admin
+  if (!studioId || !(await keuanganStudio(req.userRoles ?? [], studioId))) { gagal(res, 403, 'Detail kas hanya untuk pengelola unit ini atau admin keuangan'); return false }
   return true
 }
 async function kursTerakhir(studioId) {
@@ -162,7 +163,7 @@ export const unggahBukti = wrap(async (req, res) => {
   const buang = () => Promise.all(files.map(f => unlink(f.path).catch(() => {})))
   const { studioId, rekeningId, posId } = req.body
   if (!files.length) return gagal(res, 422, 'Pilih gambar dulu')
-  if (!(await kelolaStudio(req.userRoles ?? [], studioId))) { await buang(); return gagal(res, 403, 'Detail kas hanya untuk pengelola unit ini') }
+  if (!(await keuanganStudio(req.userRoles ?? [], studioId))) { await buang(); return gagal(res, 403, 'Detail kas hanya untuk pengelola unit ini atau admin keuangan') }
   const pemilik = rekeningId ? await prisma.studioRekening.findFirst({ where: { id: String(rekeningId), studioId } }) : posId ? await prisma.posKas.findFirst({ where: { id: String(posId), studioId } }) : null
   if (!pemilik) { await buang(); return gagal(res, 422, 'Rekening/pos tidak ditemukan di unit ini') }
   const ada = await prisma.buktiKas.count({ where: rekeningId ? { rekeningId: pemilik.id } : { posId: pemilik.id } })

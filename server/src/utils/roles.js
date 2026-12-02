@@ -172,6 +172,19 @@ export async function canManageStudioRoles(roles = [], studioId) {
 /** Koordinator/Pendamping unit ini, Kepala Circle/Rumah Usaha pemiliknya, atau Super Admin. */
 export const kelolaStudio = (roles = [], studioId) => (studioId ? canManageStudioRoles(roles, studioId) : Promise.resolve(false))
 
+// ADMIN KEUANGAN (2 Des 2026, keputusan Kepala Circle Karsa): ADMIN_FUNGSIONAL di tingkat circle/rumah usaha (tanpa studio) mengurus
+// transfer semua pengeluaran unit di lingkupnya: menyiapkan slip sampai Final, menandai gaji/biaya rutin/fee freelance/honor mentor dibayar,
+// dan melihat seluruh keuangan unit (omset, kas, Detail Kas, FF). BUKAN pengelola unit: target, tutup bulan, order, dan SDM tetap Koordinator.
+export async function adminKeuangan(roles = [], studioId) {
+  if (!studioId) return false
+  const pk = roles.filter(r => r.roleType === 'ADMIN_FUNGSIONAL' && !r.studioId && (r.circleId || r.rumahUsahaId))
+  if (!pk.length) return false
+  const s = await prisma.studio.findUnique({ where: { id: studioId }, select: { circleId: true, rumahUsahaId: true } })
+  return pk.some(r => (s?.circleId && r.circleId === s.circleId) || (s?.rumahUsahaId && r.rumahUsahaId === s.rumahUsahaId))
+}
+/** Pengelola unit ATAU admin keuangan lingkupnya: untuk aksi bayar-membayar dan penggajian. */
+export const keuanganStudio = async (roles = [], studioId) => (await kelolaStudio(roles, studioId)) || (await adminKeuangan(roles, studioId))
+
 /** "Kepala Circle ke atas" UNTUK unit ini: Super Admin, Kepala Circle circle-nya, atau Kepala Rumah Usaha rumah usahanya. */
 export async function atasanStudio(roles = [], studioId) {
   if (hasAnyRole(roles, SUPER_ADMIN)) return true

@@ -34,7 +34,7 @@ export const NAV = [
     items: [
       { id: 'Performance', label: 'Leaderboard', roles: ROLE_UANG },
       { id: 'Dashboard',   label: 'Overview' },
-      { id: 'DetailKas',   label: 'Detail Kas + Ekuitas', roles: ['ADVISOR', 'KEPALA_EKOSISTEM', 'KEPALA_CIRCLE', 'KEPALA_RUMAH_USAHA', 'PENDAMPING', 'KOORDINATOR'] },
+      { id: 'DetailKas',   label: 'Detail Kas + Ekuitas', roles: ['ADVISOR', 'KEPALA_EKOSISTEM', 'KEPALA_CIRCLE', 'KEPALA_RUMAH_USAHA', 'ADMIN_FUNGSIONAL', 'PENDAMPING', 'KOORDINATOR'] },
       { id: 'Forecasting', label: 'Financial Forecasting', roles: ROLE_FF },
       { id: 'LaporanMingguan', label: 'Weekly Report', roles: ['ADVISOR', 'KEPALA_EKOSISTEM', 'KEPALA_CIRCLE', 'KEPALA_RUMAH_USAHA', 'PENDAMPING', 'KOORDINATOR'] },
       { id: 'LaporanBulanan',  label: 'Monthly Report', roles: ['ADVISOR', 'KEPALA_EKOSISTEM', 'KEPALA_CIRCLE', 'KEPALA_RUMAH_USAHA', 'PENDAMPING', 'KOORDINATOR'] },

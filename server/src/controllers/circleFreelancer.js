@@ -1,5 +1,6 @@
 import prisma from '../prisma.js'
-import { studioBolehDilihat, peranStudio } from './circle.js'
+import { studioBolehDilihat, peranStudio, peranKerja, permintaanBaca } from './circle.js'
+import { keuanganStudio } from '../utils/roles.js'
 import { kanonKategori } from '../utils/kategori.js'
 import { lingkupStudio, whereFreelancerTerlihat } from '../utils/freelancer.js'
 
@@ -16,18 +17,18 @@ const wrap = (isi) => async (req, res) => { try { return await isi(req, res) } c
 async function izinKelola(req, res, studioId) {
   if (!studioId || !(await studioBolehDilihat(req, studioId))) { gagal(res, 403, 'Bukan studio dalam wewenangmu'); return false }
   const p = await peranStudio(req, studioId)
-  if (!p.manajer || p.lihatSaja) { gagal(res, 403, 'Data freelancer hanya untuk Koordinator ke atas / admin market'); return false }
+  if ((!p.manajer || p.lihatSaja) && !(p.keuangan && permintaanBaca(req))) { gagal(res, 403, 'Data freelancer hanya untuk Koordinator ke atas / admin market'); return false } // admin keuangan: lihat saja
   return true
 }
 const samar = (no) => { const d = String(no ?? '').replace(/\D/g, ''); return d ? `•••• ${d.slice(-4)}` : null }
 // Milik unit ini = dicatat unit ini, atau data lama tanpa pencatat (diklaim unit yang pertama mengubahnya).
 const milikUnit = (t, studioId) => !t.studioId || t.studioId === studioId
-const rapi = (t, studioId, stat, namaUnit) => {
+const rapi = (t, studioId, stat, namaUnit, penuh = false) => {
   const milik = milikUnit(t, studioId)
   return {
     id: t.id, nama: t.nama, kontak: t.kontak, skill: t.skill, tautanPorto: t.tautanPorto, catatan: milik ? t.catatan : null, aktif: t.aktif,
     milik, bagikan: t.bagikan, dariUnit: milik ? null : (namaUnit ?? 'unit lain'),
-    bank: milik ? t.bank : null, atasNamaRekening: milik ? t.atasNamaRekening : null, rekening: milik ? samar(t.noRekening) : null, adaRekening: milik && !!t.noRekening,
+    bank: milik ? t.bank : null, atasNamaRekening: milik ? t.atasNamaRekening : null, rekening: milik ? (penuh ? t.noRekening : samar(t.noRekening)) : null, // penuh: Koordinator unit & admin keuangan (2 Des 2026) adaRekening: milik && !!t.noRekening,
     jumlahOrder: stat?.jumlahOrder ?? 0, totalFee: stat?.totalFee ?? 0, terakhir: stat?.terakhir ?? null,
   }
 }
@@ -56,7 +57,8 @@ export const getFreelancer = wrap(async (req, res) => {
   const unit = new Map((await prisma.studio.findMany({ where: { id: { in: [...new Set(daftar.map(t => t.studioId).filter(Boolean))] } }, select: { id: true, nama: true } })).map(u => [u.id, u.nama]))
   const stat = new Map()
   for (const b of baris) { const e = stat.get(b.talentEksternalId) ?? { jumlahOrder: 0, totalFee: 0, terakhir: null }; e.jumlahOrder++; e.totalFee += b.feeTalent ?? 0; if (!e.terakhir || b.createdAt > e.terakhir) e.terakhir = b.createdAt; stat.set(b.talentEksternalId, e) }
-  return res.json({ success: true, data: daftar.map(t => rapi(t, studioId, stat.get(t.id), unit.get(t.studioId))).sort((a, b) => (b.milik - a.milik) || b.jumlahOrder - a.jumlahOrder || a.nama.localeCompare(b.nama, 'id')) })
+  const penuh = await keuanganStudio(peranKerja(req), studioId)
+  return res.json({ success: true, data: daftar.map(t => rapi(t, studioId, stat.get(t.id), unit.get(t.studioId), penuh)).sort((a, b) => (b.milik - a.milik) || b.jumlahOrder - a.jumlahOrder || a.nama.localeCompare(b.nama, 'id')) })
 })
 export const tambahFreelancer = wrap(async (req, res) => {
   const { studioId } = req.body ?? {}

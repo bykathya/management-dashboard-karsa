@@ -1,6 +1,6 @@
 import { tautkanKlien } from './circleKlien.js'
 import prisma from '../prisma.js'
-import { canManageStudio, hasAnyRole, SUPER_ADMIN, bestLevel, ROLE_LEVEL, atasanLingkup, kelolaStudio } from '../utils/roles.js'
+import { canManageStudio, hasAnyRole, SUPER_ADMIN, bestLevel, ROLE_LEVEL, atasanLingkup, kelolaStudio, adminKeuangan } from '../utils/roles.js'
 import { sinkronPenugasanTahap, talentUnit } from '../utils/penugasanDb.js'
 import { marketerUnit } from '../utils/marketerUnit.js'
 import { pastikanFreelancer } from '../utils/freelancer.js'
@@ -88,6 +88,7 @@ export async function pemilikStudio(req, studioId) {
 /** Modul uang per unit (Kas, Buku besar, Kaizen, Keuangan): pengelola unit (kelolaStudio), atau pemilik unit untuk permintaan BACA. */
 export async function pengelolaAtauPemilikBaca(req, studioId) {
   if (await kelolaStudio(peranKerja(req), studioId)) return true
+  if (permintaanBaca(req) && (await adminKeuangan(peranKerja(req), studioId))) return true // admin keuangan: lihat semua keuangan unit
   return permintaanBaca(req) && (await pemilikStudio(req, studioId))
 }
 /** Pemilik di unit mana pun (untuk gerbang modul yang tidak per unit, mis. daftar kategori). */
@@ -97,6 +98,7 @@ export async function studioBolehDilihat(req, studioId) {
   if (!studioId) return false
   if (!(await studioDiLingkup(req, studioId))) return false
   if (await canManageStudio(peranKerja(req), studioId)) return true
+  if (await adminKeuangan(peranKerja(req), studioId)) return true // admin keuangan circle (2 Des 2026); tulisnya dijaga tiap modul
   return permintaanBaca(req) && (await pemilikStudio(req, studioId))
 }
 
@@ -125,7 +127,9 @@ export async function peranStudio(req, studioId) {
   const marketer = await adalahMarketer(req.user.id, studioId)
   // Pemilik: saat MEMBACA diperlakukan seperti manajer (lihat seluruh proses & uang unit); `lihatSaja` menandai bahwa wewenang itu
   // hanya dari status pemilik — dipakai untuk menutup data pribadi orang lain & menyembunyikan tombol ubah di tampilan.
-  const lihatSaja = !manajerAsli && permintaanBaca(req) && (await pemilikStudio(req, studioId))
+  // Admin keuangan circle (2 Des 2026): membaca seperti pemilik (lihat seluruh proses & uang unit); menulis hanya di modul bayar-membayar.
+  const keuangan = !pengelola && (await adminKeuangan(peranKerja(req), studioId))
+  const lihatSaja = !manajerAsli && permintaanBaca(req) && (keuangan || (await pemilikStudio(req, studioId)))
   const manajer = manajerAsli || lihatSaja
   // ADMIN PER AKUN JUALAN (12 Nov 2026, masukan tim): Koordinator bisa menugaskan akun jualan ke tiap Admin Market (mis. Admin Etsy, Admin LTK).
   // `akunAdmin` = daftar akun admin itu → ia hanya melihat & mengelola order dari akun tersebut. null = tidak dibatasi (belum ditugaskan,
@@ -134,7 +138,7 @@ export async function peranStudio(req, studioId) {
   // PM/QC (18 Nov 2026, keputusan user): fungsi PM/QC di Tim = hak KURASI QC saja (QC lolos/gagal/kembali revisi + daftar Kurasi), tanpa nilai uang
   // & tanpa hak admin lain. Hanya untuk yang bukan pengelola/Admin Market (mereka sudah memegang QC).
   const pmqc = !manajerAsli && !!(await prisma.fungsiAnggota.findFirst({ where: { userId: req.user.id, studioId, fungsi: 'PM_QC', terkonfirmasi: true, user: masihDiUnit(studioId) }, select: { id: true } }))
-  return { manajer, marketer, lihatSaja, pengelola, adminMarket, pmqc, akunAdmin: akunAdmin.length ? akunAdmin : null, mode: manajer ? 'kelola' : marketer ? 'marketing' : 'tugas' }
+  return { manajer, marketer, lihatSaja, pengelola, adminMarket, pmqc, keuangan, akunAdmin: akunAdmin.length ? akunAdmin : null, mode: manajer ? 'kelola' : marketer ? 'marketing' : 'tugas' }
 }
 // Saringan prisma untuk DAFTAR order: Admin Market yang dibatasi hanya mendapat order dari akunnya.
 export const saringAkun = (p) => (p?.akunAdmin ? { akunId: { in: p.akunAdmin } } : {})
@@ -194,9 +198,9 @@ export const getSaya = async (req, res) => {
     const hasil = []
     for (const s of studios) {
       if (!(await studioBolehDilihat(req, s.id))) continue
-      const { manajer, marketer, mode, lihatSaja, adminMarket, pmqc } = await peranStudio(req, s.id)
+      const { manajer, marketer, mode, lihatSaja, adminMarket, pmqc, keuangan } = await peranStudio(req, s.id)
       const fungsi = (await prisma.fungsiAnggota.findMany({ where: { userId: req.user.id, studioId: s.id }, select: { fungsi: true } })).map(f => f.fungsi)
-      hasil.push({ ...s, mode, bisaUbah: manajer && !lihatSaja, lihatSaja, adminMarket, marketer, pmqc, fungsi })
+      hasil.push({ ...s, mode, bisaUbah: manajer && !lihatSaja, lihatSaja, adminMarket, marketer, pmqc, keuangan, fungsi })
     }
     const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: { id: true, nama: true } })
     const web = await resolveWeb(req)

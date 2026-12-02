@@ -1,6 +1,7 @@
 import prisma from '../prisma.js'
 import { thpDariFf, POS_TIDAK_TETAP } from '../utils/thpFf.js'
-import { SUPER_ADMIN, STAFF_PLUS, hasAnyRole, kelolaStudio, atasanLingkup } from '../utils/roles.js'
+import { SUPER_ADMIN, STAFF_PLUS, hasAnyRole, kelolaStudio, keuanganStudio, atasanLingkup } from '../utils/roles.js'
+import { lunasFfPos } from '../utils/ffLunas.js'
 import { resolveWeb, whereLingkup } from '../utils/web.js'
 import { matriksLabaRugi, proyeksi, rencanaKas } from '../utils/labaRugi.js'
 import { peranKerja, studioBolehDilihat, pengelolaAtauPemilikBaca, permintaanBaca, pemilikDiManaPun } from './circle.js'
@@ -588,10 +589,15 @@ export const getRencana = wrap(async (req, res) => {
 })
 
 // ── Tandai biaya rutin dibayar (12 Nov 2026) ──────────────────────────────────────────────────────────────────────────────
+// Admin keuangan circle juga boleh menandai dibayar / membatalkan (2 Des 2026); pos FF bulan itu ikut Lunas di Financial Forecasting.
+const bolehBayar = async (req, res, studioId) => {
+  if (!studioId || !(await studioBolehDilihat(req, studioId))) { gagal(res, 403, 'Bukan unit dalam wewenangmu'); return false }
+  if (!(await keuanganStudio(peranKerja(req), studioId))) { gagal(res, 403, 'Hanya Koordinator unit ini atau admin keuangan'); return false }
+  return true
+}
 export const bayarRutin = wrap(async (req, res) => {
   const { studioId, bulan, baris, tanggal } = req.body ?? {}
-  if (!(await bolehUnit(req, res, studioId))) return
-  if (!(await atasan(req, studioId))) return gagal(res, 403, 'Hanya Koordinator unit ini ke atas')
+  if (!(await bolehBayar(req, res, studioId))) return
   if (!bulanOk(bulan)) return gagal(res, 422, 'bulan harus YYYY-MM')
   if (await bulanTertutup(studioId, bulan)) return gagal(res, 409, 'Bulan ini sudah ditutup')
   const t = tgl(tanggal); if (!t) return gagal(res, 422, 'Tanggal harus YYYY-MM-DD')
@@ -603,15 +609,16 @@ export const bayarRutin = wrap(async (req, res) => {
   const sah = new Set(h.baris.filter(b => b.sumber === 'BIO' || b.sumber === 'ITEM_TETAP' || b.sumber === 'FF').map(b => `${b.sumber}|${b.sumberId}`))
   if (baris.some(x => !sah.has(`${x?.sumber}|${x?.sumberId}`))) return gagal(res, 422, 'Ada baris yang bukan biaya rutin bulan ini')
   const oleh = await namaPengguna(req)
+  await lunasFfPos(baris.filter(x => x.sumber === 'FF').map(x => String(x.sumberId)), bulan)
   await prisma.$transaction(baris.map(x => prisma.bayarRutin.upsert({ where: { studioId_bulan_sumber_sumberId: { studioId, bulan, sumber: x.sumber, sumberId: x.sumberId } }, update: { dibayarPada: t, rekeningId, oleh }, create: { studioId, bulan, sumber: x.sumber, sumberId: x.sumberId, dibayarPada: t, rekeningId, oleh } })))
   return res.json({ success: true, message: `${baris.length} biaya rutin ditandai dibayar` })
 })
 export const batalBayarRutin = wrap(async (req, res) => {
   const { studioId, bulan, sumber, sumberId } = req.body ?? {}
-  if (!(await bolehUnit(req, res, studioId))) return
-  if (!(await atasan(req, studioId))) return gagal(res, 403, 'Hanya Koordinator unit ini ke atas')
+  if (!(await bolehBayar(req, res, studioId))) return
   if (!bulanOk(bulan)) return gagal(res, 422, 'bulan harus YYYY-MM')
   if (await bulanTertutup(studioId, bulan)) return gagal(res, 409, 'Bulan ini sudah ditutup')
   const r = await prisma.bayarRutin.deleteMany({ where: { studioId, bulan, sumber: String(sumber), sumberId: String(sumberId) } })
+  if (r.count && sumber === 'FF') await lunasFfPos([String(sumberId)], bulan, false)
   return res.json({ success: true, message: r.count ? 'Tanda dibayar dibatalkan' : 'Tidak ada yang dibatalkan' })
 })

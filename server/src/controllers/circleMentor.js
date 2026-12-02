@@ -2,7 +2,7 @@
 // Uang → hanya pengelola unit (Koordinator ke atas, kelolaStudio). Pemilik unit tidak melihat (gaji per orang tertutup, aturan keras 12).
 import prisma from '../prisma.js'
 import { studioBolehDilihat, peranKerja } from './circle.js'
-import { kelolaStudio } from '../utils/roles.js'
+import { keuanganStudio } from '../utils/roles.js'
 
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
 const wrap = (isi) => async (req, res) => { try { return await isi(req, res) } catch { return gagal(res, 500, 'Terjadi kesalahan, coba lagi') } }
@@ -11,7 +11,7 @@ const namaPengguna = async (req) => (await prisma.user.findUnique({ where: { id:
 
 async function boleh(req, res, studioId) {
   if (!studioId || !(await studioBolehDilihat(req, studioId))) { gagal(res, 403, 'Bukan studio dalam wewenangmu'); return false }
-  if (!(await kelolaStudio(peranKerja(req), studioId))) { gagal(res, 403, 'Mentor hanya diatur Koordinator unit'); return false }
+  if (!(await keuanganStudio(peranKerja(req), studioId))) { gagal(res, 403, 'Mentor hanya diatur Koordinator unit atau admin keuangan'); return false }
   return true
 }
 async function ambil(req, res) {
