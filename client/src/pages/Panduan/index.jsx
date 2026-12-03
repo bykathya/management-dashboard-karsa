@@ -14,7 +14,7 @@ const PANDUAN = {
     ['Kapan saja', 'Komunikasi', [['Buat pengumuman atau event', 'Tampil juga di web kerja harian', P, 'Announcement'], ['Baca SOP semua studio', 'Pilih studio di pojok kanan', P, 'Sop']]],
   ],
   Koordinator: [
-    ['Sekali di awal', 'Menyiapkan studio', [['Isi akun jualan', 'VGen, Ko-fi, Artistree, Komunitas…', K], ['Lengkapi data & dokumen anggota', 'Kontrak, rekening, KTP, NDA', P, 'HrDatabase'], ['Tulis SOP studio', 'Di web kerja harian, menu SOP & Aturan', K], ['Atur target & bonus pool', 'Daily Sheet › Performa, Bonus & Lembur', K]]],
+    ['Sekali di awal', 'Menyiapkan studio', [['Isi akun jualan', 'VGen, Ko-fi, Artistree, Komunitas…', K], ['Lengkapi data & dokumen anggota', 'Kontrak, rekening, KTP', P, 'HrDatabase'], ['Unggah SKBB/SKCK & NDA talent', 'HR & Database › klik kartu talent › kotak dokumen', P, 'HrDatabase'], ['Tulis SOP studio', 'Di web kerja harian, menu SOP & Aturan', K], ['Atur target & bonus pool', 'Daily Sheet › Performa, Bonus & Lembur', K]]],
     ['Tiap hari', 'Menjalankan studio', [['Pantau Daily Sheet', 'Inbox, order, lempar kerjaan', K], ['Setujui lembur', 'Daily Sheet › Performa, Bonus & Lembur', K]]],
     ['Tiap minggu', 'Memantau', [['Cek Weekly Report studiomu', 'Angka otomatis dari Daily Sheet', P, 'LaporanMingguan']]],
     ['Tiap bulan', 'Menutup bulan', [['Isi Financial Forecasting', 'Estimasi biaya bulan depan, tandai yang sudah lunas', P, 'Forecasting'], ['Isi Detail Kas + Ekuitas', 'Pos saldo + screenshot bukti', P, 'DetailKas'], ['Tutup bulan & penggajian', 'Bonus & komisi admin masuk slip otomatis', K], ['Ingatkan tim menulis Manifest', 'Batas tanggal 1', K]]],
