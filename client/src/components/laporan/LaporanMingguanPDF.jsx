@@ -24,7 +24,7 @@ import { Document, View, Image, Svg, Path, Rect } from '@react-pdf/renderer'
 import { daftarkanFontPdf } from './fontPdf'
 import {
   W, T, Stiker, Stabilo, Ikon, LencanaIkon, HalamanIsi, JudulHalaman, Kicker,
-  rp, rpBertanda, rpRingkas, usd, useTema, useMetrik,
+  rp, rpBertanda, usd, useTema, useMetrik,
 } from './pdf/primitif'
 import { TemaPdf, rakitTema, SUDUT_GAMBAR } from './pdf/tema'
 import { Penutup } from './pdf/latar'
@@ -304,8 +304,6 @@ function HalamanOverview({ data, kustom, bersama }) {
   const totalDanaLain = jumlahLain(danaLain)
   const equityAwal = (kas?.total ?? 0) + totalDanaLain
   const equityAkhir = a.estKasAkhir != null ? a.estKasAkhir + totalDanaLain : null
-  // Ekosistem tidak memakai pengesahan bulanan: daftar sumber dana = saldo rekening terkini.
-  const asalSaldo = k.rekeningDari === 'pengesahan' ? `saldo saat pengesahan ${bulanNama}` : 'saldo Rekening Bank terkini'
   const jumlahBaris = rek.length + danaLain.length + (bank.length ? 1 : 0) + (luar.length ? 1 : 0) + (danaLain.length ? 1 : 0)
   const tinggiBaris = jumlahBaris <= 6 ? 36 : jumlahBaris <= 9 ? 29 : jumlahBaris <= 12 ? 24 : 20
   const sNama = tinggiBaris >= 29 ? 11 : 9.6
@@ -323,23 +321,21 @@ function HalamanOverview({ data, kustom, bersama }) {
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexGrow: 1 }}>
         <View style={{ width: kiriW, justifyContent: 'space-between' }}>
           <KartuAngka e="💰" label="Total Equity Awal Bulan" nilai={tanpaKas && !danaLain.length ? '—' : rp(equityAwal)} lebar={kiriW} tinggi={102} besar={22} sorot
-            sub={tanpaKas ? 'Belum ada data kas bulan ini' : `Kas bank ${rp(kas.bank)} + luar bank ${rp(kas.luar)}${danaLain.length ? ` + dana lain ${rp(totalDanaLain)}` : ''}`}
-            sub2={tanpaKas ? null : `Sumber: ${asalSaldo}`} />
+            sub={tanpaKas ? 'Belum ada data kas' : 'Total saldo semua sumber dana'} />
           <KartuAngka e="🏦" label="Est. Total Equity Akhir Bulan" nilai={equityAkhir != null ? rp(equityAkhir) : '—'} lebar={kiriW} tinggi={102} besar={22} sorot
-            sub={equityAkhir != null ? `Equity awal ${rp(equityAwal)} ${untung ? '+' : '–'} menabung ${rp(Math.abs(a.laba))}` : 'Belum bisa diperkirakan tanpa data kas'}
-            sub2={equityAkhir != null ? `Menabung = omset ${bulanNama} – pengeluaran${a.lain.length ? ' + pendapatan lain' : ''}; perkiraan, bukan saldo nyata` : null} />
+            sub={equityAkhir != null ? 'Perkiraan: equity awal + menabung bulan ini' : 'Belum ada data kas'} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <KartuAngka ke={0} e="📈" label="Omset" nilai={rp(a.omset)} lebar={kecilW} tinggi={78} besar={14} padat warnaNilai={a.omset > 0 ? t.vonis.baik : undefined}
-              sub={`${usd(k.omset?.usd ?? 0)} · ${data.omset.jumlahLaporan} laporan ${bulanNama}`} />
+              sub={usd(k.omset?.usd ?? 0)} />
             <KartuAngka ke={1} e="🧾" label="Pengeluaran" nilai={rp(a.pengeluaran)} lebar={kecilW} tinggi={78} besar={14} padat warnaNilai={a.pengeluaran > 0 ? t.vonis.kritis : undefined}
-              sub={`CPM ${rpRingkas(a.cpm)} + tamb. ${rpRingkas(a.tambahan)}`} />
+              sub="Biaya rutin + tambahan" />
             <KartuAngka ke={2} e={untung ? '🌱' : '💸'} label="Menabung" nilai={rpBertanda(a.laba)} lebar={kecilW} tinggi={78} besar={14} padat warnaNilai={untung ? t.vonis.baik : t.vonis.kritis}
-              sub={a.lain.length ? 'Omset + lain – pengeluaran' : 'Omset – pengeluaran'} />
+              sub="Sisa omset bulan ini" />
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
             <Pil e="📈" teks={`Omset ${bulanNama} ${usd(k.omset?.usd ?? 0)}`} isi={t.vonis.baikLapis} c={t.vonis.baik} />
             <Pil e={untung ? '🌱' : '💸'} teks={`${untung ? 'SURPLUS' : 'DEFISIT'} ${rpBertanda(a.laba)}`} isi={untung ? t.vonis.baikLapis : t.vonis.kritisLapis} c={untung ? t.vonis.baik : t.vonis.kritis} />
-            <Pil e={k.sah ? '✅' : '⏳'} teks={k.sah ? `Disahkan ${bulanNama}` : k.berjalan ? 'Bulan berjalan · angka hari ini' : 'Angka tercatat'} isi={k.sah ? t.vonis.baikLapis : undefined} c={k.sah ? t.vonis.baik : t.tinta} />
+            <Pil e={k.sah ? '✅' : '⏳'} teks={k.sah ? `Disahkan ${bulanNama}` : k.berjalan ? 'Angka per hari ini' : 'Angka tercatat'} isi={k.sah ? t.vonis.baikLapis : undefined} c={k.sah ? t.vonis.baik : t.tinta} />
           </View>
         </View>
         <Stiker style={{ width: kananW }} isiStyle={{ paddingVertical: 12, paddingHorizontal: 14 }}>
@@ -347,16 +343,16 @@ function HalamanOverview({ data, kustom, bersama }) {
             <LencanaIkon e="🔑" ukuran={22} bayang={0} />
             <Kicker s={9.5} c={t.tinta} style={{ marginLeft: 7 }}>Sumber Dana</Kicker>
             <View style={{ flexGrow: 1 }} />
-            <T s={8} c={t.redup}>{`${rek.length} sumber · ${asalSaldo}`}</T>
+            <T s={8} c={t.redup}>{`${rek.length} sumber`}</T>
           </View>
           {rek.length ? (
             <>
-              {bank.length ? <KelompokSumber pertama judul="Kas Bank" e="🏦" ket="rekening bank · kas tabungan" baris={bank} subtotal={bank.reduce((x, r) => x + r.saldo, 0)} tinggiBaris={tinggiBaris} sNama={sNama} sAngka={sAngka} /> : null}
-              {luar.length ? <KelompokSumber pertama={!bank.length} judul="Luar Bank" e="🌐" ket="marketplace / dompet · dana ditahan" kurs={data.kursLuar} baris={luar} subtotal={luar.reduce((x, r) => x + r.saldo, 0)} tinggiBaris={tinggiBaris} sNama={sNama} sAngka={sAngka} /> : null}
+              {bank.length ? <KelompokSumber pertama judul="Kas Bank" e="🏦" ket="rekening bank" baris={bank} subtotal={bank.reduce((x, r) => x + r.saldo, 0)} tinggiBaris={tinggiBaris} sNama={sNama} sAngka={sAngka} /> : null}
+              {luar.length ? <KelompokSumber pertama={!bank.length} judul="Luar Bank" e="🌐" ket="marketplace dan dompet digital" kurs={data.kursLuar} baris={luar} subtotal={luar.reduce((x, r) => x + r.saldo, 0)} tinggiBaris={tinggiBaris} sNama={sNama} sAngka={sAngka} /> : null}
             </>
           ) : <T s={9.5} c={t.redup} style={{ marginTop: 10 }}>Belum ada Sumber Dana di Bio Unit.</T>}
           {danaLain.length ? (
-            <KelompokSumber pertama={!rek.length} judul="Dana Lain" e="🔑" ket="isian pembuat · ikut equity" baris={danaLain.map(b => ({ nama: b.label || 'Dana lain', saldo: b.jumlah }))} subtotal={totalDanaLain} tinggiBaris={Math.max(22, tinggiBaris - 8)} sNama={sNama} sAngka={sAngka} />
+            <KelompokSumber pertama={!rek.length} judul="Dana Lain" e="🔑" ket="diisi pembuat laporan" baris={danaLain.map(b => ({ nama: b.label || 'Dana lain', saldo: b.jumlah }))} subtotal={totalDanaLain} tinggiBaris={Math.max(22, tinggiBaris - 8)} sNama={sNama} sAngka={sAngka} />
           ) : null}
           <View style={{ flexGrow: 1 }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, paddingTop: 6, borderTopWidth: (t.bersih ? 1 : t.gelap ? 1 : 1.5), borderTopColor: t.gelap || t.bersih ? t.garis : t.tinta }}>
