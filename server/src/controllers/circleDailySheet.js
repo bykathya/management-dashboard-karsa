@@ -216,7 +216,7 @@ export const tambahOrder = async (req, res) => {
 // PATCH /api/circle/daily-sheet/order/:id { progres?, partialUsd?, tipUsd?, jalurBayar?, lunas?, deadline?, executorId? }
 export const ubahOrder = async (req, res) => {
   try {
-    const o = await prisma.orderProduksi.findUnique({ where: { id: req.params.id }, select: { id: true, studioId: true, akunId: true, status: true, progresSheet: true, statusBayar: true, partialUsd: true } })
+    const o = await prisma.orderProduksi.findUnique({ where: { id: req.params.id }, select: { id: true, studioId: true, akunId: true, status: true, progresSheet: true, statusBayar: true, partialUsd: true, klien: true, kategori: true, judul: true, tanggalMasuk: true, nilaiUsd: true, kurs: true, akun: { select: { feePersen: true } }, assignments: { where: { berhentiPada: null }, select: { id: true, userId: true } } } })
     if (!o || o.status === 'BATAL') return gagal(res, 404, 'Order tidak ditemukan')
     const p = await akses(req, res, o.studioId, true); if (!p) return
     if (!orderDalamAkun(p, o)) return gagal(res, 403, 'Bukan akun yang kamu pegang')
@@ -236,12 +236,44 @@ export const ubahOrder = async (req, res) => {
       if (req.body.executorId && !(await anggotaStudio(o.studioId)).has(req.body.executorId)) return gagal(res, 422, 'Executor harus anggota studio ini')
       data.marketerId = req.body.executorId || null
     }
+    // UBAH DATA DASAR ORDER (3 Des 2026, permintaan Kepala Circle: salah isi talent/klien saat uji coba)
+    if (req.body.klien !== undefined) { const v = String(req.body.klien ?? '').trim().slice(0, 200); if (!v) return gagal(res, 422, 'Nama klien wajib diisi'); data.klien = v; jejak.push({ field: 'klien', dari: o.klien, ke: v }) }
+    if (req.body.produk !== undefined) { const v = String(req.body.produk ?? '').trim().slice(0, 250); if (!v) return gagal(res, 422, 'Produk / jasa wajib diisi'); Object.assign(data, { judul: v, kategori: v }); jejak.push({ field: 'produk', dari: o.kategori ?? o.judul, ke: v }) }
+    if (req.body.tanggal !== undefined) { const t = tanggalSah(req.body.tanggal); if (!t) return gagal(res, 422, 'Tanggal tidak sah'); data.tanggalMasuk = new Date(`${t}T12:00:00+07:00`); jejak.push({ field: 'tanggal', dari: o.tanggalMasuk?.toISOString().slice(0, 10), ke: t }) }
+    let feePersen = o.akun?.feePersen ?? 0
+    if (req.body.akunId !== undefined && req.body.akunId !== o.akunId) {
+      const pilih = await akunUntukOrder(o.studioId, req.body.akunId); if (pilih.galat) return gagal(res, 422, pilih.galat)
+      if (p.akunAdmin && !p.akunAdmin.includes(pilih.akun.id)) return gagal(res, 403, 'Bukan akun yang kamu pegang')
+      data.akunId = pilih.akun.id; feePersen = pilih.akun.feePersen ?? 0; jejak.push({ field: 'akun', dari: o.akunId, ke: pilih.akun.id })
+    }
+    if (req.body.realUsd !== undefined || req.body.kurs !== undefined || data.akunId) {
+      const usdBaru = req.body.realUsd !== undefined ? req.body.realUsd : o.nilaiUsd, kursBaru = req.body.kurs !== undefined ? req.body.kurs : o.kurs
+      const galat = validasiUsd({ mataUang: 'USD', nilaiUsd: usdBaru, kurs: kursBaru }); if (galat) return gagal(res, 422, galat)
+      const nilai = rupiahDariUsd(usdBaru, kursBaru)
+      Object.assign(data, { nilaiUsd: Number(usdBaru), kurs: Number(kursBaru), nilaiDisepakati: nilai, nilaiKotor: nilai, nilaiBersih: hitungNilaiBersih(nilai, feePersen) })
+      if (Number(usdBaru) !== o.nilaiUsd || Number(kursBaru) !== o.kurs) jejak.push({ field: 'nilai', dari: `USD ${o.nilaiUsd} × ${o.kurs}`, ke: `USD ${usdBaru} × ${kursBaru}` })
+    }
+    let talentBaru = null
+    if (req.body.talent1Id !== undefined || req.body.talent2Id !== undefined) {
+      talentBaru = [...new Set([req.body.talent1Id, req.body.talent2Id].filter(Boolean))]
+      const anggota = await anggotaStudio(o.studioId)
+      if (talentBaru.some(id => !anggota.has(id))) return gagal(res, 422, 'Talent harus anggota studio ini')
+      if (!talentBaru.length && !o.assignments.some(a => !a.userId)) return gagal(res, 422, 'Pilih Talent 1, atau lempar ke freelance dulu')
+    }
     if (req.body.lunas !== undefined) {
       const lunas = !!req.body.lunas, partial = data.partialUsd ?? o.partialUsd ?? 0
       data.statusBayar = lunas ? 'LUNAS' : partial > 0 ? 'DP' : 'BELUM_LUNAS'; data.tanggalLunas = lunas ? new Date() : null
       jejak.push({ field: 'statusBayar', dari: o.statusBayar, ke: data.statusBayar })
     } else if (data.partialUsd !== undefined && o.statusBayar !== 'LUNAS') data.statusBayar = (data.partialUsd ?? 0) > 0 ? 'DP' : 'BELUM_LUNAS'
-    await prisma.orderProduksi.update({ where: { id: o.id }, data })
+    const ops = [prisma.orderProduksi.update({ where: { id: o.id }, data })]
+    if (talentBaru) {
+      const lama = o.assignments.filter(a => a.userId), lamaIds = lama.map(a => a.userId)
+      const lepas = lama.filter(a => !talentBaru.includes(a.userId)).map(a => a.id), tambah = talentBaru.filter(id => !lamaIds.includes(id))
+      if (lepas.length) ops.push(prisma.assignmentProduksi.updateMany({ where: { id: { in: lepas } }, data: { berhentiPada: new Date() } }))
+      if (tambah.length) ops.push(prisma.assignmentProduksi.createMany({ data: tambah.map(userId => ({ orderId: o.id, userId })) }))
+      if (lepas.length || tambah.length) jejak.push({ field: 'talent', dari: lamaIds.join(','), ke: talentBaru.join(',') })
+    }
+    await prisma.$transaction(ops)
     if (jejak.length) await catatAudit(o.id, req.user.id, 'UBAH', jejak)
     return res.json({ success: true, data: { id: o.id } })
   } catch { return gagal(res, 500, 'Gagal mengubah order') }
