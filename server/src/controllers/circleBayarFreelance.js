@@ -33,7 +33,8 @@ export const getBayarFreelance = wrap(async (req, res) => {
   const a = await prisma.assignmentProduksi.findMany({
     // Order yang DIHAPUS tetap tampil bila fee freelance-nya sudah (sebagian) dibayar (17 Nov 2026, laporan tim: order uji dihapus setelah
     // fee dilunasi → pembayarannya hilang dari daftar & biaya Fee Freelance tak bisa dibatalkan). Baris itu hanya bisa "Batalkan".
-    where: { namaEksternal: { not: null }, userId: null, OR: [{ order: { studioId, status: { not: 'BATAL' }, ...saringAkun(p) } }, { order: { studioId, status: 'BATAL', ...saringAkun(p) }, statusBayar: { not: 'BELUM_LUNAS' } }], ...(semua ? {} : { statusBayar: { not: 'LUNAS' } }), ...(req.query.ajuan === '1' ? { ajuanJenis: { not: null } } : {}) },
+    // Dilepas lewat Ubah order di Daily Sheet dan belum pernah dibayar = bukan utang (3 Des 2026)
+    where: { namaEksternal: { not: null }, userId: null, AND: [{ OR: [{ alasanBerhenti: null }, { alasanBerhenti: { not: 'Dilepas dari order (Daily Sheet)' } }, { statusBayar: { not: 'BELUM_LUNAS' } }, { dpAmount: { gt: 0 } }] }], OR: [{ order: { studioId, status: { not: 'BATAL' }, ...saringAkun(p) } }, { order: { studioId, status: 'BATAL', ...saringAkun(p) }, statusBayar: { not: 'BELUM_LUNAS' } }], ...(semua ? {} : { statusBayar: { not: 'LUNAS' } }), ...(req.query.ajuan === '1' ? { ajuanJenis: { not: null } } : {}) },
     include: { order: { select: { id: true, judul: true, klien: true, status: true } }, talentEksternal: { select: { bank: true, noRekening: true, atasNamaRekening: true } } }, orderBy: { createdAt: 'desc' }, take: 300,
   })
   // Rekening LENGKAP untuk yang mentransfer (Koordinator unit / admin keuangan), keputusan Kepala Circle 2 Des 2026. Lainnya tidak dikirim.

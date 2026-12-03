@@ -92,7 +92,7 @@ async function mulaiKeuangan(studioId, hari) {
     prisma.penggajian.findMany({ where: { studioId, bulan, tahun }, select: { status: true } }),
     prisma.ffItem.count({ where: { studioId, tahun, bulan, userId: null, rupiah: { gt: 0 } } }),
     prisma.bayarRutin.count({ where: { studioId, bulan: ym, sumber: 'FF' } }),
-    prisma.assignmentProduksi.count({ where: { namaEksternal: { not: null }, userId: null, feeTalent: { gt: 0 }, statusBayar: { not: 'LUNAS' }, order: { studioId, status: { not: 'BATAL' } } } }),
+    prisma.assignmentProduksi.count({ where: { namaEksternal: { not: null }, userId: null, feeTalent: { gt: 0 }, statusBayar: { not: 'LUNAS' }, AND: [{ OR: [{ alasanBerhenti: null }, { alasanBerhenti: { not: 'Dilepas dari order (Daily Sheet)' } }, { statusBayar: { not: 'BELUM_LUNAS' } }, { dpAmount: { gt: 0 } }] }], order: { studioId, status: { not: 'BATAL' } } } }),
   ])
   const nSlip = slip.length, nFinal = slip.filter(x => x.status !== 'DRAFT').length, nBayar = slip.filter(x => x.status === 'DIBAYAR').length
   const disarankan = [
