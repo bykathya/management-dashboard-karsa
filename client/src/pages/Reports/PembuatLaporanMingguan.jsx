@@ -123,14 +123,7 @@ export default function PembuatLaporanMingguan({ awalUnit = null, onNavigate }) 
     if (studioId) simpanKeluar(studioId, bulan, tahun, baru)
     return baru
   })
-  // Catatan Koordinator (3 Des 2026): tampil di halaman Kinerja Omset per Akun; tidak disimpan.
-  const [catatan, setCatatan] = useState('')
-  const [catatanPdf, setCatatanPdf] = useState('')
-  useEffect(() => { const j = setTimeout(() => setCatatanPdf(catatan.trim()), 700); return () => clearTimeout(j) }, [catatan])
-  const kustomTim = useMemo(() => {
-    const dasar = keluar.length ? { tim: Object.fromEntries(keluar.map(id => [id, { sembunyi: true }])) } : {}
-    return catatanPdf ? { ...dasar, catatan: catatanPdf } : (keluar.length ? dasar : KOSONG)
-  }, [keluar, catatanPdf])
+  const kustomTim = useMemo(() => (keluar.length ? { tim: Object.fromEntries(keluar.map(id => [id, { sembunyi: true }])) } : KOSONG), [keluar])
 
   const pilihUnit = useCallback((id) => { setStudioId(id); setIsiData(null); setProfil(undefined) }, [])
 
@@ -238,12 +231,6 @@ export default function PembuatLaporanMingguan({ awalUnit = null, onNavigate }) 
                 </span>
               )}
             </div>
-            <label className="pl-catatan" style={{ display: 'block', marginTop: 10 }}>
-              <span style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 4 }}>Catatan Koordinator (opsional)</span>
-              <textarea className="form-input" rows={2} maxLength={260} value={catatan} onChange={e => setCatatan(e.target.value)}
-                placeholder="Contoh: Penjualan Ko-fi kembali berjalan. Minggu depan fokus pada promosi akun baru." />
-              <span style={{ display: 'block', fontSize: 12, opacity: 0.7, marginTop: 2 }}>Tampil di halaman Kinerja Omset per Akun. Tidak disimpan.</span>
-            </label>
           </Langkah>
 
           <Langkah no={3} judul="Penilaian Talent" ket={r ? `${r.tim.length} talent · ${dinilai} sudah dinilai bulan ini (Penilaian Kader).` : 'Status tiap talent dari Penilaian Kader — tersambung langsung dengan SDM › Performa Kader.'}>
