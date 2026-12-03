@@ -683,7 +683,7 @@ function Butir({ teks, s, lebar }) {
   const t = useTema()
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: 6 }}>
-      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: t.palet.aksen, marginTop: s * 0.45, marginRight: 9 }} />
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: t.palet.aksen, borderWidth: t.warnaKartu ? 1 : 0, borderColor: t.tinta, marginTop: s * 0.45, marginRight: 9 }} />
       <T s={s} c={t.teks} style={{ width: lebar - 15, lineHeight: 1.4 }}>{teks}</T>
     </View>
   )
@@ -693,7 +693,12 @@ function Butir({ teks, s, lebar }) {
 function IsiCatatan({ item, s, sBagian }) {
   const t = useTema()
   return item.map((x, i) => x.tipe === 'judul'
-    ? <T key={i} f="judul" w={700} s={sBagian} c={t.tinta} style={{ marginTop: x.gap, marginBottom: 6 }}>{x.teks}</T>
+    ? (t.warnaKartu
+      // Tema Ceria: judul bagian berstabilo (Teknis biru muda, Non Teknis pink); tinggi baris tetap sama
+      ? <Stabilo key={i} warna={x.teks === 'Teknis' ? t.warnaKartu[2] : t.warnaKartu[1]} style={{ marginTop: x.gap, marginBottom: 6, marginLeft: 7 }}>
+          <T f="judul" w={700} s={sBagian} c={t.tinta}>{x.teks}</T>
+        </Stabilo>
+      : <T key={i} f="judul" w={700} s={sBagian} c={t.tinta} style={{ marginTop: x.gap, marginBottom: 6 }}>{x.teks}</T>)
     : x.tipe === 'kosong'
       ? <T key={i} s={s - 1} c={t.redup} style={{ marginBottom: 6 }}>—</T>
       : <Butir key={i} teks={x.teks} s={s} lebar={x.lebar} />)
@@ -743,7 +748,7 @@ function HalamanTim({ orang, data, bersama }) {
             {orang.fotoUrl ? (
               <Image src={orang.fotoUrl} style={[{ position: 'absolute', left: 0, top: 0, width: foto, height: foto, objectFit: 'cover' }, SUDUT_GAMBAR]} />
             ) : (
-              <View style={[{ position: 'absolute', left: 0, top: 0, width: foto, height: foto, backgroundColor: t.palet.lapis, alignItems: 'center', justifyContent: 'center' }, SUDUT_GAMBAR]}>
+              <View style={[{ position: 'absolute', left: 0, top: 0, width: foto, height: foto, backgroundColor: t.warnaKartu ? t.warnaKartu[1] : t.palet.lapis, alignItems: 'center', justifyContent: 'center' }, SUDUT_GAMBAR]}>
                 <T f="judul" w={700} s={76} c={t.gelap ? '#FFFFFF' : t.tinta}>{inisial(orang.nama)}</T>
               </View>
             )}
