@@ -34,7 +34,6 @@ import { ukuranPas, lebarTeks } from './pdf/metrikHuruf'
 import { warnaMarketPdf } from '../../config/warna-pdf'
 import { EKOSISTEM, EKOSISTEM_NAMA_PANJANG } from '../../config/ekosistem'
 import { ISI_MINGGUAN_BAWAAN, dasarMingguan } from './gayaLatar'
-import { HalamanRingkasan, HalamanAkun } from './pdf/halamanRingkasan'
 
 daftarkanFontPdf()
 
@@ -815,8 +814,6 @@ export default function LaporanMingguanPDF({ skala = 1, warnaHuruf = null, data,
         {/* Sampul Weekly berfoto profil unit + deret minggu (Owner 11 Okt 2026) */}
         <SampulMingguan gaya={gaya} tataFoto={tataFoto} foto={foto} profil={u.logoUrl ?? null} nama={u.nama} bulanLabel={bulanLabel} ekosistemNama={ekoNama}
           jenisLabel={jenisLabel} minggu={data.minggu} acuan={data.tanggalAcuan} />
-        {cetak.ringkasan && <HalamanRingkasan data={data} kustom={kustom} bersama={bersama} />}
-        {cetak.akun && <HalamanAkun data={data} kustom={kustom} bersama={bersama} />}
         {cetak.forecasting && <HalamanForecasting data={data} kustom={kustom} bersama={bersama} />}
         {cetak.overview && <HalamanOverview data={data} kustom={kustom} bersama={bersama} />}
         {cetak.omset && <HalamanOmset data={data} bersama={bersama} />}

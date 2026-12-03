@@ -160,8 +160,6 @@ export const studiKelayakan = (tipe) => (tipe === 'PROJECT'
 
 /** Halaman Weekly Report yang bisa dimatikan (sampul & penutup selalu ada). */
 export const ISI_MINGGUAN = [
-  { id: 'ringkasan', nama: 'Ringkasan Kinerja Mingguan', ikon: '🚀' },
-  { id: 'akun', nama: 'Kinerja Omset per Akun', ikon: '🏆' },
   { id: 'forecasting', nama: 'Financial Forecasting', ikon: '🧾' },
   { id: 'overview', nama: 'Financial Overview', ikon: '🏦' },
   { id: 'omset', nama: 'Progres Omset', ikon: '📈' },
