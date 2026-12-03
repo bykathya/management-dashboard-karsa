@@ -66,6 +66,15 @@ function angkaUang(data, kustom) {
 const tglPendek = (iso) => { const d = new Date(iso); return `${d.getUTCDate()} ${BULAN_PENDEK[d.getUTCMonth()]}` }
 
 
+/** "1–6 Desember 2026"; minggu yang melewati batas bulan: "29 Desember 2026 – 4 Januari 2027". */
+const NAMA_BULAN_PANJANG = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+function rentangMinggu(m) {
+  const a = new Date(m.periodeAwal), b = new Date(m.periodeAkhir)
+  const tgl = (d) => `${d.getUTCDate()} ${NAMA_BULAN_PANJANG[d.getUTCMonth()]} ${d.getUTCFullYear()}`
+  if (a.getUTCMonth() === b.getUTCMonth() && a.getUTCFullYear() === b.getUTCFullYear()) return `${a.getUTCDate()}–${tgl(b)}`
+  return `${tgl(a)} – ${tgl(b)}`
+}
+
 const ISI_W = W - 88
 const ISI_H = 540 - 64 - 48
 const BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
@@ -792,6 +801,10 @@ export default function LaporanMingguanPDF({ skala = 1, warnaHuruf = null, data,
   const ekoNama = EKOSISTEM?.nama ?? EKOSISTEM_NAMA_PANJANG
   const bulanLabel = `Per ${data.tanggalLabel}`
   const bersama = { lingkup: u.nama, bulanLabel }
+  // Sampul: minggu ke berapa + rentang tanggalnya (Kepala Circle 3 Des 2026), mis. "Minggu 1 · 1–6 Desember 2026".
+  const batasAcuan = data.tanggalAcuan ? new Date(data.tanggalAcuan).getTime() : Date.now()
+  const mingguSampul = [...(data.minggu ?? [])].reverse().find(m => new Date(m.periodeAwal).getTime() <= batasAcuan) ?? data.minggu?.[0]
+  const sampulLabel = mingguSampul ? `Minggu ${mingguSampul.nomor} · ${rentangMinggu(mingguSampul)}` : bulanLabel
   const latar = { gaya, tataFoto, foto }
   const jenisLabel = [LABEL_TIPE[u.tipe] ?? 'Unit Usaha', data.lingkup?.nama].filter(Boolean).join(' · ')
   const cetak = { ...ISI_MINGGUAN_BAWAAN, ...(isi ?? {}) }
@@ -808,7 +821,7 @@ export default function LaporanMingguanPDF({ skala = 1, warnaHuruf = null, data,
     <Document title={`${u.nama} — Weekly Report ${data.labelBulan}`} author={EKOSISTEM_NAMA_PANJANG} subject={`Weekly Report ${u.nama} ${data.labelBulan}`} creator={EKOSISTEM_NAMA_PANJANG} producer={EKOSISTEM_NAMA_PANJANG}>
       <TemaPdf.Provider value={temaAktif}>
         {/* Sampul Weekly berfoto profil unit + deret minggu (Owner 11 Okt 2026) */}
-        <SampulMingguan gaya={gaya} tataFoto={tataFoto} foto={foto} profil={u.logoUrl ?? null} nama={u.nama} bulanLabel={bulanLabel} ekosistemNama={ekoNama}
+        <SampulMingguan gaya={gaya} tataFoto={tataFoto} foto={foto} profil={u.logoUrl ?? null} nama={u.nama} bulanLabel={sampulLabel} ekosistemNama={ekoNama}
           jenisLabel={jenisLabel} minggu={data.minggu} acuan={data.tanggalAcuan} />
         {cetak.forecasting && <HalamanForecasting data={data} kustom={kustom} bersama={bersama} />}
         {cetak.overview && <HalamanOverview data={data} kustom={kustom} bersama={bersama} />}
