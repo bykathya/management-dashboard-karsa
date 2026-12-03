@@ -55,9 +55,10 @@ export const TATA_FOTO_BAWAAN = 'bingkai'
 export const PILIHAN_TEMA = [
   { id: 'terang', nama: 'Terang', ket: 'Putih bersih, aksen toska — hemat tinta kalau dicetak' },
   { id: 'gelap',  nama: 'Gelap',  ket: 'Arang & toska — enak untuk presentasi di layar' },
+  { id: 'ceria',  nama: 'Ceria',  ket: 'Warna-warni ala web Karsa: lime, pink, biru muda, oranye' },
 ]
-export const TEMA_BAWAAN = 'terang'
-export const NAMA_TEMA = { terang: `${ECOSYSTEM_NAME} Terang`, gelap: `${ECOSYSTEM_NAME} Gelap`, playground: 'Kertas', kosmik: 'Kosmik' }
+export const TEMA_BAWAAN = 'ceria'
+export const NAMA_TEMA = { terang: `${ECOSYSTEM_NAME} Terang`, gelap: `${ECOSYSTEM_NAME} Gelap`, playground: 'Kertas', kosmik: 'Kosmik', ceria: 'Ceria' }
 
 /** Pilihan font (kunci = FONT_PDF di pdf/tema.js + "tema"). Keluarga "… PGE" =
  *  TTF yang sama dengan PDF, didaftarkan untuk pratinjau oleh fontPratinjau.js. */
@@ -115,11 +116,18 @@ export const WARNA_HURUF = {
     { id: 'langit',   nama: 'Langit',   hex: '#BAE6FD' },
     { id: 'pink',     nama: 'Pink',     hex: '#FBCFE8' },
   ],
+  ceria: [
+    { id: 'tema',   nama: 'Hitam',   hex: null },
+    { id: 'abu',    nama: 'Abu Tua', hex: '#3C3C3C' },
+    { id: 'dongker',nama: 'Dongker', hex: '#1E3A8A' },
+    { id: 'hutan',  nama: 'Hutan',   hex: '#14532D' },
+    { id: 'bata',   nama: 'Bata',    hex: '#7C2D12' },
+  ],
 }
 export const WARNA_BAWAAN = 'tema'
 // Kanvas tiap tema (cermin TEMA_PDF[..].kanvas di pdf/tema.js) untuk cek kontras — tidak diimpor
 // dari sana supaya tidak melingkar (tema.js mengimpor temaDariSitus dari berkas ini).
-const KANVAS_TEMA = { terang: '#F7F7F7', gelap: '#121416', playground: '#F4F4F1', kosmik: '#090B14' }
+const KANVAS_TEMA = { terang: '#F7F7F7', gelap: '#121416', playground: '#F4F4F1', kosmik: '#090B14', ceria: '#F6F2E8' }
 const HEX_SAH = /^#[0-9a-f]{6}$/i
 /** Hex warna huruf efektif — null = ikut tema. */
 export function warnaHurufHex(warna, temaId, warnaKustom) {
@@ -137,7 +145,7 @@ export function kontrasHuruf(hex, temaId) {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
 }
 // Font "Ikut Tema" per tema (cermin TEMA_PDF[..].fontBawaan di pdf/tema.js).
-const FONT_TEMA = { terang: 'jakarta', gelap: 'jakarta', playground: 'fredoka', kosmik: 'sora' }
+const FONT_TEMA = { terang: 'jakarta', gelap: 'jakarta', playground: 'fredoka', kosmik: 'sora', ceria: 'fredoka' }
 
 /** Keluarga CSS untuk pratinjau sampul: pilihan font × tema efektif. */
 export function cssFont(fontId, temaId) {
@@ -178,4 +186,4 @@ export function temaDariSitus(situs) {
 /** Tema efektif dari pilihan pengguna + situs lingkup. */
 // Pilihan lama yang mungkin masih tersimpan di peramban (kosmik / playground / otomatis dari
 // modul asal) dipetakan ke tema Ekosistem yang senada: gelap → Gelap, selain itu → Terang.
-export const temaEfektif = (pilihan) => (pilihan === 'gelap' || pilihan === 'kosmik' ? 'gelap' : 'terang')
+export const temaEfektif = (pilihan) => (pilihan === 'ceria' ? 'ceria' : pilihan === 'gelap' || pilihan === 'kosmik' ? 'gelap' : 'terang')
