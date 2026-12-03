@@ -24,7 +24,7 @@ async function siapkan(req, res) {
   ])
   return { studioId, bulan, tahun, studio: studio?.nama ?? null, akun, kurs: lap?.kurs > 0 ? lap.kurs : KURS_BAWAAN }
 }
-const pilihOrder = { id: true, akunId: true, tanggalMasuk: true, tanggalSelesai: true, tanggalLunas: true, createdAt: true, nilaiKotor: true, nilaiUsd: true, kurs: true, statusBayar: true, partialUsd: true, tipUsd: true, status: true, progresSheet: true }
+const pilihOrder = { id: true, akunId: true, tanggalMasuk: true, tanggalSelesai: true, tanggalLunas: true, createdAt: true, nilaiKotor: true, nilaiUsd: true, netoUsd: true, kurs: true, statusBayar: true, partialUsd: true, tipUsd: true, status: true, progresSheet: true }
 async function omsetBulanan(studioId, bulan, tahun, kurs, n = 4) {
   const hasil = []
   for (let i = n - 1; i >= 0; i--) {
