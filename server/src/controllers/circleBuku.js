@@ -49,9 +49,25 @@ const BAWAAN = [
 ]
 async function pastikanKategori() {
   // Kategori bawaan yang belum ada dibuat (bukan hanya saat tabel kosong) — mis. "Biaya Operasional" (12 Nov 2026, masukan tim)
-  const ada = new Set((await prisma.kategoriLedger.findMany({ select: { nama: true } })).map(k => k.nama))
-  const kurang = BAWAAN.map(([nama, arus, sifat], i) => ({ nama, arus, sifat, urutan: i + 1 })).filter(k => !ada.has(k.nama))
-  if (kurang.length) await prisma.kategoriLedger.createMany({ data: kurang })
+  // 3 Des 2026: dua permintaan bersamaan dulu sama-sama membuat kategori bawaan → nama dobel di pilihan Kelompok. Sekarang dibuat di dalam
+  // kunci transaksi (pg_advisory_xact_lock), dan kategori dobel yang sudah ada digabung ke yang paling lama (entri, biaya rutin, pemetaan ikut pindah).
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(724801)`
+    const semua = await tx.kategoriLedger.findMany({ select: { id: true, nama: true, arus: true, studioId: true }, orderBy: { createdAt: 'asc' } })
+    const pertama = new Map()
+    for (const k of semua) {
+      const kunci = `${k.studioId ?? ''}|${k.arus}|${k.nama.trim().toLowerCase()}`
+      const induk = pertama.get(kunci)
+      if (!induk) { pertama.set(kunci, k.id); continue }
+      await tx.entriLedger.updateMany({ where: { kategoriId: k.id }, data: { kategoriId: induk } })
+      await tx.itemTetap.updateMany({ where: { kategoriId: k.id }, data: { kategoriId: induk } })
+      await tx.kategoriBiaya.updateMany({ where: { kategoriLedgerId: k.id }, data: { kategoriLedgerId: induk } })
+      await tx.kategoriLedger.delete({ where: { id: k.id } })
+    }
+    const ada = new Set(semua.map(k => k.nama))
+    const kurang = BAWAAN.map(([nama, arus, sifat], i) => ({ nama, arus, sifat, urutan: i + 1 })).filter(k => !ada.has(k.nama))
+    if (kurang.length) await tx.kategoriLedger.createMany({ data: kurang })
+  })
   return prisma.kategoriLedger.findMany({ where: { aktif: true }, orderBy: { urutan: 'asc' } })
 }
 
