@@ -46,7 +46,7 @@ export function tebakFungsi(posisi, peran) {
     if (artist) { tambah('ARTIST'); for (const [nama, re] of BIDANG_KATA) if (re.test(s)) bidangArtist.add(nama) }
     if (KATA_PM.test(s)) tambah('PM_QC')
   }
-  if (peran === 'KOORDINATOR') tambah('PM_QC') // koordinator selalu berfungsi PM/QC (QC & preview: koordinator atau admin)
+  if (peran === 'KOORDINATOR' || peran === 'PENDAMPING') tambah('PM_QC') // Secondline setara Koordinator (3 Des 2026) // koordinator selalu berfungsi PM/QC (QC & preview: koordinator atau admin)
   // bidang artist: boleh lebih dari satu ("Rigger & Animator"), disimpan sebagai teks dipisah koma sesuai urutan BIDANG
   const urut = BIDANG.filter(b => bidangArtist.has(b))
   return [...hasil.entries()].map(([fungsi]) => ({ fungsi, bidang: fungsi === 'ARTIST' && urut.length ? urut.join(',') : null }))

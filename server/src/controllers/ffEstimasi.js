@@ -2,7 +2,7 @@
 // Kategori → pos (nominal Rp + Lunas/Belum). Kategori "Tim Internal & Tunjangan" berisi pos per orang yang disinkronkan dari HR.
 // Total bulan itu menjadi CPM di Overview & Runway (utils/cpm.js totalFfStudios). Ikut ditampilkan: Kas + Ekuitas (Detail Kas)
 // dan omset per akun W1–W4 dari Daily Sheet.
-// Akses (keputusan pemilik): Koordinator unit itu, Kepala Circle/Rumah Usaha pemiliknya, Super Admin — BUKAN Admin/Pendamping.
+// Akses (keputusan pemilik): Koordinator unit itu, Kepala Circle/Rumah Usaha pemiliknya, Super Admin — BUKAN Admin/Secondline.
 import prisma from '../prisma.js'
 import { atasanStudio, adminKeuangan } from '../utils/roles.js'
 import { ORDER_KLIEN } from '../utils/produksi.js'
@@ -29,7 +29,8 @@ export async function bolehFf(roles = [], studioId) {
   if (!studioId) return false
   if (await atasanStudio(roles, studioId)) return true
   if (await adminKeuangan(roles, studioId)) return true // admin keuangan circle (2 Des 2026)
-  return roles.some(r => r.roleType === 'KOORDINATOR' && r.studioId === studioId)
+  // Secondline (PENDAMPING) setara Koordinator di studionya (3 Des 2026, keputusan Kepala Circle Karsa)
+  return roles.some(r => ['KOORDINATOR', 'PENDAMPING'].includes(r.roleType) && r.studioId === studioId)
 }
 async function izin(req, res, studioId) {
   if (!(await bolehFf(req.userRoles ?? [], studioId))) { gagal(res, 403, 'Financial Forecasting hanya untuk Koordinator dan Kepala Circle'); return false }

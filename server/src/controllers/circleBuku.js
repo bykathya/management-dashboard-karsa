@@ -14,7 +14,7 @@ import { snapshotKasMingguIni } from '../utils/kas.js'
 // saat TUTUP, baris sumber dicatat sebagai snapshot terkunci + kas akhir disimpan. Buka lagi = Super Admin.
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
 const wrap = (isi) => async (req, res) => { try { return await isi(req, res) } catch (e) { if (e?.code === 'P2002') return gagal(res, 409, 'Data duplikat'); return gagal(res, 500, 'Terjadi kesalahan, coba lagi') } }
-// Wewenang PER UNIT (21 Okt 2026): pelapor = Koordinator/Pendamping unit itu ke atas. Keputusan user: Koordinator = CEO unit, jadi item tetap,
+// Wewenang PER UNIT (21 Okt 2026): pelapor = Koordinator/Secondline unit itu ke atas. Keputusan user: Koordinator = CEO unit, jadi item tetap,
 // kas awal & TUTUP BULAN unitnya juga oleh Koordinator ke atas (`atasan` = kelolaStudio). Membuka kembali bulan tetap Super Admin.
 const pelapor = (req) => hasAnyRole(peranKerja(req), STAFF_PLUS)
 const pelaporAtauPemilikBaca = async (req) => pelapor(req) || (permintaanBaca(req) && (await pemilikDiManaPun(req))) // pemilik unit: lihat saja
@@ -31,7 +31,7 @@ const namaPengguna = async (req) => (await prisma.user.findUnique({ where: { id:
 
 async function bolehUnit(req, res, studioId) {
   if (!studioId || !(await studioBolehDilihat(req, studioId))) { gagal(res, 403, 'Bukan unit dalam wewenangmu'); return false }
-  if (!(await pengelolaAtauPemilikBaca(req, studioId))) { gagal(res, 403, 'Hanya Koordinator/Pendamping unit ini ke atas'); return false }
+  if (!(await pengelolaAtauPemilikBaca(req, studioId))) { gagal(res, 403, 'Hanya Koordinator/Secondline unit ini ke atas'); return false }
   return true
 }
 async function studioLingkup(req) {
@@ -56,7 +56,7 @@ async function pastikanKategori() {
 }
 
 export const getKategori = wrap(async (req, res) => {
-  if (!(await pelaporAtauPemilikBaca(req))) return gagal(res, 403, 'Hanya Koordinator/Pendamping ke atas')
+  if (!(await pelaporAtauPemilikBaca(req))) return gagal(res, 403, 'Hanya Koordinator/Secondline ke atas')
   const k = await pastikanKategori()
   return res.json({ success: true, data: { kategori: k.map(x => ({ id: x.id, nama: x.nama, arus: x.arus, sifat: x.sifat, urutan: x.urutan })), bisaUbah: superAdmin(req) } })
 })
@@ -300,7 +300,7 @@ export const getRincian = wrap(async (req, res) => {
 // Ringkasan seluruh unit circle ini (hanya unit dalam wewenang pemanggil)
 export const getRingkasanCircle = wrap(async (req, res) => {
   const { bulan } = req.query
-  if (!(await pelaporAtauPemilikBaca(req))) return gagal(res, 403, 'Hanya Koordinator/Pendamping ke atas')
+  if (!(await pelaporAtauPemilikBaca(req))) return gagal(res, 403, 'Hanya Koordinator/Secondline ke atas')
   if (!bulanOk(bulan)) return gagal(res, 422, 'bulan harus YYYY-MM')
   const web = await resolveWeb(req)
   if (req.user?.aud === 'circle' && web.aud === 'circle' && req.user.cs !== web.lingkup.slug) return gagal(res, 403, 'Token bukan untuk alamat ini')

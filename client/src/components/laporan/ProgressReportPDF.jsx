@@ -207,13 +207,13 @@ function HalamanTim({ u, lingkupNama, bulanLabel, advisorUmum = [] }) {
               ))}
             </>
           ) : null}
-          <Kicker style={{ marginTop: tim.advisor?.length ? 16 : 22 }}>Pendamping</Kicker>
+          <Kicker style={{ marginTop: tim.advisor?.length ? 16 : 22 }}>Secondline</Kicker>
           {tim.pendamping.length ? tim.pendamping.map(n => (
             <View key={n} style={{ flexDirection: 'row', alignItems: 'center', marginTop: 5 }}>
               <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: t.palet.aksen, marginRight: 6 }} />
               <T w={600} s={10} c={t.tinta}>{n}</T>
             </View>
-          )) : <T s={9.5} c={t.redup} style={{ marginTop: 5 }}>Belum ada pendamping tercatat</T>}
+          )) : <T s={9.5} c={t.redup} style={{ marginTop: 5 }}>Belum ada secondline tercatat</T>}
           {sisa > 0 ? <T s={9} c={t.redup} style={{ marginTop: 14 }}>{`+${sisa} anggota lain tidak ditampilkan`}</T> : null}
         </View>
         <View style={{ width: wKerja, marginRight: 14 }}>

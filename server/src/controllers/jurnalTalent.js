@@ -15,7 +15,7 @@ export async function getByUser(req, res) {
   try {
     if (!isMentor(req.userRoles)) return res.status(403).json({ success: false, message: 'Akses ditolak' })
     const { userId } = req.params
-    // Dibatasi lingkup masing-masing (13 Okt 2026): Super Admin semua; Koordinator/Pendamping
+    // Dibatasi lingkup masing-masing (13 Okt 2026): Super Admin semua; Koordinator/Secondline
     // unitnya; Kepala Circle / Rumah Usaha wilayahnya. Dulu semua mentor bisa baca jurnal siapa pun.
     if (!(await canManageMember(userId, req.userRoles ?? []))) {
       return res.status(403).json({ success: false, message: 'Akses ditolak' })

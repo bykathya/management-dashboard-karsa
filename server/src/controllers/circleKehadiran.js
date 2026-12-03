@@ -299,7 +299,7 @@ export const simpanAturanLembur = wrap(async (req, res) => {
   const a = await prisma.pengaturanLembur.upsert({ where: { studioId }, update: data, create: { studioId, ...data } })
   return res.json({ success: true, data: { aturan: rapiAturan(a) }, message: 'Aturan lembur unit disimpan' })
 })
-// JAM KERJA UNIT (16 Nov 2026, masukan tim): dilihat & diatur Koordinator/Pendamping unit (pengelolaLembur — bukan Admin Market).
+// JAM KERJA UNIT (16 Nov 2026, masukan tim): dilihat & diatur Koordinator/Secondline unit (pengelolaLembur — bukan Admin Market).
 const rapiJam = (j) => ({ jadwal: jadwalKeTeks(j.jadwal), diatur: j.diatur, pulangOtomatis: j.pulangOtomatis, batasPulang: j.batasPulang, aktifSejak: j.aktifSejak, diubahOleh: j.diubahOleh, diubahPada: j.updatedAt, hari: NAMA_HARI })
 export const getJamKerja = wrap(async (req, res) => {
   const { studioId } = req.query
@@ -322,7 +322,7 @@ export const simpanJamKerja = wrap(async (req, res) => {
   await prisma.jamKerjaUnit.upsert({ where: { studioId }, update: data, create: { studioId, ...data } })
   return res.json({ success: true, data: rapiJam(await jamKerjaUnit(studioId)), message: 'Jam kerja unit disimpan' })
 })
-// LOKASI KANTOR UNIT (20 Nov 2026): dilihat & diatur Koordinator/Pendamping unit (pengelolaLembur — bukan Admin Market; data SDM)
+// LOKASI KANTOR UNIT (20 Nov 2026): dilihat & diatur Koordinator/Secondline unit (pengelolaLembur — bukan Admin Market; data SDM)
 const rapiKantor = (k) => (k ? { lat: k.lat, lng: k.lng, radius: k.radius, label: k.label, diubahOleh: k.diubahOleh, diubahPada: k.updatedAt } : null)
 export const getLokasiKantor = wrap(async (req, res) => {
   const { studioId } = req.query

@@ -43,7 +43,7 @@ const KEYWORDS = {
   Modul:        'modul materi belajar bank modul pembelajaran kurikulum',
   Sosmed:       'sosial media link fiverr etsy instagram tiktok youtube linkedin website direktori sosmed',
   Asset:        'aset inventaris peralatan software akun marketplace lisensi',
-  MasterData:   'data master studio circle skb koordinator pendamping bio onboard tambah anggota direktori tim kontak daftar kontak nomor wa telegram struktur tim',
+  MasterData:   'data master studio circle skb koordinator pendamping secondline bio onboard tambah anggota direktori tim kontak daftar kontak nomor wa telegram struktur tim',
   Health:       'kesehatan ekosistem semangat mood weekly health',
   Announcement: 'info dokumen pengumuman event kontrak drive tautan berita notifikasi siaran',
   Calendar:     'kalender jadwal event tanggal agenda',

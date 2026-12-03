@@ -35,7 +35,7 @@ async function kesiapanUnit(studioId, hari) {
     prisma.pengaturanLembur.findUnique({ where: { studioId }, select: { mode: true } }),
   ])
   const ids = [...anggota.keys()]
-  // Konfirmasi Tim hanya untuk PERAN KERJA (12 Nov 2026, laporan Najuwa: halaman Tim "7 dari 7", Mulai di sini "7 dari 10") — Pendamping/
+  // Konfirmasi Tim hanya untuk PERAN KERJA (12 Nov 2026, laporan Najuwa: halaman Tim "7 dari 7", Mulai di sini "7 dari 10") — Secondline/
   // Penasihat/Kepala tidak perlu fungsi kerja (sama dengan Susunan tim & layar Tim). Telegram & posisi tetap menghitung semua anggota.
   const idsKerja = [...new Set((await prisma.userRole.findMany({ where: { studioId, userId: { in: ids }, roleType: { in: ['KOORDINATOR', 'KADER', 'KARYAWAN', 'MAGANG'] } }, select: { userId: true } })).map(r => r.userId))]
   const [terkonfirmasi, tAkun, tUnit, marketer, penugasan, itemTetap, status, telegram, posisi, rekening, rutinBio, admin, bio] = await Promise.all([

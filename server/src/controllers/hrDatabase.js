@@ -10,7 +10,7 @@ import { dokumenAnggotaDir } from '../middleware/upload.js'
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
 const wrap = (fn) => async (req, res) => { try { await fn(req, res) } catch { gagal(res, 500, 'Terjadi kesalahan, coba lagi') } }
 export const JENIS_DOK = ['KTP', 'NDA', 'SKCK', 'BANK']
-const LABEL_PERAN = { ADVISOR: 'Advisor', KEPALA_EKOSISTEM: 'Kepala Ekosistem', KEPALA_CIRCLE: 'Kepala Circle', KEPALA_RUMAH_USAHA: 'Kepala Rumah Usaha', ADMIN_FUNGSIONAL: 'Admin', PENDAMPING: 'Pendamping', KOORDINATOR: 'Koordinator', KADER: 'Kader', KARYAWAN: 'Talent', MAGANG: 'Magang' }
+const LABEL_PERAN = { ADVISOR: 'Advisor', KEPALA_EKOSISTEM: 'Kepala Ekosistem', KEPALA_CIRCLE: 'Kepala Circle', KEPALA_RUMAH_USAHA: 'Kepala Rumah Usaha', ADMIN_FUNGSIONAL: 'Admin', PENDAMPING: 'Secondline', KOORDINATOR: 'Koordinator', KADER: 'Kader', KARYAWAN: 'Talent', MAGANG: 'Magang' }
 const URUT = Object.keys(LABEL_PERAN)
 const tgl = (s) => (s ? new Date(String(s).slice(0, 10) + 'T00:00:00.000Z') : null)
 const tglSah = (v) => v === '' || v == null || /^\d{4}-\d{2}-\d{2}$/.test(String(v))

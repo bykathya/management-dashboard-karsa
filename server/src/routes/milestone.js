@@ -5,5 +5,5 @@ import { checkRole } from '../middleware/checkRole.js'
 
 const router = Router()
 router.get('/',  authenticate, getAll)
-router.post('/', authenticate, checkRole(['ADVISOR', 'KOORDINATOR', 'KEPALA_CIRCLE', 'KEPALA_RUMAH_USAHA', 'KEPALA_EKOSISTEM']), create)
+router.post('/', authenticate, checkRole(['ADVISOR', 'KOORDINATOR', 'PENDAMPING', 'KEPALA_CIRCLE', 'KEPALA_RUMAH_USAHA', 'KEPALA_EKOSISTEM']), create)
 export default router

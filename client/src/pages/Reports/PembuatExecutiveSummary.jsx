@@ -56,7 +56,7 @@ export default function PembuatExecutiveSummary() {
               {(tokoh ?? []).map((t, i) => (
                 <div key={i} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   <input className="form-input" style={{ flex: '1 1 160px' }} value={t.nama} onChange={e => ubahTokoh(i, 'nama', e.target.value)} placeholder="Nama" aria-label="Nama" />
-                  <input className="form-input" style={{ flex: '1 1 140px' }} value={t.peran} onChange={e => ubahTokoh(i, 'peran', e.target.value)} placeholder="Peran (mis. Mentor, Pilar Pendamping)" aria-label="Peran" />
+                  <input className="form-input" style={{ flex: '1 1 140px' }} value={t.peran} onChange={e => ubahTokoh(i, 'peran', e.target.value)} placeholder="Peran (mis. Mentor, Pilar Secondline)" aria-label="Peran" />
                   <input className="form-input" style={{ flex: '1 1 140px' }} value={t.studio ?? ''} onChange={e => ubahTokoh(i, 'studio', e.target.value)} placeholder="Studio (opsional)" aria-label="Studio" />
                   <button type="button" className="btn btn-ghost" onClick={() => setTokoh(tokoh.filter((_, j) => j !== i))}>Hapus</button>
                 </div>

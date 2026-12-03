@@ -3,7 +3,7 @@
 //   • Pos lain (marketplace, dalam perjalanan, dana pengamanan) = PosKas; jumlahnya ditulis ke StudioMonthlyNote.ekuitas bulan berjalan
 //     ("Dana di luar kas"), sehingga Overview & Runway membaca angka yang sama.
 //   • Bukti screenshot di folder privat; hanya dibuka lewat API ini.
-//   • Akses: pengelola unit (Koordinator/Pendamping unit, Kepala Circle/RU pemiliknya, Super Admin). Centang VALID: Kepala Circle/RU atau
+//   • Akses: pengelola unit (Koordinator/Secondline unit, Kepala Circle/RU pemiliknya, Super Admin). Centang VALID: Kepala Circle/RU atau
 //     Super Admin saja; mengubah nominal mengembalikan status ke belum valid.
 import path from 'path'
 import { unlink } from 'fs/promises'

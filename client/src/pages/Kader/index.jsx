@@ -21,7 +21,7 @@ function kaderTier(roles) {
 
 const EVENT_TYPES = [
   'Bergabung', 'Promosi', 'Pindah Studio', 'Pindah Circle',
-  'Pindah Pendampingan', 'Mulai Project', 'SKB (Jadi Studio)',
+  'Pindah Secondlinean', 'Mulai Project', 'SKB (Jadi Studio)',
   'Punya Rumah Usaha', 'Punya Circle',
   'Penghargaan', 'Goal Tercapai', 'Peringatan', 'Resign', 'Lainnya',
 ]
@@ -31,7 +31,7 @@ const EVENT_ICONS = {
   'Promosi':              '⬆️',
   'Pindah Studio':        '🔄',
   'Pindah Circle':        '🔄',
-  'Pindah Pendampingan':  '🤝',
+  'Pindah Secondlinean':  '🤝',
   'Mulai Project':        '🚀',
   'SKB (Jadi Studio)':    '🏢',
   'Punya Rumah Usaha':    '🏠',
@@ -76,7 +76,7 @@ export default function Kader() {
   const { data: members } = useApi('/api/members?limit=200')
 
   const canAdd = user?.roles?.some(r =>
-    ['ADVISOR','KOORDINATOR','KEPALA_CIRCLE','KEPALA_RUMAH_USAHA','KEPALA_EKOSISTEM'].includes(r.roleType)
+    ['ADVISOR','KOORDINATOR','PENDAMPING','KEPALA_CIRCLE','KEPALA_RUMAH_USAHA','KEPALA_EKOSISTEM'].includes(r.roleType)
   )
   const canViewJurnal = user?.roles?.some(r =>
     ['ADVISOR','KOORDINATOR','PENDAMPING','KEPALA_CIRCLE','KEPALA_RUMAH_USAHA','KEPALA_EKOSISTEM'].includes(r.roleType)
@@ -183,7 +183,7 @@ export default function Kader() {
   const filteredMembers = useMemo(() => {
     if (!members) return []
     return members.filter(m => {
-      // Halaman ini buat pantau performa KADER (staf operasional studio) -- Pendamping/Advisor/
+      // Halaman ini buat pantau performa KADER (staf operasional studio) -- Secondline/Advisor/
       // Kepala Ekosistem/Kepala Circle/Kepala Rumah Usaha/Co-Admin/pemilik saham/Dignity-only
       // BUKAN kader, gak perlu dinilai di sini (keputusan eksplisit user), meskipun mereka punya
       // posisi di suatu studio. Cuma posisi operasional beneran (Koordinator/Kader/Karyawan/

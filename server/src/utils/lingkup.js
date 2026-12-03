@@ -7,7 +7,7 @@ import { SUPER_ADMIN, hasAnyRole } from './roles.js'
 //   • Advisor / Kepala Ekosistem          → semua unit (semua = true)
 //   • Kepala Circle (+ Admin Fungsional)  → unit di circle-nya
 //   • Kepala Rumah Usaha (+ Admin Fung.)  → unit di rumah usahanya
-//   • peran lain (Koordinator, Pendamping, Penasihat, …) → unit tempat dia punya peran
+//   • peran lain (Koordinator, Secondline, Penasihat, …) → unit tempat dia punya peran
 //     (+ unit di bawahnya bila unit itu Korporasi, 8 Nov 2026)
 //   • KECUALI talent (Kader/Karyawan/Magang) & Dignity: peran itu TIDAK membuka angka uang unitnya (21 Okt 2026, Aturan Keras 2 —
 //     talent tidak melihat omset/kas; baris tetap tampil, angkanya disamarkan seperti unit di luar wilayah)

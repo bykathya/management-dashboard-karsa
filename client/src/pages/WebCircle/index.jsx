@@ -5,7 +5,7 @@ import { formatRp, formatUSD, getBulanLabel } from '../../utils/format'
 
 // HALAMAN "WEB CIRCLE" (14 Nov 2026, permintaan Founder): ringkasan semua circle & unit web circle tanpa membuka alamatnya satu per satu.
 // Data dibaca langsung dari database yang sama (bukan salinan) — server: /api/web-circle/ringkasan (controllers/ringkasanCircle.js).
-// Isi mengikuti wilayah orang yang membuka: Founder/Co-Founder semua, Kepala Circle circle-nya, Koordinator/Pendamping unitnya.
+// Isi mengikuti wilayah orang yang membuka: Founder/Co-Founder semua, Kepala Circle circle-nya, Koordinator/Secondline unitnya.
 // Angka web circle = BAYANGAN; omset resmi tetap Laporan Omset (Keuangan).
 // Tampilan (revisi 14 Nov sore, masukan Founder): uang ditulis PENUH dalam rupiah — tanpa singkatan "M/B" (di Indonesia "M" dibaca miliar);
 // isi kartu berupa baris berlabel; tabel hanya kolom utama, rinciannya muncul saat baris unit diklik.

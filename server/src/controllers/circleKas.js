@@ -9,12 +9,12 @@ import { barisBelumDibayar } from './circleOps.js'
 
 // BIAYA, PENDAPATAN & KAS web circle (20 Okt 2026) — adaptasi OGS (ExpenseController, IncomeController, CashWallet,
 // CashReconciliationService). MODE BAYANGAN: tidak menulis ke WeeklyReport / tabel Pengeluaran Ekosistem.
-// Akses: biaya & pendapatan per unit = pelapor (Koordinator/Pendamping ke atas) pada unit dalam wewenangnya; persetujuan/kunci biaya =
+// Akses: biaya & pendapatan per unit = pelapor (Koordinator/Secondline ke atas) pada unit dalam wewenangnya; persetujuan/kunci biaya =
 // Koordinator unit ke atas (CEO unit, 21 Okt 2026); konfirmasi transfer + dompet/mutasi/rekonsiliasi (kas pusat) = Super Admin / Kepala Ekosistem.
 // Nomor rekening lengkap tidak disimpan; tanpa unggahan berkas (hanya tautan http/https).
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
 const wrap = (isi) => async (req, res) => { try { return await isi(req, res) } catch (e) { if (e?.code === 'P2002') return gagal(res, 409, 'Data duplikat'); return gagal(res, 500, 'Terjadi kesalahan, coba lagi') } }
-// Wewenang PER UNIT (21 Okt 2026): pelapor & penyetuju = Koordinator/Pendamping unit ini ke atas (Kepala Circle/Rumah Usaha pemiliknya,
+// Wewenang PER UNIT (21 Okt 2026): pelapor & penyetuju = Koordinator/Secondline unit ini ke atas (Kepala Circle/Rumah Usaha pemiliknya,
 // Super Admin). Keputusan user: Koordinator adalah CEO unitnya — menyetujui, mengunci & menghapus biaya serta memakai kategori khusus manajemen.
 const pelaporUnit = (req, studioId) => kelolaStudio(peranKerja(req), studioId)
 const atasan = pelaporUnit
@@ -32,7 +32,7 @@ const TOLERANSI_HARI = 3 // OGS DATE_TOLERANCE_DAYS
 
 async function bolehUnit(req, res, studioId) {
   if (!studioId || !(await studioBolehDilihat(req, studioId))) { gagal(res, 403, 'Bukan unit dalam wewenangmu'); return false }
-  if (!(await pengelolaAtauPemilikBaca(req, studioId))) { gagal(res, 403, 'Hanya Koordinator/Pendamping unit ini ke atas'); return false } // pemilik: lihat saja
+  if (!(await pengelolaAtauPemilikBaca(req, studioId))) { gagal(res, 403, 'Hanya Koordinator/Secondline unit ini ke atas'); return false } // pemilik: lihat saja
   return true
 }
 // Bulan yang sudah DITUTUP di buku besar: sumbernya (biaya/transfer) dikunci supaya buku tertutup tetap cocok dengan datanya.
@@ -138,7 +138,7 @@ export const hapusBiaya = lewatBiaya(async (req, res, b) => {
   return res.json({ success: true, message: 'Biaya dihapus' })
 })
 export const getKategoriBiaya = wrap(async (req, res) => {
-  if (!hasAnyRole(peranKerja(req), STAFF_PLUS)) return gagal(res, 403, 'Hanya Koordinator/Pendamping ke atas')
+  if (!hasAnyRole(peranKerja(req), STAFF_PLUS)) return gagal(res, 403, 'Hanya Koordinator/Secondline ke atas')
   const k = await prisma.kategoriBiaya.findMany({ orderBy: { nama: 'asc' } })
   return res.json({ success: true, data: { kategori: k.filter(x => !x.khususManajemen || atasanMana(req)).map(x => ({ id: x.id, nama: x.nama, khususManajemen: x.khususManajemen, aktif: x.aktif, kategoriLedgerId: x.kategoriLedgerId })), bisaUbah: superAdmin(req) } })
 })

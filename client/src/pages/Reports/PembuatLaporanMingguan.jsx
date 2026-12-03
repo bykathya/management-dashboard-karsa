@@ -194,7 +194,7 @@ export default function PembuatLaporanMingguan({ awalUnit = null, onNavigate }) 
 
       <div className="pl-tubuh">
         <div className="pl-kiri">
-          <Langkah no={1} judul="Pilih Unit Usaha" ket={unit ? `${unit.nama} · ${jenisLabel}` : 'Hanya unit yang kamu pegang (Koordinator / Kader / Pendamping) atau yang berada di circle yang kamu pimpin.'}>
+          <Langkah no={1} judul="Pilih Unit Usaha" ket={unit ? `${unit.nama} · ${jenisLabel}` : 'Hanya unit yang kamu pegang (Koordinator / Kader / Secondline) atau yang berada di circle yang kamu pimpin.'}>
             {loading ? (
               <div className="pl-muat"><span className="spinner" /> Memuat daftar unit…</div>
             ) : error ? (

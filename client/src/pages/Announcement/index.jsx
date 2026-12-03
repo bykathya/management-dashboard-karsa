@@ -280,7 +280,7 @@ const TARGET_OPTIONS = [
 
 const ROLE_OPTIONS = [
   { value: 'KOORDINATOR',      label: '🟣 Koordinator (Tetap)' },
-  { value: 'PENDAMPING',       label: '🟣 Pendamping' },
+  { value: 'PENDAMPING',       label: '🟣 Secondline' },
   { value: 'KADER',            label: '🟠 Kader' },
   { value: 'KARYAWAN',         label: '🟠 Talent' },
   { value: 'MAGANG',           label: '🟢 Magang / Intern' },

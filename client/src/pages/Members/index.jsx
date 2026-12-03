@@ -312,7 +312,7 @@ function MemberDrawer({ member, onClose, onNonaktifkan, onRoleUpdated, canManage
   const ekosistemRoles = member.roles.filter(r => !r.studio)
 
   // Ringkasan role di atas drawer -- dikelompokkan per roleType (bukan 1 badge per UserRole)
-  // biar gak numpuk belasan badge kalau orangnya punya banyak posisi (mis. Pendamping di 10+
+  // biar gak numpuk belasan badge kalau orangnya punya banyak posisi (mis. Secondline di 10+
   // studio). Detail per-studio (termasuk edit/hapus tiap posisi) tetap ada di section
   // "Studio & Posisi Saya" di bawah -- badge ringkasan ini READ-ONLY, gak perlu diulang jadi
   // interaktif juga di sini.
@@ -668,7 +668,7 @@ function MemberDrawer({ member, onClose, onNonaktifkan, onRoleUpdated, canManage
                     (Kepala Ekosistem, Super Admin, Pengelola Dana) HANYA bisa di-assign
                     Super Admin, siapa pun selain itu bakal ke-403 walau tombolnya kelihatan. Manajer
                     studio/circle biasa (Koordinator, Kepala Circle, dst) masih bisa LIHAT role di
-                    sini (mis. tahu siapa Pendamping-nya), cuma gak bisa ubah. */}
+                    sini (mis. tahu siapa Secondline-nya), cuma gak bisa ubah. */}
                 {isSuperAdmin && !showAddEko && (
                   <button onClick={() => { setShowAddEko(true); setEditEkoId(null) }}
                     style={{ fontSize: 11, padding: '3px 10px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-secondary)', cursor: 'pointer', fontWeight: 600 }}>

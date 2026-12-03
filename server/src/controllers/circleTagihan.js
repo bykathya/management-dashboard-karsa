@@ -113,7 +113,7 @@ export const getPengaturanInvoice = wrap(async (req, res) => {
   const x = await prisma.pengaturanInvoice.findUnique({ where: { studioId } })
   const pengelola = await kelolaStudio(peranKerja(req), studioId)
   // Rekening Ekosistem (StudioRekening) untuk mengisi invoice — keputusan user 9 Nov 2026: boleh, asal aman. HANYA dikirim ke pengelola unit itu
-  // (Koordinator/Pendamping ke atas via kelolaStudio), hanya di endpoint ini; talent, marketer, Admin Market, pemilik & unit lain tidak menerimanya.
+  // (Koordinator/Secondline ke atas via kelolaStudio), hanya di endpoint ini; talent, marketer, Admin Market, pemilik & unit lain tidak menerimanya.
   const rekeningInternal = pengelola
     ? (await prisma.studioRekening.findMany({ where: { studioId }, orderBy: { createdAt: 'asc' }, select: { namaBank: true, nomorRekening: true, atasNama: true } })).map(r => ({ namaBank: r.namaBank, nomorRekening: r.nomorRekening, atasNama: r.atasNama }))
     : []

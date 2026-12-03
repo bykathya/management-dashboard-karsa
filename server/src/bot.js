@@ -128,7 +128,7 @@ const laporanWizard = new Scenes.WizardScene(
     // Aturan web (POST /weekly-reports): hanya ROLE_KIRIM_LAPORAN, dan hanya untuk studio yang lolos
     // canManageStudio — BUKAN lagi sekadar "studio dari peran pertama".
     if (!hasAnyRole(user.roles ?? [], ROLE_KIRIM_LAPORAN)) {
-      await ctx.reply('🔒 Laporan mingguan hanya bisa dikirim oleh Koordinator, Pendamping, Kepala Circle/Rumah Usaha, atau Super Admin — sama seperti di dashboard web.')
+      await ctx.reply('🔒 Laporan mingguan hanya bisa dikirim oleh Koordinator, Secondline, Kepala Circle/Rumah Usaha, atau Super Admin — sama seperti di dashboard web.')
       return ctx.scene.leave()
     }
     const studios = await studioDalamLingkup(user)
@@ -613,7 +613,7 @@ bot.command('help', (ctx) => {
   ctx.reply(
     `🤖 *${ECOSYSTEM_NAME} Dashboard Bot*\n\n` +
     `*Perintah:*\n\n` +
-    `/laporan — ✍️ Isi weekly report _(Koordinator, Pendamping, Kepala, Super Admin)_\n` +
+    `/laporan — ✍️ Isi weekly report _(Koordinator, Secondline, Kepala, Super Admin)_\n` +
     `/report — Status laporan minggu ini _(Kader ke atas)_\n` +
     `/kas — Saldo kas studio _(Kader ke atas)_\n` +
     `/rekap — Rekap ekosistem _(Koordinator ke atas)_\n` +

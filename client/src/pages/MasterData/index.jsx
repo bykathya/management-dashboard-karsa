@@ -50,7 +50,7 @@ export default function MasterData({ autoStudio, onNavigate }) {
   // tabel maupun bagian Info Dasar/SKB/Rekening/Anggota di dalam StudioBioModal) — samakan
   // persis dengan otorisasi server (canManageStudio di utils/roles.js, dipakai updateStudio,
   // uploadStudioSkb, dll): admin ekosistem bebas, Kepala Circle terbatas circle sendiri,
-  // Kepala Rumah Usaha terbatas rumah usaha sendiri, Koordinator/Pendamping terbatas studio sendiri.
+  // Kepala Rumah Usaha terbatas rumah usaha sendiri, Koordinator/Secondline terbatas studio sendiri.
   const canEditStudioRow = (studio) => {
     if (user?.roles?.some(r => ['ADVISOR','KEPALA_EKOSISTEM'].includes(r.roleType))) return true
     if (user?.roles?.some(r => r.roleType === 'KEPALA_CIRCLE') && myCircleIds.has(studio.circleId)) return true

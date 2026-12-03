@@ -76,13 +76,13 @@ export const getBeranda = wrap(async (req, res) => {
   if (p.manajer) {
     const anggota = [...(await anggotaStudio(studioId)).keys()]
     const senin = (() => { const d = dt(hari), dow = (d.getUTCDay() + 6) % 7; return new Date(d.getTime() - dow * 86400000) })()
-    // Izin & refleksi = data SDM anggota → hanya pengelola unit (Koordinator/Pendamping), BUKAN Admin Market / pemilik (aturan 8a & 10; 11 Nov 2026)
+    // Izin & refleksi = data SDM anggota → hanya pengelola unit (Koordinator/Secondline), BUKAN Admin Market / pemilik (aturan 8a & 10; 11 Nov 2026)
     const sdm = !!p.pengelola
     const [izin, dukungan, diskusi, lemburMenunggu] = await Promise.all([
       sdm ? prisma.cutiKehadiran.count({ where: { userId: { in: anggota }, status: 'MENUNGGU' } }) : null,
       sdm ? prisma.refleksiMingguan.count({ where: { userId: { in: anggota }, mingguMulai: senin, perluDukungan: true } }) : null,
       prisma.pesanDiskusi.count({ where: { diskusi: { studioId, status: 'TERBUKA' }, createdAt: { gte: new Date(sekarang.getTime() - 86400000) } } }).catch(() => 0),
-      // lembur menunggu persetujuan (semua bulan; 18 Nov 2026) — persetujuan lembur = Koordinator/Pendamping (aturan 9a), bukan Admin Market
+      // lembur menunggu persetujuan (semua bulan; 18 Nov 2026) — persetujuan lembur = Koordinator/Secondline (aturan 9a), bukan Admin Market
       sdm ? prisma.lemburKehadiran.count({ where: { status: 'MENUNGGU', penggajianId: null, userId: { not: req.user.id }, OR: [{ studioId }, { studioId: null, userId: { in: anggota } }] } }) : null,
     ])
     manajerInfo = { terlambat, segera, tanpaPenanggung, izinMenunggu: izin, perluDukungan: dukungan, lemburMenunggu, diskusiBaru24Jam: diskusi }

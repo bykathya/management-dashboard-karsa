@@ -1,5 +1,5 @@
 import prisma from '../prisma.js'
-// Wewenang Payroll PER UNIT (21 Okt 2026, keputusan user): Koordinator/Pendamping unit itu, Kepala Circle/Rumah Usaha pemiliknya, atau
+// Wewenang Payroll PER UNIT (21 Okt 2026, keputusan user): Koordinator/Secondline unit itu, Kepala Circle/Rumah Usaha pemiliknya, atau
 // Super Admin. `canManageStudio` biasa terlalu longgar di sini (Koordinator unit A yang hanya Kader di unit B ikut lolos untuk B).
 import { kelolaStudio as canManageStudio, STAFF_PLUS } from '../utils/roles.js'
 import { hitungLembur } from '../utils/lembur.js'
