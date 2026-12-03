@@ -143,7 +143,7 @@ async function pemasukanDailySheet(studioId, awal, akhir) {
   const wib = 7 * 3600000
   const order = await prisma.orderProduksi.findMany({
     where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, tanggalMasuk: { gte: new Date(awal.getTime() - wib), lt: new Date(akhir.getTime() - wib) } },
-    select: { akunId: true, nilaiKotor: true, nilaiUsd: true, netoUsd: true, kurs: true, mataUang: true, statusBayar: true, partialUsd: true, tipUsd: true, akun: { select: { namaAkun: true, platform: true } } },
+    select: { akunId: true, nilaiKotor: true, nilaiUsd: true, kurs: true, mataUang: true, statusBayar: true, partialUsd: true, tipUsd: true, akun: { select: { namaAkun: true, platform: true } } },
   })
   const per = new Map()
   for (const o of order) {

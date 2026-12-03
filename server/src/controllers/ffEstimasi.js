@@ -72,7 +72,7 @@ export const muat = wrap(async (req, res) => {
     prisma.posKas.findMany({ where: { studioId }, select: { rupiah: true, dolar: true, valid: true } }),
     prisma.weeklyReport.findFirst({ where: { studioId }, orderBy: { periodeAwal: 'desc' }, select: { kurs: true } }),
     prisma.akunProduksi.findMany({ where: { studioId, namaAkun: { not: 'Order Internal' } }, select: { id: true, namaAkun: true, platform: true }, orderBy: { namaAkun: 'asc' } }),
-    prisma.orderProduksi.findMany({ where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, tanggalMasuk: { gte: awal, lt: akhir } }, select: { akunId: true, tanggalMasuk: true, nilaiKotor: true, nilaiUsd: true, netoUsd: true, kurs: true, statusBayar: true, partialUsd: true, tipUsd: true } }),
+    prisma.orderProduksi.findMany({ where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, tanggalMasuk: { gte: awal, lt: akhir } }, select: { akunId: true, tanggalMasuk: true, nilaiKotor: true, nilaiUsd: true, kurs: true, statusBayar: true, partialUsd: true, tipUsd: true } }),
     prisma.ffKategori.count({ where: { studioId, ...sebelum } }),
   ])
   const kurs = kursLap?.kurs > 0 ? kursLap.kurs : KURS_BAWAAN
@@ -81,7 +81,7 @@ export const muat = wrap(async (req, res) => {
   const semuaPos = [...rekening, ...pos]
   // Omset per akun per minggu (W1 = tgl 1–7, W2 = 8–14, W3 = 15–21, W4 = 22–akhir), uang masuk seperti Daily Sheet
   const tglWib = (d) => Number(new Date(new Date(d).getTime() + 7 * 3600000).toISOString().slice(8, 10))
-  const masuk = (o) => (o.statusBayar === 'LUNAS' ? (o.netoUsd ?? o.nilaiUsd ?? o.nilaiKotor / (o.kurs > 0 ? o.kurs : kurs)) : (o.partialUsd ?? 0)) + (o.tipUsd ?? 0) // neto bila diisi (3 Des 2026)
+  const masuk = (o) => (o.statusBayar === 'LUNAS' ? (o.nilaiUsd ?? o.nilaiKotor / (o.kurs > 0 ? o.kurs : kurs)) : (o.partialUsd ?? 0)) + (o.tipUsd ?? 0)
   const omset = akun.map(a => {
     const w = [0, 0, 0, 0]
     for (const o of orders) if (o.akunId === a.id) w[Math.min(3, Math.floor((tglWib(o.tanggalMasuk) - 1) / 7))] += masuk(o)

@@ -932,7 +932,6 @@ model OrderProduksi {
   mataUang        String   @default("IDR") // IDR | USD — semua nilai uang tetap tersimpan dalam Rupiah; USD hanya metadata asal
   kurs            Float?   // Rp per 1 USD saat order dicatat (bila USD)
   nilaiUsd        Float?   // nilai kotor dalam USD (bila USD)
-  netoUsd         Float?   // uang yang benar-benar masuk (USD, sudah dipotong platform/pajak); kosong = nilai order (3 Des 2026)
   kesulitan       String? // MUDAH | SEDANG | SULIT (OGS difficulty easy/medium/hard)
   terminBayar     TerminBayarOrder[]
   catatanOrder    CatatanOrder[]
