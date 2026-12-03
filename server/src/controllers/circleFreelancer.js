@@ -28,7 +28,7 @@ const rapi = (t, studioId, stat, namaUnit, penuh = false) => {
   return {
     id: t.id, nama: t.nama, kontak: t.kontak, skill: t.skill, tautanPorto: t.tautanPorto, catatan: milik ? t.catatan : null, aktif: t.aktif,
     milik, bagikan: t.bagikan, dariUnit: milik ? null : (namaUnit ?? 'unit lain'),
-    bank: milik ? t.bank : null, atasNamaRekening: milik ? t.atasNamaRekening : null, rekening: milik ? (penuh ? t.noRekening : samar(t.noRekening)) : null, // penuh: Koordinator unit & admin keuangan (2 Des 2026) adaRekening: milik && !!t.noRekening,
+    bank: milik ? t.bank : null, atasNamaRekening: milik ? t.atasNamaRekening : null, rekening: milik ? (penuh ? t.noRekening : samar(t.noRekening)) : null, adaRekening: milik && !!t.noRekening, // rekening penuh: Koordinator unit & admin keuangan (2 Des 2026)
     jumlahOrder: stat?.jumlahOrder ?? 0, totalFee: stat?.totalFee ?? 0, terakhir: stat?.terakhir ?? null,
   }
 }
