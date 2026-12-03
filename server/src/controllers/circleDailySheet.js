@@ -258,14 +258,25 @@ export const ubahOrder = async (req, res) => {
       talentBaru = [...new Set([req.body.talent1Id, req.body.talent2Id].filter(Boolean))]
       const anggota = await anggotaStudio(o.studioId)
       if (talentBaru.some(id => !anggota.has(id))) return gagal(res, 422, 'Talent harus anggota studio ini')
-      if (!talentBaru.length && !o.assignments.some(a => !a.userId)) return gagal(res, 422, 'Pilih Talent 1, atau lempar ke freelance dulu')
     }
+    // Freelancer dari form Ubah (3 Des 2026): tambah { nama, peran?, fee? } dan lepas (assignmentId). Dilepas = dihentikan (berhentiPada),
+    // jadi fee & riwayat bayarnya tetap ada di Bayar freelance. Maks 3 freelancer aktif per order.
+    const flLama = o.assignments.filter(a => !a.userId)
+    const flLepas = (Array.isArray(req.body.freelanceLepas) ? req.body.freelanceLepas : []).map(String).filter(id => flLama.some(a => a.id === id))
+    const flTambah = (Array.isArray(req.body.freelanceTambah) ? req.body.freelanceTambah : []).map(x => ({ nama: String(x?.nama ?? '').trim().slice(0, 200), peran: String(x?.peran ?? '').trim().slice(0, 60) || null, fee: x?.fee === '' || x?.fee == null ? null : Number(x.fee) })).filter(x => x.nama)
+    if (flTambah.some(x => x.fee != null && !(Number.isFinite(x.fee) && x.fee >= 0))) return gagal(res, 422, 'Fee freelancer harus angka rupiah 0 ke atas')
+    const flSisa = flLama.length - flLepas.length + flTambah.length
+    if (flSisa > 3) return gagal(res, 422, 'Maksimal 3 freelancer per order')
+    const timSisa = talentBaru ? talentBaru.length : o.assignments.filter(a => a.userId).length
+    if (!timSisa && !flSisa) return gagal(res, 422, 'Order harus dikerjakan seseorang: pilih Talent 1 atau tambahkan freelancer')
     if (req.body.lunas !== undefined) {
       const lunas = !!req.body.lunas, partial = data.partialUsd ?? o.partialUsd ?? 0
       data.statusBayar = lunas ? 'LUNAS' : partial > 0 ? 'DP' : 'BELUM_LUNAS'; data.tanggalLunas = lunas ? new Date() : null
       jejak.push({ field: 'statusBayar', dari: o.statusBayar, ke: data.statusBayar })
     } else if (data.partialUsd !== undefined && o.statusBayar !== 'LUNAS') data.statusBayar = (data.partialUsd ?? 0) > 0 ? 'DP' : 'BELUM_LUNAS'
     const ops = [prisma.orderProduksi.update({ where: { id: o.id }, data })]
+    if (flLepas.length) { ops.push(prisma.assignmentProduksi.updateMany({ where: { id: { in: flLepas } }, data: { berhentiPada: new Date(), berhentiOleh: req.user.id, alasanBerhenti: 'Dilepas dari order (Daily Sheet)' } })); jejak.push({ field: 'freelance lepas', dari: flLepas.length, ke: null }) }
+    for (const x of flTambah) { ops.push(prisma.assignmentProduksi.create({ data: { orderId: o.id, namaEksternal: x.nama, tipeEksternal: 'FREELANCER_PERORANGAN', talentEksternalId: await pastikanFreelancer(o.studioId, x.nama), peran: x.peran, feeTalent: x.fee } })); jejak.push({ field: 'freelance', dari: null, ke: x.nama }) }
     if (talentBaru) {
       const lama = o.assignments.filter(a => a.userId), lamaIds = lama.map(a => a.userId)
       const lepas = lama.filter(a => !talentBaru.includes(a.userId)).map(a => a.id), tambah = talentBaru.filter(id => !lamaIds.includes(id))
