@@ -280,9 +280,13 @@ async function hitungPerforma(studioId, bulanKunci) {
   // jadi total selalu 100% dan yang targetnya lebih besar mendapat bagian dana bonus lebih besar.
   const persenDariTarget = (rows) => { const total = rows.reduce((a, x) => a + (x.targetUsd ?? 0), 0); return (x) => total > 0 ? r2(((x.targetUsd ?? 0) / total) * 100) : 0 }
   const adminRows = [...adminIds.values()].filter(x => orang.has(x.userId)), persenAdmin = persenDariTarget(adminRows)
+  // Satu admin bisa memegang beberapa akun (3 Des 2026, Secondline Sorai pegang 2 akun): bila akun yang dipegang di Admin Market
+  // lebih dari satu, pendapatan = jumlah semua akun itu. Selain itu tetap akun yang dipilih di baris Performa.
+  const pegang = new Map(adminMarket.map(a => [a.userId, (a.akunIds ?? []).filter(id => akun.some(k => k.id === id))]))
   const admin = adminRows.map(x => ({ ...x, persen: persenAdmin(x) })).map(x => {
-    const pend = x.akunId ? pendAkun(x.akunId) : 0
-    return { userId: x.userId, nama: orang.get(x.userId).nama, akunId: x.akunId, targetUsd: x.targetUsd, persen: x.persen, pendapatanUsd: pend, slip: slipDari(x.userId),
+    const banyak = (pegang.get(x.userId) ?? []).length > 1 ? pegang.get(x.userId) : null
+    const pend = banyak ? r2(banyak.reduce((t, id) => t + pendAkun(id), 0)) : x.akunId ? pendAkun(x.akunId) : 0
+    return { userId: x.userId, nama: orang.get(x.userId).nama, akunId: x.akunId, akunIds: banyak, targetUsd: x.targetUsd, persen: x.persen, pendapatanUsd: pend, slip: slipDari(x.userId),
       ...hitungBonusKomisi({ pendapatanUsd: pend, targetUsd: x.targetUsd, pool: set.poolAdmin, persen: x.persen, komisiPersen: set.komisiPersen, kurs: set.kurs }) }
   }).sort((a, b) => a.nama.localeCompare(b.nama, 'id'))
   // Artist: yang tersimpan + siapa pun yang mengerjakan order bulan ini
