@@ -811,7 +811,7 @@ export const getIdentitas = async (req, res) => {
 
 // ── Tim: fungsi kerja anggota (artist / marketer / PM-QC / admin) ──────────────────────────────────────────
 // Diisi dari TEBAKAN atas posisi, lalu dikonfirmasi koordinator. Hanya untuk Koordinator ke atas, hanya anggota studio ini.
-const URUT_JENJANG = { KOORDINATOR: 0, KADER: 1, KARYAWAN: 2, MAGANG: 3 }
+const URUT_JENJANG = { KOORDINATOR: 0, PENDAMPING: 0, KADER: 1, KARYAWAN: 2, MAGANG: 3 }
 const JENJANG_PRODUKSI = ['KADER', 'KARYAWAN', 'MAGANG'] // "tim produksi ke bawah": yang fungsi kerjanya boleh diatur Admin Market
 const FUNGSI_KOORDINATOR = ['MARKETER', 'ADMIN'] // fungsi yang hanya diberi/dicabut koordinator
 // 16 Nov 2026 (masukan tim): Admin Market hanya mengatur fungsi TIM PRODUKSI — baris dirinya sendiri dan anggota tim admin/marketing

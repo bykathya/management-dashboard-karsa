@@ -25,7 +25,7 @@ import { STUDIO_DIHITUNG } from '../utils/kolaborasi.js'
 export const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 
 // Tim sebuah unit = yang BEKERJA di unit itu (tanpa pendamping/penasihat/dignity).
-const TIM_UNIT = ['KOORDINATOR', 'KADER', 'KARYAWAN', 'MAGANG']
+const TIM_UNIT = ['KOORDINATOR', 'PENDAMPING', 'KADER', 'KARYAWAN', 'MAGANG']
 // Anggota lingkup = tim unit + kepala organisasinya.
 const ROLE_ANGGOTA = [...TIM_UNIT, 'KEPALA_CIRCLE', 'KEPALA_RUMAH_USAHA']
 
@@ -304,7 +304,7 @@ export const getLaporanProgres = async (req, res) => {
       where: { studioId: { in: ids }, roleType: { in: [...TIM_UNIT, 'PENDAMPING', 'PENASIHAT'] }, user: { statusAktif: true } },
       select: { studioId: true, roleType: true, user: { select: { id: true, nama: true, posisi: true } } },
     }) : []
-    const URUT_TIM = { KOORDINATOR: 0, KADER: 1, KARYAWAN: 2, MAGANG: 3 }
+    const URUT_TIM = { KOORDINATOR: 0, PENDAMPING: 0, KADER: 1, KARYAWAN: 2, MAGANG: 3 }
     const timPerUnitRinci = new Map(ids.map(id => [id, { advisor: new Map(), pendamping: new Map(), orang: new Map() }]))
     for (const r of timRows) {
       const t = timPerUnitRinci.get(r.studioId)
