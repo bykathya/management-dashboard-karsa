@@ -252,11 +252,11 @@ export function HalamanRingkasan({ data, kustom, bersama }) {
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: JARAK + 4 }}>
         <Stiker style={{ width: grafikW, height: bawahH }} isiStyle={{ paddingVertical: 12, paddingHorizontal: 16 }}>
-          <JudulKartu e="📈" teks="Omset per Minggu (USD)" kanan={o.sumber === 'daily-sheet' ? 'Sumber: Daily Sheet (uang masuk)' : `Sumber: laporan omset mingguan ${bulanNama}`} />
+          <JudulKartu e="📈" teks="Omset per Minggu (USD)" kanan={`Sumber: laporan omset mingguan ${bulanNama}`} />
           {(o.perMinggu ?? []).some(v => v > 0) ? (
             <GrafikMinggu data={data} targetMinggu={target ? target / Math.max(1, data.minggu.length) : null} kini={kini} lebar={grafikW - 36} tinggi={bawahH - 54} />
           ) : (
-            <View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' }}><T s={10} c={t.redup}>Belum ada omset bulan ini.</T></View>
+            <View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' }}><T s={10} c={t.redup}>Belum ada laporan omset bulan ini.</T></View>
           )}
         </Stiker>
         <Stiker style={{ width: donatW, height: bawahH }} isiStyle={{ paddingVertical: 12, paddingHorizontal: 16 }}>
@@ -313,7 +313,7 @@ export function HalamanAkun({ data, kustom, bersama }) {
       <JudulHalaman judul="Kinerja Omset per Akun" sorot={data.labelBulan} ukuran={30} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Stiker style={{ width: kiriW, height: atasH }} isiStyle={{ paddingVertical: 12, paddingHorizontal: 16 }}>
-          <JudulKartu e="🏆" teks="Omset Bulan Berjalan per Akun (USD)" kanan={dariSheet ? 'Sumber: Daily Sheet (uang masuk)' : 'Sumber: laporan omset mingguan'} />
+          <JudulKartu e="🏆" teks="Omset Bulan Berjalan per Akun (USD)" kanan={dariSheet ? 'Sumber: Daily Sheet' : 'Sumber: laporan omset mingguan'} />
           {akun.length ? akun.map((a, i) => (
             <View key={i} style={{ height: rowH, justifyContent: 'center' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
