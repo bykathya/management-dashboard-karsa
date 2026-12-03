@@ -216,7 +216,7 @@ export const tambahOrder = async (req, res) => {
 // PATCH /api/circle/daily-sheet/order/:id { progres?, partialUsd?, tipUsd?, jalurBayar?, lunas?, deadline?, executorId? }
 export const ubahOrder = async (req, res) => {
   try {
-    const o = await prisma.orderProduksi.findUnique({ where: { id: req.params.id }, select: { id: true, studioId: true, akunId: true, status: true, progresSheet: true, statusBayar: true, partialUsd: true, klien: true, kategori: true, judul: true, tanggalMasuk: true, nilaiUsd: true, kurs: true, akun: { select: { feePersen: true } }, assignments: { where: { berhentiPada: null }, select: { id: true, userId: true } } } })
+    const o = await prisma.orderProduksi.findUnique({ where: { id: req.params.id }, select: { id: true, studioId: true, akunId: true, status: true, progresSheet: true, statusBayar: true, partialUsd: true, klien: true, kategori: true, judul: true, tanggalMasuk: true, nilaiUsd: true, kurs: true, akun: { select: { feePersen: true } }, assignments: { where: { berhentiPada: null }, select: { id: true, userId: true, statusBayar: true, dpAmount: true, feeTalent: true, peran: true } } } })
     if (!o || o.status === 'BATAL') return gagal(res, 404, 'Order tidak ditemukan')
     const p = await akses(req, res, o.studioId, true); if (!p) return
     if (!orderDalamAkun(p, o)) return gagal(res, 403, 'Bukan akun yang kamu pegang')
@@ -265,6 +265,9 @@ export const ubahOrder = async (req, res) => {
     const flLepas = (Array.isArray(req.body.freelanceLepas) ? req.body.freelanceLepas : []).map(String).filter(id => flLama.some(a => a.id === id))
     const flTambah = (Array.isArray(req.body.freelanceTambah) ? req.body.freelanceTambah : []).map(x => ({ nama: String(x?.nama ?? '').trim().slice(0, 200), peran: String(x?.peran ?? '').trim().slice(0, 60) || null, fee: x?.fee === '' || x?.fee == null ? null : Number(x.fee) })).filter(x => x.nama)
     if (flTambah.some(x => x.fee != null && !(Number.isFinite(x.fee) && x.fee >= 0))) return gagal(res, 422, 'Fee freelancer harus angka rupiah 0 ke atas')
+    // Ubah fee/bagian freelancer yang sudah ada (3 Des 2026: dulu harus lepas + tambah → fee tampil dobel di Bayar freelance)
+    const flUbah = (Array.isArray(req.body.freelanceUbah) ? req.body.freelanceUbah : []).map(x => ({ id: String(x?.assignmentId ?? ''), peran: x?.peran === undefined ? undefined : (String(x.peran ?? '').trim().slice(0, 60) || null), fee: x?.fee === undefined ? undefined : x.fee === '' || x.fee == null ? null : Number(x.fee) })).filter(x => flLama.some(a => a.id === x.id) && !flLepas.includes(x.id))
+    if (flUbah.some(x => x.fee != null && x.fee !== undefined && !(Number.isFinite(x.fee) && x.fee >= 0))) return gagal(res, 422, 'Fee freelancer harus angka rupiah 0 ke atas')
     const flSisa = flLama.length - flLepas.length + flTambah.length
     if (flSisa > 3) return gagal(res, 422, 'Maksimal 3 freelancer per order')
     const timSisa = talentBaru ? talentBaru.length : o.assignments.filter(a => a.userId).length
@@ -275,7 +278,20 @@ export const ubahOrder = async (req, res) => {
       jejak.push({ field: 'statusBayar', dari: o.statusBayar, ke: data.statusBayar })
     } else if (data.partialUsd !== undefined && o.statusBayar !== 'LUNAS') data.statusBayar = (data.partialUsd ?? 0) > 0 ? 'DP' : 'BELUM_LUNAS'
     const ops = [prisma.orderProduksi.update({ where: { id: o.id }, data })]
-    if (flLepas.length) { ops.push(prisma.assignmentProduksi.updateMany({ where: { id: { in: flLepas } }, data: { berhentiPada: new Date(), berhentiOleh: req.user.id, alasanBerhenti: 'Dilepas dari order (Daily Sheet)' } })); jejak.push({ field: 'freelance lepas', dari: flLepas.length, ke: null }) }
+    if (flLepas.length) {
+      // Belum dibayar sama sekali = salah isi → dihapus. Sudah DP/lunas → dihentikan saja supaya riwayat bayarnya tetap ada.
+      const belum = flLama.filter(a => flLepas.includes(a.id) && a.statusBayar === 'BELUM_LUNAS' && !(a.dpAmount > 0)).map(a => a.id)
+      const sudah = flLepas.filter(id => !belum.includes(id))
+      if (belum.length) ops.push(prisma.assignmentProduksi.deleteMany({ where: { id: { in: belum } } }))
+      if (sudah.length) ops.push(prisma.assignmentProduksi.updateMany({ where: { id: { in: sudah } }, data: { berhentiPada: new Date(), berhentiOleh: req.user.id, alasanBerhenti: 'Dilepas dari order (Daily Sheet)' } }))
+      jejak.push({ field: 'freelance lepas', dari: flLepas.length, ke: null })
+    }
+    for (const x of flUbah) {
+      const lama = flLama.find(a => a.id === x.id), d = {}
+      if (x.fee !== undefined && x.fee !== lama.feeTalent) d.feeTalent = x.fee
+      if (x.peran !== undefined && x.peran !== lama.peran) d.peran = x.peran
+      if (Object.keys(d).length) { ops.push(prisma.assignmentProduksi.update({ where: { id: x.id }, data: d })); jejak.push({ field: 'freelance', dari: `${lama.peran ?? ''} ${lama.feeTalent ?? ''}`.trim(), ke: `${d.peran ?? lama.peran ?? ''} ${d.feeTalent ?? lama.feeTalent ?? ''}`.trim() }) }
+    }
     for (const x of flTambah) { ops.push(prisma.assignmentProduksi.create({ data: { orderId: o.id, namaEksternal: x.nama, tipeEksternal: 'FREELANCER_PERORANGAN', talentEksternalId: await pastikanFreelancer(o.studioId, x.nama), peran: x.peran, feeTalent: x.fee } })); jejak.push({ field: 'freelance', dari: null, ke: x.nama }) }
     if (talentBaru) {
       const lama = o.assignments.filter(a => a.userId), lamaIds = lama.map(a => a.userId)
