@@ -14,6 +14,7 @@ import { validasiUsd, rupiahDariUsd, KURS_BAWAAN } from '../utils/uang.js'
 import { anggotaStudio } from '../utils/penugasanDb.js'
 import { catatAudit } from '../utils/auditOrder.js'
 import { jenisNormal } from '../utils/alur.js'
+import { pastikanFreelancer } from '../utils/freelancer.js'
 
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
 const wibAwal = (s) => new Date(s + 'T00:00:00+07:00')
@@ -174,8 +175,14 @@ export const tambahOrder = async (req, res) => {
     const pilihAkun = await akunUntukOrder(studioId, req.body.akunId); if (pilihAkun.galat) return gagal(res, 422, pilihAkun.galat)
     if (p.akunAdmin && !p.akunAdmin.includes(pilihAkun.akun.id)) return gagal(res, 403, 'Bukan akun yang kamu pegang')
     const anggota = await anggotaStudio(studioId)
+    // Order yang dikerjakan freelance (3 Des 2026, permintaan Kepala Circle): daftar { nama, peran?, fee? }, maks 3 orang per order.
+    // Nama baru otomatis masuk Database Freelance; fee masuk Bayar freelance seperti Lempar Kerjaan.
+    const fl = (Array.isArray(req.body.freelance) ? req.body.freelance : []).map(x => ({ nama: String(x?.nama ?? '').trim().slice(0, 200), peran: String(x?.peran ?? '').trim().slice(0, 60) || null, fee: x?.fee === '' || x?.fee == null ? null : Number(x.fee) })).filter(x => x.nama)
+    if (fl.length > 3) return gagal(res, 422, 'Maksimal 3 freelancer per order')
+    if (fl.some(x => x.fee != null && !(Number.isFinite(x.fee) && x.fee >= 0))) return gagal(res, 422, 'Fee freelancer harus angka rupiah 0 ke atas')
+    if (new Set(fl.map(x => x.nama.toLowerCase())).size !== fl.length) return gagal(res, 422, 'Nama freelancer tidak boleh dobel')
     const talentIds = [...new Set([req.body.talent1Id, req.body.talent2Id].filter(Boolean))]
-    if (!talentIds.length) return gagal(res, 422, 'Pilih Talent 1 (yang mengerjakan)')
+    if (!talentIds.length && !fl.length) return gagal(res, 422, 'Pilih Talent 1 atau isi freelancer yang mengerjakan')
     if (talentIds.some(id => !anggota.has(id))) return gagal(res, 422, 'Talent harus anggota studio ini')
     const executorId = req.body.executorId || null
     if (executorId && !anggota.has(executorId)) return gagal(res, 422, 'Executor harus anggota studio ini')
@@ -188,6 +195,8 @@ export const tambahOrder = async (req, res) => {
     const { tahap, status } = await tahapProgres(studioId, progres)
     const akun = pilihAkun.akun, nilai = rupiahDariUsd(req.body.realUsd, req.body.kurs)
     const waktu = new Date(`${tanggal}T12:00:00+07:00`)
+    const flData = []
+    for (const x of fl) flData.push({ namaEksternal: x.nama, tipeEksternal: 'FREELANCER_PERORANGAN', talentEksternalId: await pastikanFreelancer(studioId, x.nama), peran: x.peran, feeTalent: x.fee })
     const order = await prisma.orderProduksi.create({ data: {
       studioId, akunId: akun.id, tipeKlien: 'EKSTERNAL', klien, judul: produk, kategori: produk,
       nilaiDisepakati: nilai, nilaiKotor: nilai, nilaiBersih: hitungNilaiBersih(nilai, akun.feePersen),
@@ -197,7 +206,7 @@ export const tambahOrder = async (req, res) => {
       tanggalMasuk: waktu, tanggalSelesai: progres === 'DONE' ? waktu : null, deadline: deadline ? new Date(deadline + 'T00:00:00.000Z') : null,
       statusBayar: lunas ? 'LUNAS' : (partialUsd ?? 0) > 0 ? 'DP' : 'BELUM_LUNAS', tanggalLunas: lunas ? waktu : null,
       marketerId: executorId,
-      assignments: { create: talentIds.map(userId => ({ userId })) },
+      assignments: { create: [...talentIds.map(userId => ({ userId })), ...flData] },
     } })
     await catatAudit(order.id, req.user.id, 'BUAT', [{ field: 'daily-sheet', dari: null, ke: `${produk} · ${akun.namaAkun} · USD ${req.body.realUsd} · ${progres}` }])
     return res.status(201).json({ success: true, data: { id: order.id } })
