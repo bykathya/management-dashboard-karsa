@@ -6,6 +6,8 @@
 import prisma from '../prisma.js'
 import { studioBolehDilihat, peranKerja } from './circle.js'
 import { kelolaStudio } from '../utils/roles.js'
+import path from 'path'
+import { dokumenAnggotaDir } from '../middleware/upload.js'
 
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
 const wrap = (isi) => async (req, res) => { try { return await isi(req, res) } catch { return gagal(res, 500, 'Terjadi kesalahan, coba lagi') } }
@@ -86,6 +88,8 @@ export const getTimKartu = wrap(async (req, res) => {
   const orang = new Map()
   for (const r of peran) { const x = orang.get(r.user.id) ?? { ...r.user, peran: [] }; x.peran.push(r.roleType); orang.set(r.user.id, x) }
   const profil = new Map((await prisma.profilAnggota.findMany({ where: { userId: { in: [...orang.keys()] } } })).map(p => [p.userId, p]))
+  // NDA yang sudah diunggah di HR & Database web pusat ikut tampil di sini (3 Des 2026, tidak perlu unggah ulang)
+  const ndaHr = new Set((await prisma.dokumenAnggota.findMany({ where: { userId: { in: [...orang.keys()] }, jenis: 'NDA' }, select: { userId: true } })).map(d => d.userId))
   const urut = (x) => Math.min(...x.peran.map(p => (URUT.indexOf(p) + 1) || 99))
   const anggota = [...orang.values()].sort((a, b) => urut(a) - urut(b) || a.nama.localeCompare(b.nama, 'id')).map(x => {
     const p = profil.get(x.id), bolehNda = pengelola || x.id === req.user.id
@@ -93,7 +97,7 @@ export const getTimKartu = wrap(async (req, res) => {
       userId: x.id, nama: x.nama, peran: x.posisi || PERAN[x.peran.sort((a, b) => URUT.indexOf(a) - URUT.indexOf(b))[0]] || 'Anggota', saya: x.id === req.user.id,
       ...Object.fromEntries(Object.keys(FUN).map(k => [k, p?.[k] ?? null])),
       fotoUrl: x.fotoUrl || p?.fotoUrl || null, // foto unggahan web pusat didahulukan, tautan foto web kerja jadi cadangan (28 Nov 2026)
-      ...(bolehNda ? { ndaUrl: p?.ndaUrl ?? null, ndaBisaUbah: pengelola } : {}),
+      ...(bolehNda ? { ndaUrl: p?.ndaUrl ?? null, ndaBisaUbah: pengelola, ndaBerkas: ndaHr.has(x.id) } : {}),
     }
   })
   return res.json({ success: true, data: { anggota } })
@@ -111,4 +115,17 @@ export const simpanNda = wrap(async (req, res) => {
   const oleh = (await prisma.user.findUnique({ where: { id: req.user.id }, select: { nama: true } }))?.nama ?? null
   await prisma.profilAnggota.upsert({ where: { userId: req.params.userId }, update: { ndaUrl: url, ndaOleh: oleh }, create: { userId: req.params.userId, ndaUrl: url, ndaOleh: oleh } })
   return res.json({ success: true, message: url ? 'Tautan NDA disimpan' : 'Tautan NDA dihapus' })
+})
+
+// GET /api/circle/tim-kartu/:userId/nda-berkas?studioId=… — berkas NDA dari HR & Database (3 Des 2026).
+// Hanya orangnya sendiri atau pengelola studio itu (sama dengan tautan NDA), dan orangnya harus anggota studio itu.
+export const unduhNdaHr = wrap(async (req, res) => {
+  const { studioId } = req.query, userId = req.params.userId
+  if (!studioId || !(await studioBolehDilihat(req, studioId))) return gagal(res, 403, 'Bukan studio dalam wewenangmu')
+  if (userId !== req.user.id && !(await kelolaStudio(peranKerja(req), studioId))) return gagal(res, 403, 'NDA hanya untuk orangnya dan koordinator')
+  if (!(await prisma.userRole.findFirst({ where: { studioId, userId }, select: { id: true } }))) return gagal(res, 404, 'Bukan anggota studio ini')
+  const d = await prisma.dokumenAnggota.findUnique({ where: { userId_jenis: { userId, jenis: 'NDA' } } })
+  if (!d) return gagal(res, 404, 'NDA belum diunggah di HR & Database')
+  res.setHeader('Content-Type', d.mime); res.setHeader('Cache-Control', 'private, no-store'); res.setHeader('X-Content-Type-Options', 'nosniff')
+  return res.sendFile(path.join(dokumenAnggotaDir, path.basename(d.berkas)))
 })

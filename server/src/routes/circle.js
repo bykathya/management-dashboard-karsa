@@ -471,6 +471,7 @@ const passwordLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardH
 router.post('/profil-saya/password',    authenticate, passwordLimiter, changePassword)
 router.get('/tim-kartu',                authenticate, populateRoles, Pf.getTimKartu)
 router.put('/tim-kartu/:userId/nda',    authenticate, populateRoles, Pf.simpanNda)
+router.get('/tim-kartu/:userId/nda-berkas', authenticate, populateRoles, Pf.unduhNdaHr)
 router.get('/mentor',                   authenticate, populateRoles, Mn.daftar)
 router.post('/mentor',                  authenticate, populateRoles, Mn.tambah)
 router.patch('/mentor/:id',             authenticate, populateRoles, Mn.ubah)
