@@ -243,7 +243,7 @@ function HalamanForecasting({ data, kustom, bersama }) {
             sub={`CPM ${rp(f.totalCpm)}${f.totalTambahan ? ` + tambahan ${rp(f.totalTambahan)}` : ''}`} />
           <View style={{ height: 8 }} />
           <KartuAngka ke={2} e="📈" label="Estimasi Pendapatan" nilai={rp(totalPendapatan)} lebar={kananW} tinggi={kartuH} besar={15} padat warnaNilai={totalPendapatan > 0 ? t.vonis.baik : undefined}
-            sub={lain.length ? `Omset ${rp(pend.totalIdr)} + lain ${rp(totalLain)}` : `${usd(pend.totalUsd)} · ${data.omset.jumlahLaporan} laporan ${bulanNama}`} />
+            sub={lain.length ? `Omset ${rp(pend.totalIdr)} + lain ${rp(totalLain)}` : (data.omset.sumber === 'daily-sheet' ? `${usd(pend.totalUsd)} · ${data.omset.jumlahOrder ?? 0} order Daily Sheet ${bulanNama}` : `${usd(pend.totalUsd)} · ${data.omset.jumlahLaporan} laporan ${bulanNama}`)} />
           <View style={{ height: 8 }} />
           <KartuAngka e={untung ? '🌱' : '💸'} label="Laba" nilai={rpBertanda(laba)} lebar={kananW} tinggi={kartuH} besar={16} padat sorot sub="Pendapatan – Pengeluaran (= Menabung)" />
         </View>
@@ -331,7 +331,7 @@ function HalamanOverview({ data, kustom, bersama }) {
             sub2={equityAkhir != null ? `Menabung = omset ${bulanNama} – pengeluaran${a.lain.length ? ' + pendapatan lain' : ''}; perkiraan, bukan saldo nyata` : null} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <KartuAngka ke={0} e="📈" label="Omset" nilai={rp(a.omset)} lebar={kecilW} tinggi={78} besar={14} padat warnaNilai={a.omset > 0 ? t.vonis.baik : undefined}
-              sub={`${usd(k.omset?.usd ?? 0)} · ${data.omset.jumlahLaporan} laporan ${bulanNama}`} />
+              sub={data.omset.sumber === 'daily-sheet' ? `${usd(k.omset?.usd ?? 0)} · ${data.omset.jumlahOrder ?? 0} order Daily Sheet` : `${usd(k.omset?.usd ?? 0)} · ${data.omset.jumlahLaporan} laporan ${bulanNama}`} />
             <KartuAngka ke={1} e="🧾" label="Pengeluaran" nilai={rp(a.pengeluaran)} lebar={kecilW} tinggi={78} besar={14} padat warnaNilai={a.pengeluaran > 0 ? t.vonis.kritis : undefined}
               sub={`CPM ${rpRingkas(a.cpm)} + tamb. ${rpRingkas(a.tambahan)}`} />
             <KartuAngka ke={2} e={untung ? '🌱' : '💸'} label="Menabung" nilai={rpBertanda(a.laba)} lebar={kecilW} tinggi={78} besar={14} padat warnaNilai={untung ? t.vonis.baik : t.vonis.kritis}
@@ -422,7 +422,7 @@ function HalamanOmset({ data, bersama }) {
               <T w={800} s={10.5} c={t.gelap ? '#FFFFFF' : t.tinta} style={{ width: lebarTotal, textAlign: 'right' }}>{usdRingkas(o.totalUsd)}</T>
             </View>
           </Stiker>
-          <T s={8.6} c={t.redup} style={{ marginTop: 6 }}>{`Periode minggu: ${minggu.map(m => `W${m.nomor} = ${m.label}`).join(' · ')} ${data.labelBulan.split(' ')[0]} (sama dengan Leaderboard). Angka = USD per akun dari laporan mingguan.`}</T>
+          <T s={8.6} c={t.redup} style={{ marginTop: 6 }}>{o.sumber === 'daily-sheet' ? `Minggu Daily Sheet: ${minggu.map(m => `W${m.nomor} = ${m.label}`).join(' · ')} ${data.labelBulan.split(' ')[0]}. Angka = uang masuk (USD) per akun dari Daily Sheet: lunas, DP, dan tip.` : `Periode minggu: ${minggu.map(m => `W${m.nomor} = ${m.label}`).join(' · ')} ${data.labelBulan.split(' ')[0]} (sama dengan Leaderboard). Angka = USD per akun dari laporan mingguan.`}</T>
           <View style={{ flexGrow: 1 }} />
           <Stiker isi={t.isiTinta} garis={t.isiTinta} bayang={0} isiStyle={{ paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' }}>
             <View style={{ flexGrow: 1 }}>
@@ -431,7 +431,7 @@ function HalamanOmset({ data, bersama }) {
             </View>
             <View style={{ alignItems: 'flex-end' }}>
               <T w={700} s={11} c={t.teksDiTinta}>{rp(o.totalIdr)}</T>
-              <T s={8} c={t.teksDiTintaRedup} style={{ marginTop: 2 }}>{`${o.jumlahLaporan} laporan mingguan · kurs tiap laporan`}</T>
+              <T s={8} c={t.teksDiTintaRedup} style={{ marginTop: 2 }}>{o.sumber === 'daily-sheet' ? `${o.jumlahOrder ?? 0} order Daily Sheet · uang masuk (lunas, DP, tip)` : `${o.jumlahLaporan} laporan mingguan · kurs tiap laporan`}</T>
             </View>
           </Stiker>
         </View>
