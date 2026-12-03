@@ -70,7 +70,7 @@ export default function PilihanTampilan({
   const hurufHex = warnaHurufHex(warna, temaEf, warnaKustom)
   const kontras = hurufHex ? kontrasHuruf(hurufHex, temaEf) : null
   const daftarWarna = WARNA_HURUF[temaEf] ?? WARNA_HURUF.terang
-  const hurufBawaan = temaEf === 'gelap' ? '#E8EAED' : '#3C3C3C' // = tinta TEMA_PDF terang/gelap
+  const hurufBawaan = temaEf === 'gelap' ? '#E8EAED' : temaEf === 'ceria' ? '#151515' : '#3C3C3C' // = tinta TEMA_PDF terang/gelap
   const labelSasaran = namaFoto ?? nama
 
   useEffect(daftarkanFontPratinjau, [])

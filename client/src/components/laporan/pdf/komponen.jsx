@@ -22,11 +22,13 @@ export const LABEL_MARKET = { vgen: 'VGen', fiverr: 'Fiverr', komunitas: 'Komuni
  * Kartu satu angka. `sorot` = kartu kesimpulan: Playground diisi warna circle,
  * Kosmik bergradien ungu→magenta. `lebar`/`tinggi` wajib (gradien butuh ukuran).
  */
-export function KartuAngka({ e, label, nilai, sub, sub2, lebar, tinggi, sorot = false, warnaNilai, besar = 25, padat = false }) {
+export function KartuAngka({ e, label, nilai, sub, sub2, lebar, tinggi, sorot = false, warnaNilai, besar = 25, padat = false, ke = null }) {
   const t = useTema()
   const m = useMetrik()
   const gradien = sorot && t.gelap
-  const isi = sorot && !t.gelap ? t.palet.aksen : t.kartu
+  // Tema Ceria: kartu bergantian lime/pink/biru/oranye (ke = urutan kartu di halaman)
+  const warnaCeria = !sorot && ke != null && t.warnaKartu ? t.warnaKartu[ke % t.warnaKartu.length] : null
+  const isi = warnaCeria ?? (sorot && !t.gelap ? t.palet.aksen : t.kartu)
   const teks = sorot ? (t.gelap ? '#FFFFFF' : t.palet.teksAksen) : t.tinta
   const redup = sorot ? (t.gelap ? t.teksLembut : (teks === '#FFFFFF' ? '#E8E8E8' : '#3A3A3A')) : t.redup
   const pad = padat ? 11 : 15
@@ -39,7 +41,7 @@ export function KartuAngka({ e, label, nilai, sub, sub2, lebar, tinggi, sorot = 
         <LencanaIkon e={e} ukuran={padat ? 20 : 24} isi={sorot ? '#FFFFFF' : undefined} warnaIkon={sorot ? '#141414' : undefined} bayang={0} />
         <Kicker c={teks} s={padat ? 8 : 9} style={{ marginLeft: 7, flexShrink: 1 }}>{label}</Kicker>
       </View>
-      <T pas w={800} s={s} c={warnaNilai ?? teks} style={{ lineHeight: 1.1 }}>{nilai}</T>
+      <T pas w={800} s={s} c={warnaCeria ? t.tinta : (warnaNilai ?? teks)} style={{ lineHeight: 1.1 }}>{nilai}</T>
       <View>
         {sub ? <T s={padat ? 8 : 9} c={redup} style={{ lineHeight: 1.3 }}>{sub}</T> : null}
         {sub2 ? <T s={padat ? 8 : 9} c={redup} style={{ lineHeight: 1.3 }}>{sub2}</T> : null}
@@ -259,7 +261,7 @@ export function GrafikOmset({ riwayat, lebar, tinggi, satuan = 'idr', kosong }) 
           return (
             <View key={i} style={{ width: kolom, alignItems: 'center', justifyContent: 'flex-end' }}>
               {v > 0 ? <T w={700} s={7.6} c={t.tinta} style={{ marginBottom: 3 }}>{ringkas(v)}</T> : null}
-              <View style={{ width: Math.min(44, kolom - 12), height: h, backgroundColor: kini ? t.bilahKini : t.bilah, borderWidth: kini ? ((t.bersih ? 1 : t.gelap ? 1 : 2)) : 0, borderColor: t.bilahKiniGaris, borderTopLeftRadius: 5, borderTopRightRadius: 5 }} />
+              <View style={{ width: Math.min(44, kolom - 12), height: h, backgroundColor: t.warnaKartu ? t.warnaKartu[(i + 2) % t.warnaKartu.length] : kini ? t.bilahKini : t.bilah, borderWidth: t.warnaKartu ? (h > 0 ? 2 : 0) : kini ? ((t.bersih ? 1 : t.gelap ? 1 : 2)) : 0, borderColor: t.bilahKiniGaris, borderTopLeftRadius: 5, borderTopRightRadius: 5 }} />
             </View>
           )
         })}

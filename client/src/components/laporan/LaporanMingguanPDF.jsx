@@ -238,10 +238,10 @@ function HalamanForecasting({ data, kustom, bersama }) {
               <T w={800} s={12} c={t.tinta}>{rp(totalPendapatan)}</T>
             </View>
           </Stiker>
-          <KartuAngka e="🧾" label="Estimasi Pengeluaran" nilai={rp(f.totalPengeluaran)} lebar={kananW} tinggi={kartuH} besar={15} padat warnaNilai={f.totalPengeluaran > 0 ? t.vonis.kritis : undefined}
+          <KartuAngka ke={3} e="🧾" label="Estimasi Pengeluaran" nilai={rp(f.totalPengeluaran)} lebar={kananW} tinggi={kartuH} besar={15} padat warnaNilai={f.totalPengeluaran > 0 ? t.vonis.kritis : undefined}
             sub={`CPM ${rp(f.totalCpm)}${f.totalTambahan ? ` + tambahan ${rp(f.totalTambahan)}` : ''}`} />
           <View style={{ height: 8 }} />
-          <KartuAngka e="📈" label="Estimasi Pendapatan" nilai={rp(totalPendapatan)} lebar={kananW} tinggi={kartuH} besar={15} padat warnaNilai={totalPendapatan > 0 ? t.vonis.baik : undefined}
+          <KartuAngka ke={2} e="📈" label="Estimasi Pendapatan" nilai={rp(totalPendapatan)} lebar={kananW} tinggi={kartuH} besar={15} padat warnaNilai={totalPendapatan > 0 ? t.vonis.baik : undefined}
             sub={lain.length ? `Omset ${rp(pend.totalIdr)} + lain ${rp(totalLain)}` : `${usd(pend.totalUsd)} · ${data.omset.jumlahLaporan} laporan ${bulanNama}`} />
           <View style={{ height: 8 }} />
           <KartuAngka e={untung ? '🌱' : '💸'} label="Laba" nilai={rpBertanda(laba)} lebar={kananW} tinggi={kartuH} besar={16} padat sorot sub="Pendapatan – Pengeluaran (= Menabung)" />
@@ -329,11 +329,11 @@ function HalamanOverview({ data, kustom, bersama }) {
             sub={equityAkhir != null ? `Equity awal ${rp(equityAwal)} ${untung ? '+' : '–'} menabung ${rp(Math.abs(a.laba))}` : 'Belum bisa diperkirakan tanpa data kas'}
             sub2={equityAkhir != null ? `Menabung = omset ${bulanNama} – pengeluaran${a.lain.length ? ' + pendapatan lain' : ''}; perkiraan, bukan saldo nyata` : null} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <KartuAngka e="📈" label="Omset" nilai={rp(a.omset)} lebar={kecilW} tinggi={78} besar={14} padat warnaNilai={a.omset > 0 ? t.vonis.baik : undefined}
+            <KartuAngka ke={0} e="📈" label="Omset" nilai={rp(a.omset)} lebar={kecilW} tinggi={78} besar={14} padat warnaNilai={a.omset > 0 ? t.vonis.baik : undefined}
               sub={`${usd(k.omset?.usd ?? 0)} · ${data.omset.jumlahLaporan} laporan ${bulanNama}`} />
-            <KartuAngka e="🧾" label="Pengeluaran" nilai={rp(a.pengeluaran)} lebar={kecilW} tinggi={78} besar={14} padat warnaNilai={a.pengeluaran > 0 ? t.vonis.kritis : undefined}
+            <KartuAngka ke={1} e="🧾" label="Pengeluaran" nilai={rp(a.pengeluaran)} lebar={kecilW} tinggi={78} besar={14} padat warnaNilai={a.pengeluaran > 0 ? t.vonis.kritis : undefined}
               sub={`CPM ${rpRingkas(a.cpm)} + tamb. ${rpRingkas(a.tambahan)}`} />
-            <KartuAngka e={untung ? '🌱' : '💸'} label="Menabung" nilai={rpBertanda(a.laba)} lebar={kecilW} tinggi={78} besar={14} padat warnaNilai={untung ? t.vonis.baik : t.vonis.kritis}
+            <KartuAngka ke={2} e={untung ? '🌱' : '💸'} label="Menabung" nilai={rpBertanda(a.laba)} lebar={kecilW} tinggi={78} besar={14} padat warnaNilai={untung ? t.vonis.baik : t.vonis.kritis}
               sub={a.lain.length ? 'Omset + lain – pengeluaran' : 'Omset – pengeluaran'} />
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
@@ -439,9 +439,9 @@ function HalamanOmset({ data, bersama }) {
             {kartu.map((r, i) => {
               const kini = i === kartu.length - 1
               return (
-                <Stiker key={`${r.tahun}-${r.bulan}`} style={{ width: kartuW }} isi={kini ? t.isiTinta : undefined} garis={kini ? t.isiTinta : undefined} bayang={kini ? 0 : undefined}
+                <Stiker key={`${r.tahun}-${r.bulan}`} style={{ width: kartuW }} isi={kini ? t.isiTinta : t.warnaKartu ? t.warnaKartu[(i + 2) % t.warnaKartu.length] : undefined} garis={kini ? t.isiTinta : undefined} bayang={kini ? 0 : undefined}
                   isiStyle={{ paddingVertical: 8, paddingHorizontal: 8, alignItems: 'center' }}>
-                  <T w={700} s={7.8} c={kini ? t.teksDiTintaRedup : t.redup} style={{ letterSpacing: 0.6 }}>{BULAN_PENDEK[r.bulan - 1].toUpperCase()}</T>
+                  <T w={700} s={7.8} c={kini ? t.teksDiTintaRedup : t.warnaKartu ? t.tinta : t.redup} style={{ letterSpacing: 0.6 }}>{BULAN_PENDEK[r.bulan - 1].toUpperCase()}</T>
                   <T pas w={800} s={ukuranPas(usdRingkas(r.usd), 'jakarta-800', kartuW - 14, 13, 8)} c={kini ? t.teksDiTinta : t.tinta} style={{ marginTop: 3 }}>{r.usd > 0 ? usdRingkas(r.usd) : '–'}</T>
                 </Stiker>
               )
@@ -802,7 +802,7 @@ export default function LaporanMingguanPDF({ skala = 1, warnaHuruf = null, data,
     const nonTeknis = typeof k.nonTeknis === 'string' ? butirKustom(k.nonTeknis) : o.nonTeknis
     return { ...o, sembunyi: !!k.sembunyi, label: String(k.sebutan ?? '').trim() || o.label, teknis, nonTeknis, disunting: typeof k.teknis === 'string' || typeof k.nonTeknis === 'string' }
   }).filter(o => !o.sembunyi)
-  const penutup = { judul: String(kustom?.penutup?.judul ?? '').trim() || 'TERIMA KASIH', sub: String(kustom?.penutup?.sub ?? '').trim() || 'Mari tumbuh bersama!' }
+  const penutup = { judul: String(kustom?.penutup?.judul ?? '').trim() || 'TERIMA KASIH', sub: String(kustom?.penutup?.sub ?? '').trim() || 'Atas perhatian dan masukan yang diberikan' }
   return (
     <Document title={`${u.nama} — Weekly Report ${data.labelBulan}`} author={EKOSISTEM_NAMA_PANJANG} subject={`Weekly Report ${u.nama} ${data.labelBulan}`} creator={EKOSISTEM_NAMA_PANJANG} producer={EKOSISTEM_NAMA_PANJANG}>
       <TemaPdf.Provider value={temaAktif}>

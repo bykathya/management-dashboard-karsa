@@ -97,6 +97,30 @@ export const TEMA_PDF = {
     gradien: null,
     fontBawaan: 'fredoka',
   },
+  // ── Karsa Ceria (3 Des 2026, permintaan Kepala Circle): warna web Karsa — krem, lime, pink, biru muda, oranye; garis tebal
+  //    & bayangan keras seperti kartu web kerja. Kalimat tetap formal (dikirim ke mentor). ─────────────────────────────────
+  ceria: {
+    id: 'ceria', nama: 'Ceria', gelap: false,
+    kanvas: '#F6F2E8', kartu: '#FFFFFF', kartuSelang: '#FBF8F1', kaki: '#EFE9DC',
+    tinta: '#151515', teks: '#1F1F1F', redup: '#55524A', garisTipis: '#DDD6C6',
+    garis: '#151515', tebalGaris: 2, bayang: '#151515',
+    sorot: '#DFF250', teksSorot: '#151515',
+    isiTinta: '#151515', teksDiTinta: '#FFFFFF', teksDiTintaRedup: '#D9D9D2',
+    kepalaTabel: '#151515', teksKepalaTabel: '#FFFFFF',
+    lencana: '#DFF250', lencanaGaris: '#151515', ikon: '#151515',
+    bilah: '#8BD9EC', bilahKini: '#DFF250', bilahKiniGaris: '#151515',
+    pola: 'polos',
+    vonis: { baik: '#17734F', baikLapis: '#E3F3EC', perhatian: '#9A5B00', perhatianLapis: '#FAEDD6', kritis: '#B3261E', kritisLapis: '#FBE6E4' },
+    logo: { ubin: '#151515', isi: '#DFF250' },
+    sudut: { borderRadius: 18 }, sudutKecil: { borderRadius: 12 },
+    gradien: null,
+    fontBawaan: 'fredoka',
+    aksenTetap: '#DFF250',
+    hias: '#F5A8E6', teksDiHias: '#151515', hiasMuda: '#F5A8E6', hiasKedua: '#8BD9EC', hiasKilau: '#FFB259',
+    teksLembut: '#151515', sorotGelap: '#DFF250', kartuAksen: '#FBF8F1', nomorBesar: '#ECE6D6', garisKuat: '#151515',
+    warnaRincian: { THP: '#DFF250', SUPPORT: '#8BD9EC', SUBSCRIPTION: '#B9A6FF', LAINNYA: '#D9D3C4', SHU: '#FFB259', TAMBAHAN: '#F5A8E6' },
+    warnaKartu: ['#DFF250', '#F5A8E6', '#8BD9EC', '#FFB259'],
+  },
   kosmik: {
     id: 'kosmik', nama: 'Kosmik', gelap: true,
     kanvas: '#090B14', kartu: '#161929', kartuSelang: '#1A1E31', kaki: '#1E2238',
@@ -134,7 +158,7 @@ export const FONT_PDF = {
 
 /** Palet satu circle di sebuah tema: aksen = warna circle (slot 1 = tinta → di tema gelap jadi ungu). */
 export function paletTema(tema, slotWarna) {
-  let aksen = warnaCirclePdf(slotWarna ?? 1)
+  let aksen = tema.aksenTetap ?? warnaCirclePdf(slotWarna ?? 1) // Ceria: aksen lime tetap
   // Lingkup tanpa warna circle (ekosistem, slot 1 = tinta) → aksen hiasan tema (ungu Kosmik, toska Ekosistem).
   if ((tema.gelap || tema.bersih) && aksen.toUpperCase() === '#141414') aksen = tema.hias ?? '#7C3AED'
   const lapis = tema.gelap ? campur(aksen, tema.kanvas, 0.7) : campur(aksen, '#FFFFFF', 0.84)
