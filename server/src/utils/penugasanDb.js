@@ -11,7 +11,7 @@ export const bebanAktif = async (userIds) => {
 // TALENT unit (12 Nov 2026, permintaan tim): pilihan orang untuk dikerjakan order (Buat order & Tim order). Peran kerja saja
 // (Koordinator/Kader/Karyawan/Magang — tanpa Secondline/Penasihat/Admin fungsional/Kepala), dan bila unit sudah mengonfirmasi Fungsi anggota
 // (Tim → Fungsi), hanya yang berfungsi ARTIST. Unit yang belum mengatur Fungsi tetap melihat semua peran kerja.
-export const PERAN_KERJA_TALENT = ['KOORDINATOR', 'KADER', 'KARYAWAN', 'MAGANG']
+export const PERAN_KERJA_TALENT = ['KOORDINATOR', 'PENDAMPING', 'KADER', 'KARYAWAN', 'MAGANG'] // + Secondline (3 Des 2026)
 export async function talentUnit(studioId) {
   const [peran, artist] = await Promise.all([
     prisma.userRole.findMany({ where: { studioId, roleType: { in: PERAN_KERJA_TALENT }, user: { statusAktif: true } }, select: { user: { select: { id: true, nama: true } } } }),

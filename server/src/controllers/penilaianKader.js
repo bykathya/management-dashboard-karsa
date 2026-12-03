@@ -28,7 +28,7 @@ function labelSkor(rataRata) {
 // senior (tetap), KADER/KARYAWAN sama-sama karyawan, MAGANG paling bawah. Kalau kader punya lebih
 // dari satu role operasional (mis. Koordinator di satu studio, Karyawan di studio lain), yang
 // ditampilkan adalah tier PALING SENIOR-nya.
-const TIER_RANK = { KOORDINATOR: 0, KADER: 1, KARYAWAN: 1, MAGANG: 2 }
+const TIER_RANK = { KOORDINATOR: 0, PENDAMPING: 0, KADER: 1, KARYAWAN: 1, MAGANG: 2 } // Secondline setara Koordinator (3 Des 2026)
 const TIER_LABEL_BY_RANK = { 0: 'tetap', 1: 'karyawan', 2: 'magang' }
 function statusTier(roles) {
   const relevant = roles.filter(r => r.roleType in TIER_RANK)
@@ -191,7 +191,7 @@ export async function getSkorRingkasan(req, res) {
         // kena filter studio sama sekali (where cuma { statusAktif: true }), jadi entitas non-kader
         // ikut nongol di ringkasan.
         AND: [
-          { roles: { some: { studioId: { not: null }, roleType: { in: ['KOORDINATOR', 'KADER', 'KARYAWAN', 'MAGANG'] } } } },
+          { roles: { some: { studioId: { not: null }, roleType: { in: ['KOORDINATOR', 'PENDAMPING', 'KADER', 'KARYAWAN', 'MAGANG'] } } } },
           ...(isSuperAdmin ? [] : [{ roles: { some: { OR: scopeOr } } }]),
         ],
       },

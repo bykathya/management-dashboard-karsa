@@ -21,7 +21,7 @@ import { papanTarget } from './circlePenjualan.js'
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
 const r2 = (n) => Math.round((n ?? 0) * 100) / 100
 const HARI = 86400000
-const KERJA_TIM = ['KOORDINATOR', 'KADER', 'KARYAWAN', 'MAGANG']
+const KERJA_TIM = ['KOORDINATOR', 'PENDAMPING', 'KADER', 'KARYAWAN', 'MAGANG']
 
 /** Kelompok & alamat web circle satu unit. */
 function letak(s) {
