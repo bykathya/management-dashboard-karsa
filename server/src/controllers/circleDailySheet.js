@@ -260,7 +260,7 @@ async function hitungPerforma(studioId, bulanKunci) {
     prisma.performaSheet.findUnique({ where: { studioId_tahun_bulan: { studioId, tahun, bulan } } }),
     prisma.performaOrang.findMany({ where: { studioId, tahun, bulan } }),
     prisma.orderProduksi.findMany({ where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, tanggalMasuk: rentang }, select: { akunId: true, nilaiKotor: true, nilaiUsd: true, kurs: true, mataUang: true, statusBayar: true, partialUsd: true, tipUsd: true, assignments: { where: { berhentiPada: null, userId: { not: null } }, select: { userId: true } } } }),
-    prisma.produksiAdminMarket.findMany({ where: { studioId }, select: { userId: true, akunIds: true } }),
+    prisma.produksiAdminMarket.findMany({ where: { studioId }, select: { id: true, userId: true, akunIds: true } }),
     prisma.userRole.findMany({ where: { studioId, roleType: { not: 'DIGNITY' }, user: { statusAktif: true } }, select: { user: { select: { id: true, nama: true, posisi: true } } } }),
     prisma.akunProduksi.findMany({ where: { studioId, namaAkun: { not: AKUN_OTOMATIS } }, select: { id: true, namaAkun: true, platform: true }, orderBy: { namaAkun: 'asc' } }),
     prisma.orderProduksi.findFirst({ where: { studioId, mataUang: 'USD', kurs: { not: null } }, orderBy: { createdAt: 'desc' }, select: { kurs: true } }),
@@ -280,13 +280,14 @@ async function hitungPerforma(studioId, bulanKunci) {
   // jadi total selalu 100% dan yang targetnya lebih besar mendapat bagian dana bonus lebih besar.
   const persenDariTarget = (rows) => { const total = rows.reduce((a, x) => a + (x.targetUsd ?? 0), 0); return (x) => total > 0 ? r2(((x.targetUsd ?? 0) / total) * 100) : 0 }
   const adminRows = [...adminIds.values()].filter(x => orang.has(x.userId)), persenAdmin = persenDariTarget(adminRows)
-  // Satu admin bisa memegang beberapa akun (3 Des 2026, Secondline Sorai pegang 2 akun): bila akun yang dipegang di Admin Market
-  // lebih dari satu, pendapatan = jumlah semua akun itu. Selain itu tetap akun yang dipilih di baris Performa.
+  // Satu admin bisa memegang beberapa akun (3 Des 2026, Secondline Sorai pegang 2 akun): akun yang dicentang di kolom Akun Performa
+  // (tersimpan sebagai akun Admin Market) → pendapatan = jumlah semua akun itu. Belum ada centang → akun lama di baris Performa.
   const pegang = new Map(adminMarket.map(a => [a.userId, (a.akunIds ?? []).filter(id => akun.some(k => k.id === id))]))
+  const idAm = new Map(adminMarket.map(a => [a.userId, a.id]))
   const admin = adminRows.map(x => ({ ...x, persen: persenAdmin(x) })).map(x => {
-    const banyak = (pegang.get(x.userId) ?? []).length > 1 ? pegang.get(x.userId) : null
+    const banyak = (pegang.get(x.userId) ?? []).length ? pegang.get(x.userId) : null // akun yang dicentang di kolom Akun Performa
     const pend = banyak ? r2(banyak.reduce((t, id) => t + pendAkun(id), 0)) : x.akunId ? pendAkun(x.akunId) : 0
-    return { userId: x.userId, nama: orang.get(x.userId).nama, akunId: x.akunId, akunIds: banyak, targetUsd: x.targetUsd, persen: x.persen, pendapatanUsd: pend, slip: slipDari(x.userId),
+    return { userId: x.userId, nama: orang.get(x.userId).nama, akunId: x.akunId, akunIds: banyak, adminMarketId: idAm.get(x.userId) ?? null, targetUsd: x.targetUsd, persen: x.persen, pendapatanUsd: pend, slip: slipDari(x.userId),
       ...hitungBonusKomisi({ pendapatanUsd: pend, targetUsd: x.targetUsd, pool: set.poolAdmin, persen: x.persen, komisiPersen: set.komisiPersen, kurs: set.kurs }) }
   }).sort((a, b) => a.nama.localeCompare(b.nama, 'id'))
   // Artist: yang tersimpan + siapa pun yang mengerjakan order bulan ini
