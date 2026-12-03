@@ -299,7 +299,7 @@ export const getLaporanProgres = async (req, res) => {
       rinci && ids.length ? prisma.pengeluaran.findMany({ where: { studioId: { in: ids }, tanggal: kalenderBulan }, orderBy: { tanggal: 'asc' } }) : [],
     ])
 
-    // ── Tim bernama per unit (Tim Kerja / Pemagang / Pendamping) ─────────
+    // ── Tim bernama per unit (Tim Kerja / Pemagang / Secondline) ─────────
     const timRows = ids.length ? await prisma.userRole.findMany({
       where: { studioId: { in: ids }, roleType: { in: [...TIM_UNIT, 'PENDAMPING', 'PENASIHAT'] }, user: { statusAktif: true } },
       select: { studioId: true, roleType: true, user: { select: { id: true, nama: true, posisi: true } } },

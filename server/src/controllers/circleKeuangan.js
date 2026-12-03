@@ -34,7 +34,7 @@ async function studioLingkup(req) {
   return ids.filter((_, i) => boleh[i])
 }
 
-// Talent (Kader/Karyawan/Magang) TIDAK melihat omset/kas (Aturan Keras 2, ditegaskan user 21 Okt 2026): baca pun hanya Koordinator/Pendamping ke atas.
+// Talent (Kader/Karyawan/Magang) TIDAK melihat omset/kas (Aturan Keras 2, ditegaskan user 21 Okt 2026): baca pun hanya Koordinator/Secondline ke atas.
 const bacaOk = (req) => hasAnyRole(peranKerja(req), STAFF_PLUS)
 const tulisOk = (req) => hasAnyRole(peranKerja(req), ROLE_KIRIM_LAPORAN)
 
@@ -47,13 +47,13 @@ const jalur = (tulis, isi) => async (req, res) => {
     if (req.user?.aud === 'circle' && req.user.cs !== web.lingkup.slug) return gagal(res, 403, 'Token bukan untuk alamat ini')
     req.userRoles = peranKerja(req).filter(r => STAFF_PLUS.includes(r.roleType))
     if (permintaanBaca(req)) {
-      // PEMILIK unit (penerima SHU) melihat keuangan unitnya, LIHAT SAJA: peran sementara setara Pendamping untuk unit tempat ia pemilik di
+      // PEMILIK unit (penerima SHU) melihat keuangan unitnya, LIHAT SAJA: peran sementara setara Secondline untuk unit tempat ia pemilik di
       // alamat ini, HANYA untuk permintaan baca ini (tidak disimpan; permintaan tulis tidak pernah mendapatkannya).
       const kunci = whereLingkup(web.lingkup)
       const milik = await prisma.studioPemilik.findMany({ where: { userId: req.user.id, studio: kunci }, select: { studioId: true } })
       for (const m of milik) if (!req.userRoles.some(r => r.studioId === m.studioId)) req.userRoles.push({ roleType: 'PENDAMPING', studioId: m.studioId, userId: req.user.id, sementaraPemilik: true })
     }
-    if (!(tulis && !permintaanBaca(req) ? tulisOk(req) : bacaOk(req))) return gagal(res, 403, tulis ? 'Hanya Koordinator/Pendamping ke atas yang mengisi laporan' : 'Akses ditolak')
+    if (!(tulis && !permintaanBaca(req) ? tulisOk(req) : bacaOk(req))) return gagal(res, 403, tulis ? 'Hanya Koordinator/Secondline ke atas yang mengisi laporan' : 'Akses ditolak')
     return await isi(req, res)
   } catch {
     return gagal(res, 500, 'Terjadi kesalahan, coba lagi')

@@ -41,7 +41,7 @@ export const ROLE_LEVEL = {
   DIGNITY:            12, // bukan jenjang organisasi -- muncul dari "sejarah jasa" di studio, gak nentuin senioritas (pola sama kayak PENGELOLA_DANA)
   // Posisi STUDIO ("Advisor" studio) -- BEDA dari role ADVISOR di atas (admin ecosystem-wide,
   // ditampilkan "Super Admin" di UI sekarang). Posisi PALING SENIOR di jenjang studio -- di ATAS
-  // Pendamping/Koordinator (bukan sejajar), makanya 4.5 (antara Kepala Rumah Usaha dan Pendamping).
+  // Secondline/Koordinator (bukan sejajar), makanya 4.5 (antara Kepala Rumah Usaha dan Secondline).
   // Sengaja gak dapat bypass akses admin apa pun (lihat komentar sama di server/src/utils/roles.js).
   PENASIHAT:          4.5,
 }
@@ -169,7 +169,7 @@ export function getRoleLabel(roleType) {
     KEPALA_CIRCLE:    'Kepala Circle',
     KEPALA_RUMAH_USAHA: 'Kepala Rumah Usaha',
     ADMIN_FUNGSIONAL: 'Admin Fungsional',
-    PENDAMPING:       'Pendamping',
+    PENDAMPING:       'Secondline',
     KOORDINATOR:      'Koordinator',
     KADER:            'Kader',
     KARYAWAN:         'Talent', // Karsa Circle: di layar disebut Talent (roleType tetap KARYAWAN)
@@ -184,6 +184,6 @@ export function getRoleLabel(roleType) {
 // Role yang boleh lihat angka omset/keuangan mentah (section Operasional di Sidebar, hub Keuangan)
 // -- cermin gate server checkMinRole('KADER') di routes weeklyReport/performance/finance/reports.
 // Financial Forecasting (Karsa, 27 Nov 2026): hanya Koordinator ke atas di jalur pengelola unit --
-// Admin (ADMIN_FUNGSIONAL), Pendamping, Kader, Talent, Magang tidak.
-export const ROLE_FF = ['ADVISOR','KEPALA_EKOSISTEM','KEPALA_CIRCLE','KEPALA_RUMAH_USAHA','KOORDINATOR','ADMIN_FUNGSIONAL'] // ADMIN_FUNGSIONAL = admin keuangan circle (2 Des 2026)
+// Admin studio, Kader, Talent, Magang tidak. Secondline (PENDAMPING) setara Koordinator di studionya.
+export const ROLE_FF = ['ADVISOR','KEPALA_EKOSISTEM','KEPALA_CIRCLE','KEPALA_RUMAH_USAHA','KOORDINATOR','PENDAMPING','ADMIN_FUNGSIONAL'] // PENDAMPING = Secondline (3 Des 2026); ADMIN_FUNGSIONAL = admin keuangan circle (2 Des 2026)
 export const ROLE_UANG = ['ADVISOR','KEPALA_EKOSISTEM','KEPALA_CIRCLE','KEPALA_RUMAH_USAHA','ADMIN_FUNGSIONAL','PENDAMPING','KOORDINATOR','KADER']

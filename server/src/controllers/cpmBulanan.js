@@ -3,7 +3,7 @@ import { kelolaStudio } from '../utils/roles.js'
 import { getCpmMapForStudios, bulanIniWIB } from '../utils/cpm.js'
 
 // CPM satu unit pada satu bulan + koreksi manual foto bulan yang sudah lewat (4 Nov 2026).
-// Akses = pengelola unit itu (Koordinator/Pendamping unit, Kepala Circle/Rumah Usaha pemiliknya, Super Admin).
+// Akses = pengelola unit itu (Koordinator/Secondline unit, Kepala Circle/Rumah Usaha pemiliknya, Super Admin).
 // Bulan berjalan/mendatang tidak bisa dikoreksi: selalu dihitung langsung dari Bio Studio (utils/cpm.js).
 
 function baca(q) {

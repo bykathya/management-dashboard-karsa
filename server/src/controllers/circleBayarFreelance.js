@@ -8,7 +8,7 @@ import { rekeningSah, bacaRekeningId } from '../utils/rekeningKas.js'
 // Memakai kolom yang sudah ada di AssignmentProduksi (statusBayar BELUM_LUNAS|DP|LUNAS, dpAmount = total yang sudah dibayar, tanggalDibayar).
 // Setiap pembayaran otomatis menjadi BIAYA unit (BiayaStudio kategori "Fee Freelance", disetujui, lunas, assignmentId terisi) sehingga ikut
 // kas, Tutup bulan & laba rugi — tidak perlu dicatat lagi di Biaya & Kas. Batalkan = biaya otomatis itu dihapus & status kembali belum dibayar.
-// Lihat: Koordinator/Pendamping/Admin Market unit (pemilik lihat saja); bayar/batal: hanya pengelola unit (Koordinator = CEO unit).
+// Lihat: Koordinator/Secondline/Admin Market unit (pemilik lihat saja); bayar/batal: hanya pengelola unit (Koordinator = CEO unit).
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
 const wrap = (isi) => async (req, res) => { try { return await isi(req, res) } catch { return gagal(res, 500, 'Terjadi kesalahan, coba lagi') } }
 const ISO = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null)

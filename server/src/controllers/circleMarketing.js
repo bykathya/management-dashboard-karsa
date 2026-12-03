@@ -240,7 +240,7 @@ export const getAkun = async (req, res) => {
     const marketer = await marketerStudio(studioId)
     const tugas = await prisma.penugasanAkunMarketer.findMany({ where: { akunId: { in: akun.map(a => a.id) } }, select: { userId: true, akunId: true } })
     const lihat = peran.manajer ? marketer : marketer.filter(m => m.id === req.user.id)
-    // Penugasan akun ke marketer (18 Nov 2026, keputusan user): Koordinator/Pendamping & Admin Market — admin per akun hanya untuk akun yang ia pegang
+    // Penugasan akun ke marketer (18 Nov 2026, keputusan user): Koordinator/Secondline & Admin Market — admin per akun hanya untuk akun yang ia pegang
     return res.json({ success: true, data: { akun, marketer: lihat.map(m => ({ ...m, akunIds: tugas.filter(t => t.userId === m.id).map(t => t.akunId) })), bisaAtur: !!peran.manajer && !peran.lihatSaja } })
   } catch {
     return gagal(res, 500, 'Terjadi kesalahan, coba lagi')

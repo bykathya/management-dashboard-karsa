@@ -82,8 +82,8 @@ export const getExecutiveSummary = async (req, res) => {
       danaTengah: { nominal: DANA_TENGAH_PER_BULAN, sudah: baris.filter(x => x.danaTengah).length, studio: baris.length,
         saldo: saldo ? { tanggal: saldo.tanggal.toISOString().slice(0, 10), jumlah: saldo.jumlah } : null,
         pakai: pakai.map(p => ({ tanggal: p.tanggal.toISOString().slice(0, 10), keperluan: p.keperluan, jumlah: p.jumlah, oleh: p.olehNama })) },
-      tokohBawaan: [...tokoh.values()].map(t => ({ nama: t.nama, peran: t.peran.has('KEPALA_CIRCLE') ? 'Kepala Circle' : t.peran.has('KOORDINATOR') ? 'Koordinator' : 'Pendamping', studio: [...t.studio].filter(Boolean).join(', ') }))
-        .sort((a, b) => ['Kepala Circle', 'Koordinator', 'Pendamping'].indexOf(a.peran) - ['Kepala Circle', 'Koordinator', 'Pendamping'].indexOf(b.peran)),
+      tokohBawaan: [...tokoh.values()].map(t => ({ nama: t.nama, peran: t.peran.has('KEPALA_CIRCLE') ? 'Kepala Circle' : t.peran.has('KOORDINATOR') ? 'Koordinator' : 'Secondline', studio: [...t.studio].filter(Boolean).join(', ') }))
+        .sort((a, b) => ['Kepala Circle', 'Koordinator', 'Secondline'].indexOf(a.peran) - ['Kepala Circle', 'Koordinator', 'Secondline'].indexOf(b.peran)),
     } })
   } catch {
     return gagal(res, 500, 'Gagal menyiapkan Executive Summary')

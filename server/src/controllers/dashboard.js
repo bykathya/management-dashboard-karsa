@@ -145,7 +145,7 @@ export const overview = async (req, res) => {
     }
 
     // Anggota Ekosistem = orang (bukan baris peran) yang punya peran di unit: Koordinator/Kader/Karyawan/Magang,
-    // di luar studio kolaborasi. Pimpinan (Advisor, Kepala, Admin Fungsional), Pendamping, Penasihat,
+    // di luar studio kolaborasi. Pimpinan (Advisor, Kepala, Admin Fungsional), Secondline, Penasihat,
     // Dignity, Pengelola Dana tidak dihitung terpisah. Satu orang masuk satu kelompok: Koordinator >
     // Karyawan/Kader > Magang saja (7 Nov 2026).
     const peranUnit = (roleTypes) => ({ roles: { some: { roleType: { in: roleTypes }, ...PERAN_DIHITUNG } } })

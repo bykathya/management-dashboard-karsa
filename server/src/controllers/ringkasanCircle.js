@@ -14,7 +14,7 @@ import { papanTarget } from './circlePenjualan.js'
 // satu. Management Dashboard = tempat data akhir terlihat (Aturan 4b); halaman ini HANYA MEMBACA data web circle dari database yang sama — tidak ada
 // salinan/sinkron, tidak ada tulisan ke Laporan Omset/kas resmi (mode bayangan, Aturan 4).
 // WILAYAH = aturan uang Ekosistem yang sama (`lingkupKeuangan`): Founder/Co-Founder (Super Admin) semua; Kepala Circle circle-nya; Kepala Rumah Usaha
-// rumah usahanya; Koordinator/Pendamping unitnya; talent tidak (rute minimal Koordinator). Unit di luar wilayah TIDAK dikirim sama sekali.
+// rumah usahanya; Koordinator/Secondline unitnya; talent tidak (rute minimal Koordinator). Unit di luar wilayah TIDAK dikirim sama sekali.
 // SEMUA ANGKA memakai rumus web circle yang sama (tidak ada definisi kedua): antrean & macet = Analitik › Kondisi hari ini (`nadiStudio`),
 // nilai order bulan ini = kartu Produksi (`nilaiBulanIni`), belum dibayar klien = menu Belum dibayar klien (`barisBelumDibayar`),
 // target = Manajemen (`papanTarget`), laba rugi & kas = Tutup bulan (`hitung`), omset resmi vs order = Cek omset (`bayanganOmsetStudio`).

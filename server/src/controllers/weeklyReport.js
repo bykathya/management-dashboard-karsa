@@ -1,6 +1,6 @@
 import prisma from '../prisma.js'
 import { STUDIO_DIHITUNG, LAPORAN_DIHITUNG } from '../utils/kolaborasi.js'
-// Tulis laporan per unit (21 Okt 2026): pelapor harus Koordinator/Pendamping UNIT ITU ke atas, bukan pelapor di unit lain.
+// Tulis laporan per unit (21 Okt 2026): pelapor harus Koordinator/Secondline UNIT ITU ke atas, bukan pelapor di unit lain.
 import { parsePagination, kelolaStudio as canManageStudio } from '../utils/roles.js'
 import { getStartOfWeekWIB, getMonthAttributionRange, getReportingPeriod, isReportInMonth } from '../utils/week.js'
 import { getCpmMapForStudios } from '../utils/cpm.js'

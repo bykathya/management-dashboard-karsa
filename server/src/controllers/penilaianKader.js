@@ -183,7 +183,7 @@ export async function getSkorRingkasan(req, res) {
     const users = await prisma.user.findMany({
       where: {
         statusAktif: true,
-        // Ringkasan performa cuma buat KADER (staf operasional studio) -- Pendamping/Advisor/
+        // Ringkasan performa cuma buat KADER (staf operasional studio) -- Secondline/Advisor/
         // Kepala Ekosistem/Kepala Circle/Kepala Rumah Usaha/Co-Admin/pemilik saham/Dignity-only
         // BUKAN kader, gak perlu dinilai (keputusan eksplisit user), meskipun mereka punya posisi
         // di suatu studio. Cuma posisi operasional beneran yang bikin relevan -- sama kriteria

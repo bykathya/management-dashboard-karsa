@@ -1,5 +1,5 @@
 // LEMBUR DARI TUGAS YANG DITUNDA — sisi admin (22 Nov 2026, ATURAN LEMBUR 3D ARTIST, keputusan user: admin mengusulkan, Koordinator memutuskan).
-// Penilai = pengelola order unit (Koordinator/Pendamping & Admin Market; admin per akun hanya order akunnya). BUKAN PM/QC (ada uang),
+// Penilai = pengelola order unit (Koordinator/Secondline & Admin Market; admin per akun hanya order akunnya). BUKAN PM/QC (ada uang),
 // bukan pemilik lihat-saja, dan tidak bisa menilai lembur sendiri. Persetujuan & nilai akhir tetap di tinjauLembur (Koordinator).
 import prisma from '../prisma.js'
 import { peranStudio, orderDalamAkun, saringAkun, studioBolehDilihat } from './circle.js'

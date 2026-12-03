@@ -687,7 +687,7 @@ export const addUserRole = async (req, res) => {
     // ditambahkan BENERAN lebih senior dari yang dia punya sekarang DAN lebih senior dari caller
     // (mis. koordinator gak boleh nambahin siapa pun jadi ADVISOR, termasuk Kepala Ekosistem
     // sendiri -- itu baru eskalasi beneran). Contoh yang HARUS diizinkan: koordinator nyatet
-    // Kepala Ekosistem sebagai Pendamping operasional di studio dia (buat keperluan THP/payroll).
+    // Kepala Ekosistem sebagai Secondline operasional di studio dia (buat keperluan THP/payroll).
     if (ROLE_LEVEL[roleType] < callerLevel && bestLevel(user.roles) > ROLE_LEVEL[roleType]) {
       const lateralStudioOk = STUDIO_ROLES.includes(roleType) && studioId && (await canManageStudioRoles(req.userRoles, studioId))
       if (!lateralStudioOk) {

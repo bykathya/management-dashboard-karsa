@@ -5,7 +5,7 @@ import { SKOR_FIELDS } from '../utils/penilaianKader.js'
 // ══ RAPORT SISWA VOKASI / KBU (13 Okt 2026) ══════════════════════════════════════════════════
 // Per 3 bulan (Jan-Mar, Apr-Jun, Jul-Sep, Okt-Des), format raport Karir Anak yang sudah berjalan.
 // Penulis = mentor yang ditunjuk per siswa (tabel MentorSiswa, bisa lebih dari satu); pengelola anggota itu (Koordinator/
-// Pendamping unitnya, Kepala Circle/Rumah Usaha, Super Admin) juga boleh menulis & menunjuk mentor.
+// Secondline unitnya, Kepala Circle/Rumah Usaha, Super Admin) juga boleh menulis & menunjuk mentor.
 // Siswa menulis Kesan Belajar-nya sendiri dan hanya melihat raport TERBIT.
 // Isinya menyangkut anak di bawah umur -- jangan pernah ikut endpoint daftar umum.
 

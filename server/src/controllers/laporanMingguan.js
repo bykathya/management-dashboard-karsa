@@ -41,7 +41,7 @@ const sen = (v) => Math.round((Number(v) || 0) * 100) / 100
 const fotoAman = (f) => (typeof f === 'string' && f.length <= 400_000 && /^data:image\/(jpeg|png|webp);base64,/.test(f) ? f : null)
 
 /** Weekly Report hanya untuk yang berkaitan dengan unit: Super Admin, kepala/admin organisasinya,
- *  dan pemegang unit (Koordinator / Pendamping / Kader). */
+ *  dan pemegang unit (Koordinator / Secondline / Kader). */
 export function bolehLaporanUnit(roles = [], s) {
   if (hasAnyRole(roles, SUPER_ADMIN)) return true
   return roles.some(r =>
@@ -121,7 +121,7 @@ export const getLaporanMingguan = async (req, res) => {
     if (!s) return res.status(404).json({ success: false, message: 'Unit usaha tidak ditemukan' })
     const roles = req.userRoles ?? []
     if (!bolehLaporanUnit(roles, s)) {
-      return res.status(403).json({ success: false, message: 'Weekly Report hanya untuk pengurus unit ini (Koordinator / Kader / Pendamping), kepala organisasinya, dan Super Admin' })
+      return res.status(403).json({ success: false, message: 'Weekly Report hanya untuk pengurus unit ini (Koordinator / Kader / Secondline), kepala organisasinya, dan Super Admin' })
     }
     const org = organisasiDari(s)
 

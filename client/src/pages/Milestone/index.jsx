@@ -43,7 +43,7 @@ export default function Milestone() {
   const [msg, setMsg] = useState(null)
 
   const canPost = user?.roles?.some(r =>
-    ['ADVISOR','KOORDINATOR','KEPALA_CIRCLE','KEPALA_RUMAH_USAHA','KEPALA_EKOSISTEM'].includes(r.roleType)
+    ['ADVISOR','KOORDINATOR','PENDAMPING','KEPALA_CIRCLE','KEPALA_RUMAH_USAHA','KEPALA_EKOSISTEM'].includes(r.roleType)
   )
 
   const handleSubmit = async (e) => {

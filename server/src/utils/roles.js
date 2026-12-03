@@ -15,7 +15,7 @@ export const ROLE_LEVEL = {
   ADVISOR:            0,
   KEPALA_EKOSISTEM:   1,
   KEPALA_CIRCLE:      3,
-  KEPALA_RUMAH_USAHA: 4, // JRUWay Career Path tier 6 dari 8, antara Pendamping dan Kepala Circle
+  KEPALA_RUMAH_USAHA: 4, // JRUWay Career Path tier 6 dari 8, antara Secondline dan Kepala Circle
   ADMIN_FUNGSIONAL:   5,
   PENDAMPING:         5,
   KOORDINATOR:        6,
@@ -25,8 +25,8 @@ export const ROLE_LEVEL = {
   DIGNITY:            11, // bukan jenjang organisasi, muncul dari "sejarah jasa" studio -- pola sama kayak PENGELOLA_DANA di client/src/utils/roles.js
   // Posisi STUDIO ("Advisor" studio) -- BEDA dari role ADVISOR di atas (admin ecosystem-wide,
   // ditampilkan "Super Admin" di UI sekarang). Posisi PALING SENIOR di jenjang studio -- di
-  // ATAS Pendamping/Koordinator (bukan sejajar), makanya 4.5 (antara Kepala Rumah Usaha dan
-  // Pendamping, angka non-integer sengaja -- gak perlu geser nomor role lain). SENGAJA gak
+  // ATAS Secondline/Koordinator (bukan sejajar), makanya 4.5 (antara Kepala Rumah Usaha dan
+  // Secondline, angka non-integer sengaja -- gak perlu geser nomor role lain). SENGAJA gak
   // dimasukin SUPER_ADMIN/FULL_ADMIN/dst -- gak dapat bypass akses admin ecosystem-wide.
   PENASIHAT:          4.5,
 }
@@ -39,7 +39,7 @@ export const ROLE_KIRIM_LAPORAN = ['ADVISOR','KOORDINATOR','PENDAMPING','KEPALA_
 export const ROLE_DASHBOARD_PENUH = ['ADVISOR','KEPALA_EKOSISTEM','KEPALA_CIRCLE','KEPALA_RUMAH_USAHA','ADMIN_FUNGSIONAL','PENDAMPING','KOORDINATOR']
 
 // Pengelola aset: boleh tambah/ubah/hapus aset DAN melihat nilai rupiahnya (routes/asset.js, controllers/asset.js).
-export const ASSET_MANAGERS = ['ADVISOR', 'KOORDINATOR', 'KEPALA_CIRCLE', 'KEPALA_RUMAH_USAHA', 'KEPALA_EKOSISTEM', 'ADMIN_FUNGSIONAL']
+export const ASSET_MANAGERS = ['ADVISOR', 'KOORDINATOR', 'PENDAMPING', 'KEPALA_CIRCLE', 'KEPALA_RUMAH_USAHA', 'KEPALA_EKOSISTEM', 'ADMIN_FUNGSIONAL']
 
 export function hasAnyRole(roles = [], allowed = []) {
   return roles.some(r => allowed.includes(r.roleType))
@@ -169,7 +169,7 @@ export async function canManageStudioRoles(roles = [], studioId) {
 // ── Wewenang PER UNIT (21 Okt 2026, keputusan user) ───────────────────────────────────────────
 // Peran pengelola dan unitnya harus dari baris peran yang SAMA: Koordinator di unit A yang hanya Kader di
 // unit B TIDAK mengelola B (sebelumnya "STAFF_PLUS di mana saja" + "peran apa pun di B" = lolos).
-/** Koordinator/Pendamping unit ini, Kepala Circle/Rumah Usaha pemiliknya, atau Super Admin. */
+/** Koordinator/Secondline unit ini, Kepala Circle/Rumah Usaha pemiliknya, atau Super Admin. */
 export const kelolaStudio = (roles = [], studioId) => (studioId ? canManageStudioRoles(roles, studioId) : Promise.resolve(false))
 
 // ADMIN KEUANGAN (2 Des 2026, keputusan Kepala Circle Karsa): ADMIN_FUNGSIONAL di tingkat circle/rumah usaha (tanpa studio) mengurus

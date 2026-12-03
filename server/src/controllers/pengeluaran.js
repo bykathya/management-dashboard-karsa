@@ -1,5 +1,5 @@
 import prisma from '../prisma.js'
-// Per unit (21 Okt 2026): Koordinator/Pendamping unit itu ke atas — bukan "pelapor di unit mana saja + peran apa pun di unit ini".
+// Per unit (21 Okt 2026): Koordinator/Secondline unit itu ke atas — bukan "pelapor di unit mana saja + peran apa pun di unit ini".
 import { kelolaStudio as canManageStudio } from '../utils/roles.js'
 import {
   KATEGORI_PENGELUARAN, KATEGORI_LAMA, KATEGORI_GAJI, KATEGORI_DATA_LAMA, parseTanggal,

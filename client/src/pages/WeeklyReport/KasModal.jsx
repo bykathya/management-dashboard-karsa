@@ -10,7 +10,7 @@ import { bukaPengeluaran } from '../../utils/bukaPengeluaran'
 // gak lagi punya isian "Kas Sekarang" terpisah: yang diubah langsung saldo tiap rekening, dan
 // server ikut mencatat snapshot-nya ke laporan minggu berjalan (lihat server/src/utils/kas.js).
 // Ubah saldo = role yang sama dengan route PUT rekening (Super Admin, Kepala Ekosistem,
-// Koordinator); role lain yang boleh lapor (Pendamping, Kepala Circle) cuma lihat saldonya.
+// Koordinator); role lain yang boleh lapor (Secondline, Kepala Circle) cuma lihat saldonya.
 export default function KasModal({ studio, weekStart, weekEnd, existingReport, canEditRekening, onClose, onSaved }) {
   const [rekening, setRekening] = useState(null) // null = memuat
   const [saldoEdit, setSaldoEdit] = useState({}) // { [rekeningId]: string }

@@ -12,7 +12,7 @@ export const SKOR_FIELDS = [
   'skorInisiatif', 'skorKerjaSama',
 ]
 
-// Posisi operasional yang dinilai (bukan Pendamping/Kepala/Advisor/Dignity) -- keputusan user,
+// Posisi operasional yang dinilai (bukan Secondline/Kepala/Advisor/Dignity) -- keputusan user,
 // sama dengan filter Ringkasan Performa.
 export const ROLE_DINILAI = ['KOORDINATOR', 'KADER', 'KARYAWAN', 'MAGANG']
 

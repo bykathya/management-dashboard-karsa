@@ -11,8 +11,8 @@ const AKUN_OTOMATIS = 'Order Internal' // dibuat sistem untuk order tanpa akun, 
 const gagal = (res, status, message) => res.status(status).json({ success: false, message })
 
 // Wewenang (18 Nov 2026, keputusan user: Admin = orang terpercaya Koordinator untuk urusan produksi & market; menggantikan aturan 16 Nov):
-// MELIHAT & MENGUBAH akun = Koordinator/Pendamping & Admin Market — admin per akun hanya akun yang ia pegang. MENAMBAH & MENGHAPUS akun = tetap
-// Koordinator/Pendamping (`pengelola`). Pemilik lihat saja.
+// MELIHAT & MENGUBAH akun = Koordinator/Secondline & Admin Market — admin per akun hanya akun yang ia pegang. MENAMBAH & MENGHAPUS akun = tetap
+// Koordinator/Secondline (`pengelola`). Pemilik lihat saja.
 async function manajer(req, res, studioId, { tulis = 'tidak' } = {}) {
   if (!(await studioBolehDilihat(req, studioId))) { gagal(res, 403, 'Bukan studio dalam wewenangmu'); return false }
   const p = await peranStudio(req, studioId)

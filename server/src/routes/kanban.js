@@ -5,7 +5,7 @@ import { authenticate } from '../middleware/auth.js'
 import { checkRole, checkMinRole } from '../middleware/checkRole.js'
 import { uploadKanban } from '../middleware/upload.js'
 
-const KANBAN_MANAGERS = ['ADVISOR', 'KOORDINATOR', 'KEPALA_CIRCLE', 'KEPALA_RUMAH_USAHA', 'KEPALA_EKOSISTEM', 'ADMIN_FUNGSIONAL']
+const KANBAN_MANAGERS = ['ADVISOR', 'KOORDINATOR', 'PENDAMPING', 'KEPALA_CIRCLE', 'KEPALA_RUMAH_USAHA', 'KEPALA_EKOSISTEM', 'ADMIN_FUNGSIONAL']
 
 const router = Router()
 

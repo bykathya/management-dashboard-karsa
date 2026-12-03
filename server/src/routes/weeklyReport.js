@@ -12,7 +12,7 @@ import { KURS_BAWAAN } from '../utils/uang.js'
 const router = Router()
 
 // Omzet BAYANGAN (21 Okt 2026): omzet dari order web circle vs Laporan Omset, per periode — BACA saja, tidak menulis laporan.
-// Pengelola unit itu saja (Koordinator/Pendamping unit, Kepala Circle/Rumah Usaha pemiliknya, Super Admin).
+// Pengelola unit itu saja (Koordinator/Secondline unit, Kepala Circle/Rumah Usaha pemiliknya, Super Admin).
 router.get('/bayangan', authenticate, checkMinRole('KOORDINATOR'), async (req, res) => {
   try {
     const { studioId } = req.query, bulan = Number(req.query.bulan), tahun = Number(req.query.tahun)

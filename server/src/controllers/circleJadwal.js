@@ -1,5 +1,5 @@
 // JADWAL RUTIN ARUS KAS (Karsa Circle, tahap 5, 26 Nov 2026): daftar hal yang rutin dikerjakan tiap bulan per studio, dicentang per bulan.
-// Bagian dari Arus Kas = keuangan unit → hanya pengelola unit (Koordinator/Pendamping ke atas, kelolaStudio); pemilik unit boleh melihat saja.
+// Bagian dari Arus Kas = keuangan unit → hanya pengelola unit (Koordinator/Secondline ke atas, kelolaStudio); pemilik unit boleh melihat saja.
 // Admin Market tidak termasuk (aturan keras 8: Admin Market bukan pengelola keuangan unit).
 import prisma from '../prisma.js'
 import { studioBolehDilihat, peranStudio } from './circle.js'

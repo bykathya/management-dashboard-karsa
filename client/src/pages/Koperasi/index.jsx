@@ -722,7 +722,7 @@ export default function Koperasi({ onBadgeRefresh }) {
   // ini gak selalu relevan buat urusan koperasi tim (keputusan eksplisit user), jadi treatment-nya
   // di sini sama kayak anggota biasa (self-view doang), bukan setara KOORDINATOR.
   const isKoordinator = !isFullAdmin && user?.roles?.some(r =>
-    ['KOORDINATOR'].includes(r.roleType)
+    ['KOORDINATOR', 'PENDAMPING'].includes(r.roleType) // Karsa 3 Des 2026: Secondline setara Koordinator
   )
   const isAdmin = isFullAdmin || isKoordinator
 

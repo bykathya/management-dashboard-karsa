@@ -13,10 +13,10 @@ import { statusPace, statusOmzet, statusKoleksi, statusOtd, statusRevisi, status
 
 // SKOR EKSEKUTIF & KAIZEN web circle (20 Okt 2026) — adaptasi OGS ExecutiveScorecardService, PaceComputerService, KaizenAnalyticsService,
 // KaizenActionController. Cakupan = unit dalam wewenang pemanggil di circle/rumah usaha alamat ini. Omset diambil dari LAPORAN OMSET Ekosistem
-// (WeeklyReport; studio kolaborasi tidak dihitung), BUKAN dari order (tidak ada omset otomatis). Koordinator/Pendamping ke atas.
+// (WeeklyReport; studio kolaborasi tidak dihitung), BUKAN dari order (tidak ada omset otomatis). Koordinator/Secondline ke atas.
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
 const wrap = (isi) => async (req, res) => { try { return await isi(req, res) } catch { return gagal(res, 500, 'Terjadi kesalahan, coba lagi') } }
-// Wewenang PER UNIT (21 Okt 2026): unit dihitung hanya bila pemanggil Koordinator/Pendamping unit itu ke atas.
+// Wewenang PER UNIT (21 Okt 2026): unit dihitung hanya bila pemanggil Koordinator/Secondline unit itu ke atas.
 const pelapor = (req) => hasAnyRole(peranKerja(req), STAFF_PLUS)
 const atasan = (req, studioId) => kelolaStudio(peranKerja(req), studioId) // target unit: Koordinator unit ke atas (CEO unit, 21 Okt 2026)
 const namaPengguna = async (req) => (await prisma.user.findUnique({ where: { id: req.user.id }, select: { nama: true } }))?.nama ?? 'Pengguna'
@@ -29,7 +29,7 @@ const angka = (v) => { const n = Number(v); return Number.isFinite(n) ? n : NaN 
 /** Unit dalam wewenang di circle ini (opsional dipersempit ke satu unit). Mengembalikan null + menulis 403 bila tak sah. */
 async function lingkup(req, res) {
   // pemilik unit: hanya BACA (tindakan Kaizen tidak bisa dibuat/diubah lewat status pemilik)
-  if (!pelapor(req) && !(permintaanBaca(req) && (await pemilikDiManaPun(req)))) { gagal(res, 403, 'Hanya Koordinator/Pendamping ke atas'); return null }
+  if (!pelapor(req) && !(permintaanBaca(req) && (await pemilikDiManaPun(req)))) { gagal(res, 403, 'Hanya Koordinator/Secondline ke atas'); return null }
   const web = await resolveWeb(req)
   if (web.aud !== 'circle') { gagal(res, 403, 'Hanya untuk web circle'); return null }
   if (req.user?.aud === 'circle' && req.user.cs !== web.lingkup.slug) { gagal(res, 403, 'Token bukan untuk alamat ini'); return null }

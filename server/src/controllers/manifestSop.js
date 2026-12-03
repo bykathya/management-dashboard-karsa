@@ -1,7 +1,7 @@
 // MANIFEST & SOP (Karsa Circle, 27 Nov 2026, desain yang disetujui pemilik).
 //   Manifest: semua anggota menulis sendiri di web kerja harian untuk BULAN BERJALAN (WIB); bulan yang sudah lewat terkunci
 //   (mulai tanggal 1 bulan berikutnya). Teman satu studio saling membaca. Web pusat merekap per studio (Koordinator ke atas).
-//   SOP: per studio. Koordinator/Pendamping unit itu (atau Kepala Circle/RU, Super Admin) menulis; semua anggota studio membaca;
+//   SOP: per studio. Koordinator/Secondline unit itu (atau Kepala Circle/RU, Super Admin) menulis; semua anggota studio membaca;
 //   web pusat lihat saja.
 import prisma from '../prisma.js'
 import { kelolaStudio } from '../utils/roles.js'

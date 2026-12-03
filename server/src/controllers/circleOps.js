@@ -280,8 +280,8 @@ export const getManpower = wrap(async (req, res) => {
   const ids = [...new Set(peran.map(p => p.user.id))]
   const profil = new Map((await prisma.profilSdm.findMany({ where: { userId: { in: ids } } })).map(p => [p.userId, p]))
   const orang = ids.map(id => { const p = peran.filter(x => x.user.id === id); return { userId: id, nama: p[0].user.nama, peran: [...new Set(p.map(x => x.roleType))], fungsi: fungsi.filter(f => f.userId === id).map(f => ({ fungsi: f.fungsi, bidang: f.bidang, terkonfirmasi: f.terkonfirmasi })), ...rapiProfil(profil.get(id)) } }).sort((a, b) => a.nama.localeCompare(b.nama, 'id'))
-  // Pendamping/Penasihat/Admin fungsional/Kepala (12 Nov 2026, masukan tim): bukan pelaksana kerja harian → tidak perlu fungsi kerja;
-  // ditandai `pendamping` (tampil "Pendamping · tidak perlu fungsi") supaya tidak tampak belum dikonfirmasi. Konfirmasi Tim sendiri hanya peran kerja.
+  // Secondline/Penasihat/Admin fungsional/Kepala (12 Nov 2026, masukan tim): bukan pelaksana kerja harian → tidak perlu fungsi kerja;
+  // ditandai `pendamping` (tampil "Secondline · tidak perlu fungsi") supaya tidak tampak belum dikonfirmasi. Konfirmasi Tim sendiri hanya peran kerja.
   const KERJA = ['KOORDINATOR', 'KADER', 'KARYAWAN', 'MAGANG']
   for (const o of orang) o.pendamping = !o.peran.some(r => KERJA.includes(r))
   // Koordinator unit (peran Management Dashboard) = posisi "Koordinator" OTOMATIS (12 Nov 2026, keputusan user) — tidak perlu ditetapkan manual,

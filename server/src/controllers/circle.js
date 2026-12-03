@@ -119,7 +119,7 @@ const adalahMarketer = async (userId, studioId) => !!(await prisma.fungsiAnggota
 export const marketerBoleh = (order, userId, marketerUnit) => !!marketerUnit && (!order.marketerId || order.marketerId === userId)
 export const wakilFreelance = (order, userId) => !!userId && order.marketerId === userId && !(order.assignments ?? []).some(a => a.userId ?? a.user?.id)
 export async function peranStudio(req, studioId) {
-  // `pengelola` = Koordinator/Pendamping unit ini ke atas (kelolaStudio). `adminMarket` = hanya pemegang akses Admin Market (ProduksiAdminMarket):
+  // `pengelola` = Koordinator/Secondline unit ini ke atas (kelolaStudio). `adminMarket` = hanya pemegang akses Admin Market (ProduksiAdminMarket):
   // mengelola ORDER/proses unit, tetapi BUKAN pengelola SDM — presensi tim, izin, refleksi & profil SDM anggota tetap tertutup (27 Okt 2026).
   const pengelola = await kelolaStudio(peranKerja(req), studioId)
   const adminMarket = !pengelola && (await adalahManajer(req, studioId))
@@ -655,7 +655,7 @@ export const getTugasSaya = async (req, res) => {
   }
 }
 
-// TUGAS ADMIN (12 Nov 2026, masukan tim): Tugas saya pengelola order (Koordinator/Pendamping & Admin Market; pemilik lihat-saja TIDAK) berisi
+// TUGAS ADMIN (12 Nov 2026, masukan tim): Tugas saya pengelola order (Koordinator/Secondline & Admin Market; pemilik lihat-saja TIDAK) berisi
 // (1) kartu di tahap QC yang menunggu dikurasi — terbaru masuk di atas, ditandai yang masuk hari ini — dengan tombol QC lolos/gagal, dan
 // (2) order yang PERLU DIBUATKAN INVOICE (keputusan user, ikut tim): project sudah DONE (Selesai ≤ 30 hari), belum lunas, dan harga belum
 // seluruhnya ditagih (sama dengan "belum ditagih" di detail order). Admin per akun: hanya order akunnya.
@@ -844,7 +844,7 @@ export const getTim = async (req, res) => {
       const fungsi = (tersimpan.get(a.id) ?? []).map(f => ({ fungsi: f.fungsi, bidang: f.bidang, terkonfirmasi: f.terkonfirmasi }))
       return { userId: a.id, nama: a.nama, posisi: a.posisi, jenjang: a.jenjang, fungsi, terkonfirmasi: fungsi.some(f => f.terkonfirmasi), saran: tebakFungsi(a.posisi, a.jenjang), adminMarket: punyaAm.has(a.id) }
     })
-    // Ubah fungsi kerja → pengelola unit (Koordinator/Pendamping, kelolaStudio) untuk semua anggota (13 Nov 2026, laporan tim).
+    // Ubah fungsi kerja → pengelola unit (Koordinator/Secondline, kelolaStudio) untuk semua anggota (13 Nov 2026, laporan tim).
     // Admin Market (13 Nov sore, masukan tim): boleh untuk tim produksi (Kader/Karyawan/Magang) saja, dan TIDAK menambah/mencabut fungsi
     // Marketer/Admin (membuka akses uang order) — itu tetap keputusan koordinator.
     const bisaUbah = await kelolaStudio(peranKerja(req), studioId)

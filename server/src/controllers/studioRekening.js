@@ -7,7 +7,7 @@ import { snapshotKasMingguIni } from '../utils/kas.js'
 const sinkronKas = (studioId) => snapshotKasMingguIni(studioId).catch(() => {})
 
 // Data rekening bank studio sensitif, jadi wajib dibatasi. 21 Okt 2026 (keputusan user): HANYA pengelola unit itu
-// (Koordinator/Pendamping unit, Kepala Circle/Rumah Usaha pemiliknya, Super Admin) — talent (Kader/Karyawan/Magang) tidak
+// (Koordinator/Secondline unit, Kepala Circle/Rumah Usaha pemiliknya, Super Admin) — talent (Kader/Karyawan/Magang) tidak
 // melihat uang, dan peran pengelola di unit lain tidak berlaku di sini.
 function canAccessStudioRekening(req, studioId) {
   return kelolaStudio(req.userRoles ?? [], studioId)

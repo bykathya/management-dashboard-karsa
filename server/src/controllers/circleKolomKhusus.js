@@ -56,7 +56,7 @@ function bersih(b, { baru }) {
 }
 async function bolehAtur(req, res, studioId) {
   if (!studioId || !(await studioBolehDilihat(req, studioId))) { gagal(res, 403, 'Bukan unit dalam wewenangmu'); return false }
-  if (!(await kelolaStudio(peranKerja(req), studioId))) { gagal(res, 403, 'Kolom khusus diatur Koordinator/Pendamping unit ini'); return false }
+  if (!(await kelolaStudio(peranKerja(req), studioId))) { gagal(res, 403, 'Kolom khusus diatur Koordinator/Secondline unit ini'); return false }
   return true
 }
 export const tambahKolom = wrap(async (req, res) => {
