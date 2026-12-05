@@ -24,7 +24,7 @@ import { getMonthAttributionRange, isReportInMonth, getReportingPeriod } from '.
 import { rataRataSkor } from '../utils/penilaianKader.js'
 import { ambilLogo } from './logoLaporan.js'
 import { NAMA_BULAN, MARKET, geserBulan, omsetDariLaporan, organisasiDari } from './laporanProgres.js'
-import { uangMasukUsd, indeksMinggu, rentangBulanWib, r2 } from '../utils/dailySheet.js'
+import { uangMasukUsd, indeksMinggu as mingguSheetKe, rentangBulanWib, r2 } from '../utils/dailySheet.js'
 import { KURS_BAWAAN } from '../utils/uang.js'
 
 const TIM_UNIT = ['KOORDINATOR', 'PENDAMPING', 'KADER', 'KARYAWAN', 'ADMIN_FUNGSIONAL', 'MAGANG'] // + Admin studio (5 Des 2026)
@@ -235,7 +235,7 @@ export const getLaporanMingguan = async (req, res) => {
         const nama = o.akun?.namaAkun ?? 'Tanpa akun'
         const k = `${o.akun?.platform ?? ''}|${nama.toLowerCase()}`
         const b = perAkun.get(k) ?? { kunci: k, market: o.akun?.platform ?? null, marketLabel: o.akun?.platform ?? 'Lainnya', akun: nama, label: o.akun?.platform ? `${o.akun.platform} · ${nama}` : nama, perMinggu: [0, 0, 0, 0], totalUsd: 0, totalIdr: 0 }
-        const w = indeksMinggu(o.tanggalMasuk)
+        const w = mingguSheetKe(o.tanggalMasuk) // W1–W4 Daily Sheet (bukan indeksMinggu lokal untuk Laporan Omset)
         b.perMinggu[w] += u; b.totalUsd += u; b.totalIdr += u * kursSheet
         mingguSheet[w] += u
         perAkun.set(k, b)
