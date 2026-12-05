@@ -145,7 +145,7 @@ export default function DetailKas({ studioId: studioAwal, onNavigate }) {
                   <span className="no">{i + 1}</span>
                   <select className="jenis" value="BANK" disabled aria-label="Jenis pos"><option value="BANK">Rekening bank</option></select>
                   <TandaValid x={r} jenis="rekening" boleh={d.bolehValidasi} onUbah={muat} setGalat={setGalat} />
-                  <button type="button" className="hapus" disabled title="Rekening bank dihapus lewat Keuangan" aria-label="Hapus pos">×</button>
+                  <button type="button" className="hapus" aria-label="Hapus pos" title="Hapus rekening (nominal harus 0)" onClick={() => { if (window.confirm(`Hapus rekening ${r.namaBank} beserta screenshotnya?`)) aksi(() => api.delete(`/api/kas-detail/rekening/${r.id}`)) }}>×</button>
                 </div>
                 <div className="isian">
                   <Isian label="Bank / akun"><input defaultValue={r.namaBank} onBlur={simpanKalauBerubah(r.namaBank, v => v.trim() && ubahRek(r, { namaBank: v.trim() }))} maxLength={80} /></Isian>
