@@ -145,6 +145,22 @@ export const hapusPos = wrap(async (req, res) => {
   return res.json({ success: true, data: { id: p.id } })
 })
 
+// DELETE /api/kas-detail/rekening/:id (5 Des 2026: rekening yang terlanjur ditambahkan, mis. kepencet pilihan cepat).
+// Hanya rekening bernominal 0 dan belum dipakai di transaksi mana pun; rekening yang sudah dipakai tetap dikelola lewat Keuangan.
+export const hapusRekening = wrap(async (req, res) => {
+  const r = await prisma.studioRekening.findUnique({ where: { id: req.params.id } }); if (!r) return gagal(res, 404, 'Rekening tidak ditemukan')
+  if (!(await izin(req, res, r.studioId))) return
+  if (Number(r.saldo) !== 0) return gagal(res, 409, 'Nominal rekening ini belum 0. Ubah nominalnya jadi 0 dulu bila memang mau dihapus.')
+  const where = { rekeningId: r.id }
+  const dipakai = (await Promise.all([prisma.biayaStudio.count({ where }), prisma.penarikanPendapatan.count({ where }), prisma.itemTetap.count({ where }),
+    prisma.entriLedger.count({ where }), prisma.bayarRutin.count({ where })])).reduce((a, n) => a + n, 0)
+  if (dipakai) return gagal(res, 409, 'Rekening ini sudah dipakai di catatan transaksi, jadi tidak bisa dihapus dari sini.')
+  await hapusBerkas({ rekeningId: r.id })
+  await prisma.studioRekening.delete({ where: { id: r.id } })
+  await snapshotKasMingguIni(r.studioId).catch(() => {})
+  return res.json({ success: true, data: { id: r.id } })
+})
+
 // PUT /api/kas-detail/valid { jenis: 'rekening'|'pos', id, valid } — Kepala Circle/RU atau Super Admin
 export const aturValid = wrap(async (req, res) => {
   const { jenis, id } = req.body
