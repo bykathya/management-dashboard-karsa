@@ -200,7 +200,7 @@ function HalamanForecasting({ data, kustom, bersama }) {
           {f.kelompok.length ? (
             <DaftarCentang kelompok={f.kelompok} lebar={kiriW - 24 - 2 * t.tebalGaris} tinggi={tinggiDaftar - 40} jumlahKolom={jumlahKolom} />
           ) : (
-            <T s={10} c={t.redup}>Belum ada Pendapatan Anggota maupun pengeluaran rutin di Bio Unit.</T>
+            <T s={10} c={t.redup}>Belum ada estimasi pengeluaran bulan ini (isi di Financial Forecasting).</T>
           )}
           <View style={{ flexGrow: 1 }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6, paddingTop: 6, borderTopWidth: (t.bersih ? 1 : t.gelap ? 1 : 1.5), borderTopColor: t.gelap || t.bersih ? t.garis : t.tinta }}>
@@ -229,7 +229,7 @@ function HalamanForecasting({ data, kustom, bersama }) {
                   <T w={700} s={9} c={t.tinta}>{rp(b.idr)}</T>
                 </View>
               )
-            }) : <T s={9} c={t.redup}>{lain.length ? 'Belum ada laporan omset bulan ini.' : 'Belum ada laporan omset bulan ini.'}</T>}
+            }) : <T s={9} c={t.redup}>{lain.length ? 'Belum ada omset bulan ini.' : 'Belum ada omset bulan ini.'}</T>}
             {pend.baris.length > maksAkun ? <T s={7.4} c={t.redup} style={{ marginTop: 3 }}>{`+${pend.baris.length - maksAkun} akun lain (${rp(pend.baris.slice(maksAkun).reduce((a, b) => a + b.idr, 0))})`}</T> : null}
             {lain.map((b, i) => (
               <View key={`lain-${i}`} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4, borderTopWidth: 0.6, borderTopColor: t.garisTipis }}>
@@ -251,7 +251,7 @@ function HalamanForecasting({ data, kustom, bersama }) {
             sub={`CPM ${rp(f.totalCpm)}${f.totalTambahan ? ` + tambahan ${rp(f.totalTambahan)}` : ''}`} />
           <View style={{ height: 8 }} />
           <KartuAngka ke={2} e="📈" label="Estimasi Pendapatan" nilai={rp(totalPendapatan)} lebar={kananW} tinggi={kartuH} besar={15} padat warnaNilai={totalPendapatan > 0 ? t.vonis.baik : undefined}
-            sub={lain.length ? `Omset ${rp(pend.totalIdr)} + lain ${rp(totalLain)}` : `${usd(pend.totalUsd)} · ${data.omset.jumlahLaporan} laporan ${bulanNama}`} />
+            sub={lain.length ? `Omset ${rp(pend.totalIdr)} + lain ${rp(totalLain)}` : (data.omset.sumber === 'daily-sheet' ? `${usd(pend.totalUsd)} · ${data.omset.jumlahOrder ?? 0} order Daily Sheet` : `${usd(pend.totalUsd)} · ${data.omset.jumlahLaporan} laporan ${bulanNama}`)} />
           <View style={{ height: 8 }} />
           <KartuAngka e={untung ? '🌱' : '💸'} label="Laba" nilai={rpBertanda(laba)} lebar={kananW} tinggi={kartuH} besar={16} padat sorot sub="Pendapatan – Pengeluaran (= Menabung)" />
         </View>
@@ -406,7 +406,7 @@ function HalamanOmset({ data, bersama }) {
               <T f="judul" w={600} s={10.5} c={t.teksKepalaTabel} style={{ width: lebarTotal, textAlign: 'right' }}>TOTAL</T>
             </View>
             {baris.length === 0 ? (
-              <View style={{ paddingVertical: 18, paddingHorizontal: 12 }}><T s={10} c={t.redup}>Belum ada laporan omset bulan ini.</T></View>
+              <View style={{ paddingVertical: 18, paddingHorizontal: 12 }}><T s={10} c={t.redup}>Belum ada omset bulan ini.</T></View>
             ) : baris.map((b, i) => (
               <View key={b.kunci} style={{ flexDirection: 'row', alignItems: 'center', minHeight: tinggiBaris, paddingHorizontal: 8, borderTopWidth: i ? 1 : 0, borderTopColor: t.garisTipis, backgroundColor: i % 2 ? t.kartuSelang : t.kartu }}>
                 <View style={{ width: lebarAkun, flexDirection: 'row', alignItems: 'center' }}>
@@ -426,7 +426,7 @@ function HalamanOmset({ data, bersama }) {
               <T w={800} s={10.5} c={t.gelap ? '#FFFFFF' : t.tinta} style={{ width: lebarTotal, textAlign: 'right' }}>{usdRingkas(o.totalUsd)}</T>
             </View>
           </Stiker>
-          <T s={8.6} c={t.redup} style={{ marginTop: 6 }}>{`Periode minggu: ${minggu.map(m => `W${m.nomor} = ${m.label}`).join(' · ')} ${data.labelBulan.split(' ')[0]} (sama dengan Leaderboard). Angka = USD per akun dari laporan mingguan.`}</T>
+          <T s={8.6} c={t.redup} style={{ marginTop: 6 }}>{o.sumber === 'daily-sheet' ? `Minggu Daily Sheet: ${minggu.map(m => `W${m.nomor} = ${m.label}`).join(' · ')} ${data.labelBulan.split(' ')[0]}. Angka = uang masuk (USD) per akun dari Daily Sheet: lunas, DP, dan tip.` : `Periode minggu: ${minggu.map(m => `W${m.nomor} = ${m.label}`).join(' · ')} ${data.labelBulan.split(' ')[0]} (sama dengan Leaderboard). Angka = USD per akun dari laporan mingguan.`}</T>
           <View style={{ flexGrow: 1 }} />
           <Stiker isi={t.isiTinta} garis={t.isiTinta} bayang={0} isiStyle={{ paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' }}>
             <View style={{ flexGrow: 1 }}>
@@ -435,7 +435,7 @@ function HalamanOmset({ data, bersama }) {
             </View>
             <View style={{ alignItems: 'flex-end' }}>
               <T w={700} s={11} c={t.teksDiTinta}>{rp(o.totalIdr)}</T>
-              <T s={8} c={t.teksDiTintaRedup} style={{ marginTop: 2 }}>{`${o.jumlahLaporan} laporan mingguan · kurs tiap laporan`}</T>
+              <T s={8} c={t.teksDiTintaRedup} style={{ marginTop: 2 }}>{o.sumber === 'daily-sheet' ? `${o.jumlahOrder ?? 0} order Daily Sheet · uang masuk` : `${o.jumlahLaporan} laporan mingguan · kurs tiap laporan`}</T>
             </View>
           </Stiker>
         </View>
@@ -457,7 +457,7 @@ function HalamanOmset({ data, bersama }) {
               <Ikon e="📊" ukuran={13} />
               <T f="judul" w={600} s={11.5} c={t.tinta} style={{ marginLeft: 6 }}>Monthly Revenue Growth · 6 Bulan Terakhir (USD)</T>
             </View>
-            <GrafikOmset riwayat={riwayat} lebar={kananW - 28} tinggi={ISI_H - 58 - 72 - 56} satuan="usd" kosong="Belum ada laporan omset 6 bulan terakhir." />
+            <GrafikOmset riwayat={riwayat} lebar={kananW - 28} tinggi={ISI_H - 58 - 72 - 56} satuan="usd" kosong="Belum ada omset 6 bulan terakhir." />
           </Stiker>
         </View>
       </View>
