@@ -29,7 +29,7 @@ export default function KasTab({ user }) {
   const canUpdateKas = (studioId) => isFullAdmin || myStudioIds.has(studioId)
   // Cermin role route PUT /studios/:id/rekening (server/src/routes/masterdata.js) -- saldo rekening
   // = sumber kas, jadi cuma role ini yang bisa ngubah saldo dari modal Update Kas.
-  const canEditRekening = ['ADVISOR','KEPALA_EKOSISTEM','KOORDINATOR']
+  const canEditRekening = ['ADVISOR','KEPALA_EKOSISTEM','KOORDINATOR','PENDAMPING']
     .some(r => user?.roles?.some(ur => ur.roleType === r))
 
   const studiosSearched = (statusData ?? []).filter(s =>

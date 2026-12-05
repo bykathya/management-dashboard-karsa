@@ -149,7 +149,7 @@ export const overview = async (req, res) => {
     // Dignity, Pengelola Dana tidak dihitung terpisah. Satu orang masuk satu kelompok: Koordinator >
     // Karyawan/Kader > Magang saja (7 Nov 2026).
     const peranUnit = (roleTypes) => ({ roles: { some: { roleType: { in: roleTypes }, ...PERAN_DIHITUNG } } })
-    const adaPengurus = peranUnit(['KOORDINATOR'])
+    const adaPengurus = peranUnit(['KOORDINATOR', 'PENDAMPING'])
     const adaStaf     = peranUnit(['KARYAWAN', 'KADER'])
     const [nPengurus, nStaf, nMagang] = await Promise.all([
       prisma.user.count({ where: { statusAktif: true, ...adaPengurus } }),

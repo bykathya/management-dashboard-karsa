@@ -63,7 +63,7 @@ export default function Forecasting({ user, onNavigate }) {
   const isFullAdmin = FULL_ADMIN.some(r => roles.some(ur => ur.roleType === r))
   const myStudioIds = new Set(roles.filter(r => r.studioId).map(r => r.studioId))
   const bisaUpdateKas = (studioId) => isFullAdmin || myStudioIds.has(studioId)
-  const canEditRekening = ['ADVISOR','KEPALA_EKOSISTEM','KOORDINATOR'].some(r => roles.some(ur => ur.roleType === r))
+  const canEditRekening = ['ADVISOR','KEPALA_EKOSISTEM','KOORDINATOR','PENDAMPING'].some(r => roles.some(ur => ur.roleType === r))
 
   const organisasi = useMemo(() => {
     const map = {}

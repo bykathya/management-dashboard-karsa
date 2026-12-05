@@ -5,7 +5,7 @@ import { checkRole } from '../middleware/checkRole.js'
 
 const router = Router()
 
-const aiAccess = checkRole(['ADVISOR','KOORDINATOR','KEPALA_EKOSISTEM'])
+const aiAccess = checkRole(['ADVISOR','KOORDINATOR','PENDAMPING','KEPALA_EKOSISTEM'])
 
 router.get('/insights',  authenticate, aiAccess, getInsights)
 router.post('/chat',     authenticate, aiAccess, chatWithAI)

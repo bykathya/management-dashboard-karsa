@@ -149,12 +149,11 @@ export const laporSimpanan = async (req, res) => {
     const isStudioTarget = nasabahTipe === 'STUDIO'
 
     // User biasa hanya bisa lapor untuk dirinya sendiri. Koordinator (atau lebih tinggi) boleh
-    // lapor untuk anggota mana saja (status tetap MENUNGGU, admin tetap konfirmasi). PENDAMPING
-    // SENGAJA gak ikut -- keputusan eksplisit user, posisi ini gak selalu relevan buat urusan
-    // koperasi tim (samain sama isKoordinator di client/src/pages/Koperasi/index.jsx).
+    // lapor untuk anggota mana saja (status tetap MENUNGGU, admin tetap konfirmasi). Secondline
+    // (PENDAMPING) setara Koordinator sejak 5 Des 2026 (keputusan Kepala Circle Karsa; samain isKoordinator di client Koperasi).
     if (!isStudioTarget && nasabahId !== req.user.id) {
       const boleh = (req.userRoles ?? []).some(r =>
-        ['KOORDINATOR','KEPALA_CIRCLE','KEPALA_RUMAH_USAHA','ADMIN_FUNGSIONAL','KEPALA_EKOSISTEM','ADVISOR'].includes(r.roleType)
+        ['KOORDINATOR','PENDAMPING','KEPALA_CIRCLE','KEPALA_RUMAH_USAHA','ADMIN_FUNGSIONAL','KEPALA_EKOSISTEM','ADVISOR'].includes(r.roleType)
       )
       if (!boleh) {
         return res.status(403).json({ success: false, message: 'Tidak bisa lapor untuk anggota lain' })

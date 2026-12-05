@@ -51,7 +51,7 @@ export function bolehLaporanUnit(roles = [], s) {
     (r.roleType === 'KEPALA_RUMAH_USAHA' && s.rumahUsahaId && r.rumahUsahaId === s.rumahUsahaId) ||
     (['KOORDINATOR', 'PENDAMPING', 'KADER'].includes(r.roleType) && r.studioId === s.id) ||
     // Koordinator Korporasi juga untuk unit di bawahnya.
-    (r.roleType === 'KOORDINATOR' && s.indukId && r.studioId === s.indukId))
+    (['KOORDINATOR', 'PENDAMPING'].includes(r.roleType) && s.indukId && r.studioId === s.indukId))
 }
 
 const SEL_UNIT = {
