@@ -25,7 +25,7 @@ import { uploadSkb }    from '../middleware/upload.js'
 const router = Router()
 
 const adminOnly       = checkRole(['ADVISOR', 'KEPALA_EKOSISTEM'])
-const koordinator     = checkRole(['ADVISOR', 'KEPALA_EKOSISTEM', 'KOORDINATOR'])
+const koordinator     = checkRole(['ADVISOR', 'KEPALA_EKOSISTEM', 'KOORDINATOR', 'PENDAMPING']) // + Secondline (5 Des 2026)
 const koordinatorPlus = checkRole(['ADVISOR', 'KEPALA_EKOSISTEM', 'KEPALA_CIRCLE', 'KEPALA_RUMAH_USAHA', 'KOORDINATOR', 'PENDAMPING'])
 
 router.get('/',                authenticate, populateRoles, getMasterdata)
