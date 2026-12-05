@@ -1,5 +1,21 @@
 import prisma from '../prisma.js'
-import { parsePagination, canManageMember } from '../utils/roles.js'
+import { parsePagination, canManageMember, hasAnyRole, SUPER_ADMIN } from '../utils/roles.js'
+
+// Lingkup feed SDM (5 Des 2026, laporan Kepala Circle Karsa: Koordinator melihat kader studio lain). Super Admin = semua;
+// Kepala Circle / Kepala Rumah Usaha = anggota unit di wilayahnya; Koordinator/Secondline = anggota studionya sendiri.
+async function idAnggotaLingkup(roles = []) {
+  if (hasAnyRole(roles, SUPER_ADMIN)) return null
+  const studioIds = roles.filter(r => ['KOORDINATOR', 'PENDAMPING'].includes(r.roleType) && r.studioId).map(r => r.studioId)
+  const circleIds = roles.filter(r => r.roleType === 'KEPALA_CIRCLE' && r.circleId).map(r => r.circleId)
+  const ruIds = roles.filter(r => r.roleType === 'KEPALA_RUMAH_USAHA' && r.rumahUsahaId).map(r => r.rumahUsahaId)
+  const or = [
+    ...(studioIds.length ? [{ studioId: { in: studioIds } }] : []),
+    ...(circleIds.length ? [{ studio: { circleId: { in: circleIds } } }, { circleId: { in: circleIds } }] : []),
+    ...(ruIds.length ? [{ studio: { rumahUsahaId: { in: ruIds } } }, { rumahUsahaId: { in: ruIds } }] : []),
+  ]
+  if (!or.length) return []
+  return [...new Set((await prisma.userRole.findMany({ where: { OR: or }, select: { userId: true } })).map(r => r.userId))]
+}
 
 // Requester sendiri (lihat riwayatnya sendiri) boleh, atau canManageMember terpusat (dulu di
 // sini pakai blanket FULL_ADMIN yang bikin Kepala Circle mana pun bisa akses kader circle lain
@@ -109,7 +125,9 @@ export const removeEvent = async (req, res) => {
 export const getAll = async (req, res) => {
   try {
     const { skip, limit } = parsePagination(req.query, 30)
+    const boleh = await idAnggotaLingkup(req.userRoles ?? [])
     const events = await prisma.kaderTimeline.findMany({
+      where: boleh ? { userId: { in: boleh } } : {},
       skip,
       take: limit,
       orderBy: { tanggal: 'desc' },

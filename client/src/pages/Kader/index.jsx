@@ -73,7 +73,15 @@ export default function Kader() {
   const [jurnalList, setJurnalList]     = useState([])
   const [loadingJurnal, setLoadingJurnal] = useState(false)
 
-  const { data: members } = useApi('/api/members?limit=200')
+  // lingkup=wilayah (5 Des 2026): Koordinator/Secondline hanya melihat anggota studionya sendiri, Kepala Circle circle-nya
+  const { data: members } = useApi('/api/members?limit=200&lingkup=wilayah')
+  // Kelompok studio yang ditampilkan: Koordinator/Secondline hanya studionya sendiri (anggota yang juga punya posisi di studio lain
+  // tidak memunculkan kelompok studio itu). Kepala Circle/Rumah Usaha & Super Admin: semua yang dikirim server (sudah sesuai wilayah).
+  const studioSaya = useMemo(() => {
+    const r = user?.roles ?? []
+    if (r.some(x => ['ADVISOR', 'KEPALA_EKOSISTEM', 'KEPALA_CIRCLE', 'KEPALA_RUMAH_USAHA'].includes(x.roleType))) return null
+    return new Set(r.filter(x => ['KOORDINATOR', 'PENDAMPING'].includes(x.roleType) && x.studioId).map(x => x.studioId))
+  }, [user])
 
   const canAdd = user?.roles?.some(r =>
     ['ADVISOR','KOORDINATOR','PENDAMPING','KEPALA_CIRCLE','KEPALA_RUMAH_USAHA','KEPALA_EKOSISTEM'].includes(r.roleType)
@@ -176,9 +184,9 @@ export default function Kader() {
 
   const allStudios = useMemo(() => {
     if (!members) return []
-    const names = [...new Set(members.flatMap(m => m.roles.map(r => r.studio?.nama).filter(Boolean)))]
+    const names = [...new Set(members.flatMap(m => m.roles.filter(r => !studioSaya || studioSaya.has(r.studioId)).map(r => r.studio?.nama).filter(Boolean)))]
     return ['Semua', ...names.sort()]
-  }, [members])
+  }, [members, studioSaya])
 
   const filteredMembers = useMemo(() => {
     if (!members) return []
@@ -201,7 +209,7 @@ export default function Kader() {
     // filteredMembers udah dijamin semuanya punya minimal 1 role studio (lihat filter adaStudio
     // di atas) -- gak perlu lagi cabang "Tanpa Studio".
     filteredMembers.forEach(m => {
-      m.roles.filter(r => r.studio).forEach(r => {
+      m.roles.filter(r => r.studio && (!studioSaya || studioSaya.has(r.studioId))).forEach(r => {
         const key = r.studio.nama
         // getRoleOrgUnit, bukan r.circle/r.rumahUsaha langsung -- role studio-scoped gak punya
         // circleId/rumahUsahaId di UserRole-nya sendiri, warnanya cuma bisa didapat lewat
@@ -211,7 +219,7 @@ export default function Kader() {
       })
     })
     return [...map.entries()].sort(([a], [b]) => a.localeCompare(b))
-  }, [filteredMembers])
+  }, [filteredMembers, studioSaya])
 
   return (
     <>
