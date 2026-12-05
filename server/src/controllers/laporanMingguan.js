@@ -390,7 +390,17 @@ export const getLaporanMingguan = async (req, res) => {
     const diBulan = (p) => p.tanggalPenilaian >= kalender.gte
     const ANGKA = (p, k) => `${p[k]}/5`
     let anggaranFoto = 2_500_000
+    // Kepala Circle / Kepala Rumah Usaha pemilik unit tidak masuk halaman Team (5 Des 2026, permintaan Kepala Circle Karsa:
+    // laporan dikirim ke mentor; review SDM kepala tidak perlu ikut walau ia juga Koordinator unit). Forecasting tetap memakai posisinya.
+    const kepalaUnit = new Set((await prisma.userRole.findMany({
+      where: { OR: [
+        ...(s.circleId ? [{ roleType: 'KEPALA_CIRCLE', circleId: s.circleId }] : []),
+        ...(s.rumahUsahaId ? [{ roleType: 'KEPALA_RUMAH_USAHA', rumahUsahaId: s.rumahUsahaId }] : []),
+      ] },
+      select: { userId: true },
+    })).map(r => r.userId))
     const tim = [...posisi.entries()]
+      .filter(([userId]) => !kepalaUnit.has(userId))
       .sort((a, b) => (a[1].urut - b[1].urut) || a[1].user.nama.localeCompare(b[1].user.nama, 'id'))
       .map(([userId, o]) => {
         const semua = penilaian.filter(p => p.userId === userId)
