@@ -24,6 +24,8 @@ import { getMonthAttributionRange, isReportInMonth, getReportingPeriod } from '.
 import { rataRataSkor } from '../utils/penilaianKader.js'
 import { ambilLogo } from './logoLaporan.js'
 import { NAMA_BULAN, MARKET, geserBulan, omsetDariLaporan, organisasiDari } from './laporanProgres.js'
+import { uangMasukUsd, indeksMinggu, rentangBulanWib, r2 } from '../utils/dailySheet.js'
+import { KURS_BAWAAN } from '../utils/uang.js'
 
 const TIM_UNIT = ['KOORDINATOR', 'PENDAMPING', 'KADER', 'KARYAWAN', 'ADMIN_FUNGSIONAL', 'MAGANG'] // + Admin studio (5 Des 2026)
 const LABEL_POSISI = { KOORDINATOR: 'Koordinator', PENDAMPING: 'Secondline', KADER: 'Kader', KARYAWAN: 'Talent', ADMIN_FUNGSIONAL: 'Admin', MAGANG: 'Magang' }
@@ -194,8 +196,8 @@ export const getLaporanMingguan = async (req, res) => {
         perMinggu[i] += u
       }
     }
-    const omsetBulan = omsetDariLaporan(laporanBulan)
-    const omset = {
+    let omsetBulan = omsetDariLaporan(laporanBulan)
+    let omset = {
       baris: [...barisMarket.values()].sort((a, b) => b.totalUsd - a.totalUsd)
         .map(b => ({ ...b, perMinggu: b.perMinggu.map(sen), totalUsd: sen(b.totalUsd), totalIdr: bulat(b.totalIdr) })),
       perMinggu: perMinggu.map(sen),
@@ -204,6 +206,53 @@ export const getLaporanMingguan = async (req, res) => {
         const o = omsetDariLaporan(laporanRows.filter(r => isReportInMonth(r, m.bulan, m.tahun)))
         return { bulan: m.bulan, tahun: m.tahun, label: NAMA_BULAN[m.bulan - 1], usd: o.usd, idr: o.idr, laporan: o.jumlahLaporan }
       }),
+    }
+
+    // ── Omset dari Daily Sheet (Karsa, 5 Des 2026) ───────────────────────
+    // Di Karsa tidak ada yang mengisi Laporan Omset: bila bulan ini tanpa Laporan Omset, omset = uang masuk order Daily Sheet
+    // (lunas = nilai order, belum lunas = DP, + tip), sama dengan Weekly Report web. Minggu mengikuti Daily Sheet:
+    // W1 = tgl 1–7, W2 = 8–14, W3 = 15–21, W4 = 22–akhir bulan. Riwayat 6 bulan ikut (bulan tanpa laporan).
+    const pakaiSheet = laporanBulan.length === 0
+    let mingguLaporan = periode.map(p => ({ nomor: p.nomor, periodeAwal: p.periodeAwal.toISOString(), periodeAkhir: p.periodeAkhir.toISOString(), label: p.label }))
+    if (pakaiSheet) {
+      const kursSheet = Number(laporanRows.at(-1)?.kurs) > 0 ? Number(laporanRows.at(-1).kurs) : KURS_BAWAAN
+      const bulanIniWib = rentangBulanWib(bulan, tahun)
+      const orderRiwayat = await prisma.orderProduksi.findMany({
+        where: { ...ORDER_KLIEN, studioId: s.id, status: { not: 'BATAL' }, tanggalMasuk: { gte: rentangBulanWib(deret[0].bulan, deret[0].tahun).gte, lt: bulanIniWib.lt } },
+        select: { tanggalMasuk: true, nilaiUsd: true, nilaiKotor: true, kurs: true, statusBayar: true, partialUsd: true, tipUsd: true, akun: { select: { namaAkun: true, platform: true } } },
+      })
+      const masukBulan = (o, b, t) => { const r = rentangBulanWib(b, t); return o.tanggalMasuk >= r.gte && o.tanggalMasuk < r.lt }
+      const orderBulan = orderRiwayat.filter(o => masukBulan(o, bulan, tahun))
+      const akhirTgl = new Date(Date.UTC(tahun, bulan, 0)).getUTCDate()
+      mingguLaporan = [0, 1, 2, 3].map(i => {
+        const a = 1 + 7 * i, b = i < 3 ? 7 + 7 * i : akhirTgl
+        return { nomor: i + 1, periodeAwal: new Date(Date.UTC(tahun, bulan - 1, a)).toISOString(), periodeAkhir: new Date(Date.UTC(tahun, bulan - 1, b)).toISOString(), label: `${a}–${b}` }
+      })
+      const perAkun = new Map()
+      const mingguSheet = [0, 0, 0, 0]
+      for (const o of orderBulan) {
+        const u = uangMasukUsd(o, kursSheet)
+        const nama = o.akun?.namaAkun ?? 'Tanpa akun'
+        const k = `${o.akun?.platform ?? ''}|${nama.toLowerCase()}`
+        const b = perAkun.get(k) ?? { kunci: k, market: o.akun?.platform ?? null, marketLabel: o.akun?.platform ?? 'Lainnya', akun: nama, label: o.akun?.platform ? `${o.akun.platform} · ${nama}` : nama, perMinggu: [0, 0, 0, 0], totalUsd: 0, totalIdr: 0 }
+        const w = indeksMinggu(o.tanggalMasuk)
+        b.perMinggu[w] += u; b.totalUsd += u; b.totalIdr += u * kursSheet
+        mingguSheet[w] += u
+        perAkun.set(k, b)
+      }
+      const usdBulan = r2(mingguSheet.reduce((a, x) => a + x, 0))
+      omsetBulan = { usd: usdBulan, idr: bulat(usdBulan * kursSheet), jumlahLaporan: 0 }
+      omset = {
+        baris: [...perAkun.values()].filter(b => b.totalUsd > 0).sort((a, b) => b.totalUsd - a.totalUsd)
+          .map(b => ({ ...b, perMinggu: b.perMinggu.map(sen), totalUsd: sen(b.totalUsd), totalIdr: bulat(b.totalIdr) })),
+        perMinggu: mingguSheet.map(sen),
+        totalUsd: omsetBulan.usd, totalIdr: omsetBulan.idr, jumlahLaporan: 0, sumber: 'daily-sheet', jumlahOrder: orderBulan.length,
+        riwayat: omset.riwayat.map(m => {
+          if (m.laporan > 0) return m
+          const usdM = r2(orderRiwayat.filter(o => masukBulan(o, m.bulan, m.tahun)).reduce((a, o) => a + uangMasukUsd(o, kursSheet), 0))
+          return { ...m, usd: usdM, idr: bulat(usdM * kursSheet) }
+        }),
+      }
     }
 
     // ── Posisi tim (dipakai Forecasting & Team) ─────────────────────────
@@ -216,29 +265,53 @@ export const getLaporanMingguan = async (req, res) => {
     // ── Financial Forecasting ───────────────────────────────────────────
     const dibayar = new Set(gajiRows.filter(g => g.status === 'DIBAYAR').map(g => g.userId))
     const kelompok = []
-    if (thpRows.length) {
-      if (gajiDirinci) {
-        const perOrang = new Map()
-        for (const t of thpRows) {
-          const g = perOrang.get(t.userId) ?? { id: `thp:${t.userId}`, jenis: 'THP', judul: t.user?.nama ?? 'Anggota', sub: posisi.get(t.userId)?.label ?? null, baris: [] }
-          g.baris.push({ kunci: `thp:${t.userId}:${g.baris.length}`, label: 'THP', jumlah: bulat(t.takeHomePay), centang: dibayar.has(t.userId) })
-          perOrang.set(t.userId, g)
+    // Financial Forecasting (Karsa, 5 Des 2026): bila unit sudah mengisi estimasi FF bulan ini, rinciannya = kategori & pos FF
+    // (centang = pos sudah ditandai lunas/ditransfer), menggantikan THP + pengeluaran rutin + SHU. Kategori TIM diringkas per
+    // kategori kecuali "Rinci gaji per orang" dicentang.
+    const ffKat = await prisma.ffKategori.findMany({ where: { studioId: s.id, tahun, bulan }, orderBy: [{ urutan: 'asc' }, { createdAt: 'asc' }],
+      include: { item: { orderBy: [{ urutan: 'asc' }, { createdAt: 'asc' }], select: { id: true, nama: true, rupiah: true, lunas: true, userId: true } } } })
+    const adaFf = ffKat.some(k => k.item.length)
+    const ffTotal = bulat(ffKat.reduce((a, k) => a + k.item.reduce((x, i) => x + (i.rupiah ?? 0), 0), 0))
+    if (adaFf) {
+      const namaOrang = new Map((await prisma.user.findMany({ where: { id: { in: ffKat.flatMap(k => k.item.map(i => i.userId)).filter(Boolean) } }, select: { id: true, nama: true } })).map(u => [u.id, u.nama]))
+      for (const k of ffKat) {
+        if (!k.item.length) continue
+        const tim = k.jenis === 'TIM'
+        if (tim && !gajiDirinci) {
+          const orang = new Set(k.item.map(i => i.userId).filter(Boolean))
+          kelompok.push({ id: `ff:${k.id}`, jenis: 'THP', judul: k.nama, sub: orang.size ? `${orang.size} orang` : null,
+            baris: [{ kunci: `ff:${k.id}`, label: orang.size ? `${k.nama} (${orang.size} orang)` : k.nama, jumlah: bulat(k.item.reduce((x, i) => x + (i.rupiah ?? 0), 0)), centang: k.item.every(i => i.lunas) }] })
+          continue
         }
-        kelompok.push(...perOrang.values())
-      } else {
-        const orang = new Set(thpRows.map(t => t.userId))
-        kelompok.push({
-          id: 'thp', jenis: 'THP', judul: 'Pendapatan Anggota', sub: `${orang.size} orang`,
-          baris: [{ kunci: 'thp', label: `Pendapatan Anggota (${orang.size} orang)`, jumlah: thpRows.reduce((a, t) => a + bulat(t.takeHomePay), 0), centang: [...orang].every(id => dibayar.has(id)) }],
-        })
+        kelompok.push({ id: `ff:${k.id}`, jenis: tim ? 'THP' : 'LAINNYA', judul: k.nama,
+          baris: k.item.map(i => ({ kunci: `ff:${i.id}`, label: i.userId && namaOrang.get(i.userId) ? `${namaOrang.get(i.userId)} · ${i.nama}` : i.nama, jumlah: bulat(i.rupiah), centang: !!i.lunas })) })
       }
     }
-    for (const id of ['SUPPORT', 'SUBSCRIPTION', 'LAINNYA']) {
-      const isi = rutinRows.filter(r => r.kategori === id)
-      if (isi.length) kelompok.push({ id: `rutin:${id}`, jenis: id, judul: LABEL_RUTIN[id], baris: isi.map(r => ({ kunci: `rutin:${r.id}`, label: r.nama, jumlah: bulat(r.jumlah), centang: false })) })
+    if (!adaFf) {
+      if (thpRows.length) {
+        if (gajiDirinci) {
+          const perOrang = new Map()
+          for (const t of thpRows) {
+            const g = perOrang.get(t.userId) ?? { id: `thp:${t.userId}`, jenis: 'THP', judul: t.user?.nama ?? 'Anggota', sub: posisi.get(t.userId)?.label ?? null, baris: [] }
+            g.baris.push({ kunci: `thp:${t.userId}:${g.baris.length}`, label: 'THP', jumlah: bulat(t.takeHomePay), centang: dibayar.has(t.userId) })
+            perOrang.set(t.userId, g)
+          }
+          kelompok.push(...perOrang.values())
+        } else {
+          const orang = new Set(thpRows.map(t => t.userId))
+          kelompok.push({
+            id: 'thp', jenis: 'THP', judul: 'Pendapatan Anggota', sub: `${orang.size} orang`,
+            baris: [{ kunci: 'thp', label: `Pendapatan Anggota (${orang.size} orang)`, jumlah: thpRows.reduce((a, t) => a + bulat(t.takeHomePay), 0), centang: [...orang].every(id => dibayar.has(id)) }],
+          })
+        }
+      }
+      for (const id of ['SUPPORT', 'SUBSCRIPTION', 'LAINNYA']) {
+        const isi = rutinRows.filter(r => r.kategori === id)
+        if (isi.length) kelompok.push({ id: `rutin:${id}`, jenis: id, judul: LABEL_RUTIN[id], baris: isi.map(r => ({ kunci: `rutin:${r.id}`, label: r.nama, jumlah: bulat(r.jumlah), centang: false })) })
+      }
+      const shu = s.statusShu ? bulat(s.totalShu) : 0
+      if (shu > 0) kelompok.push({ id: 'shu', jenis: 'SHU', judul: 'SHU', baris: [{ kunci: 'shu', label: 'SHU (saham unit)', jumlah: shu, centang: false }] })
     }
-    const shu = s.statusShu ? bulat(s.totalShu) : 0
-    if (shu > 0) kelompok.push({ id: 'shu', jenis: 'SHU', judul: 'SHU', baris: [{ kunci: 'shu', label: 'SHU (saham unit)', jumlah: shu, centang: false }] })
     // Pengeluaran per item + total laporan lama yang belum punya rincian (data lama) — supaya
     // jumlahnya = total pengeluaran laporan bulan ini (sama dengan Monthly Report).
     const tanpaItem = laporanBulan.filter(r => (r.pengeluaran ?? 0) > 0 && !itemRows.some(p => p.tanggal >= r.periodeAwal && p.tanggal <= r.periodeAkhir))
@@ -256,7 +329,7 @@ export const getLaporanMingguan = async (req, res) => {
       })
     }
     for (const g of kelompok) g.subtotal = g.baris.reduce((a, b) => a + b.jumlah, 0)
-    const totalCpm = bulat(cpmMap[s.id]?.totalCpm ?? 0)
+    const totalCpm = adaFf ? ffTotal : bulat(cpmMap[s.id]?.totalCpm ?? 0)
     const totalTambahan = bulat(laporanBulan.reduce((a, r) => a + (r.pengeluaran ?? 0), 0))
     const totalPengeluaran = totalCpm + totalTambahan
     const forecasting = {
@@ -365,7 +438,7 @@ export const getLaporanMingguan = async (req, res) => {
         lingkup: org
           ? { kunci: `${org.jenis}:${org.id}`, jenis: org.jenis, id: org.id, nama: org.nama, slotWarna: org.slotWarna, situs: null, logoUrl: await ambilLogo(org.jenis === 'korporasi' ? 'unit' : org.jenis, org.id) }
           : { kunci: 'tanpa', jenis: null, id: null, nama: null, slotWarna: 1, situs: null },
-        minggu: periode.map(p => ({ nomor: p.nomor, periodeAwal: p.periodeAwal.toISOString(), periodeAkhir: p.periodeAkhir.toISOString(), label: p.label })),
+        minggu: mingguLaporan,
         omset, forecasting, keuangan, potensi, goal, tim,
       },
     })
