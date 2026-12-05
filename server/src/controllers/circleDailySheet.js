@@ -24,6 +24,12 @@ export const PROGRES = ['WAITLIST', 'WIP', 'REVISI', 'DONE']
 export const JALUR = ['VGen Payments', 'PayPal', 'Ko-fi', 'Transfer bank', 'Lainnya']
 const STATUS_INBOX = ['TANYA', 'DEAL', 'BATAL']
 
+// Untuk kolom DATE (InboxSheet.tanggal): 1 bulan ini s.d. sebelum 1 bulan berikutnya, tengah malam UTC.
+function rentangTanggal(bulan) {
+  const [t, b] = String(bulan).split('-').map(Number)
+  const berikut = b === 12 ? `${t + 1}-01` : `${t}-${String(b + 1).padStart(2, '0')}`
+  return { gte: new Date(`${bulan}-01T00:00:00.000Z`), lt: new Date(`${berikut}-01T00:00:00.000Z`) }
+}
 function rentangBulan(bulan) {
   if (!/^\d{4}-\d{2}$/.test(String(bulan ?? ''))) return null
   const [t, b] = bulan.split('-').map(Number)
@@ -64,7 +70,9 @@ export const muat = async (req, res) => {
     const [akunList, anggota, inbox, orders, terakhir] = await Promise.all([
       prisma.akunProduksi.findMany({ where: { studioId, namaAkun: { not: AKUN_OTOMATIS }, ...(p.akunAdmin ? { id: { in: p.akunAdmin } } : {}) }, orderBy: [{ platform: 'asc' }, { namaAkun: 'asc' }], select: { id: true, namaAkun: true, platform: true, feePersen: true } }),
       anggotaStudio(studioId),
-      prisma.inboxSheet.findMany({ where: { studioId, tanggal: rentang, ...(p.akunAdmin ? { akunId: { in: p.akunAdmin } } : {}) }, orderBy: [{ tanggal: 'desc' }, { createdAt: 'desc' }] }),
+      // InboxSheet.tanggal bertipe DATE (tanpa jam): pakai batas tanggal kalender, bukan jam WIB. Dengan batas WIB
+      // (30 Nov 17:00 UTC) Prisma memotongnya jadi 30 Nov, sehingga inbox tanggal terakhir bulan masuk ke bulan berikutnya (5 Des 2026).
+      prisma.inboxSheet.findMany({ where: { studioId, tanggal: rentangTanggal(req.query.bulan), ...(p.akunAdmin ? { akunId: { in: p.akunAdmin } } : {}) }, orderBy: [{ tanggal: 'desc' }, { createdAt: 'desc' }] }),
       // Order bulan ini + order bulan lalu yang belum Done (masih di antrean)
       prisma.orderProduksi.findMany({
         where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, ...filterAkun, OR: [{ tanggalMasuk: rentang }, { status: { not: 'SELESAI' }, tanggalMasuk: { lt: rentang.gte } }] },
