@@ -191,7 +191,7 @@ export async function getSkorRingkasan(req, res) {
         // kena filter studio sama sekali (where cuma { statusAktif: true }), jadi entitas non-kader
         // ikut nongol di ringkasan.
         AND: [
-          { roles: { some: { studioId: { not: null }, roleType: { in: ['KOORDINATOR', 'PENDAMPING', 'KADER', 'KARYAWAN', 'MAGANG'] } } } },
+          { roles: { some: { studioId: { not: null }, roleType: { in: ['KOORDINATOR', 'PENDAMPING', 'KADER', 'KARYAWAN', 'MAGANG', 'ADMIN_FUNGSIONAL'] } } } }, // + Admin studio (5 Des 2026)
           ...(isSuperAdmin ? [] : [{ roles: { some: { OR: scopeOr } } }]),
         ],
       },
