@@ -28,7 +28,8 @@ function labelSkor(rataRata) {
 // senior (tetap), KADER/KARYAWAN sama-sama karyawan, MAGANG paling bawah. Kalau kader punya lebih
 // dari satu role operasional (mis. Koordinator di satu studio, Karyawan di studio lain), yang
 // ditampilkan adalah tier PALING SENIOR-nya.
-const TIER_RANK = { KOORDINATOR: 0, PENDAMPING: 0, KADER: 1, KARYAWAN: 1, MAGANG: 2 } // Secondline setara Koordinator (3 Des 2026)
+// Secondline setara Koordinator (3 Des 2026); Admin studio = Pengurus Inti, sama ROLE_TIER klien (7 Des 2026)
+const TIER_RANK = { KOORDINATOR: 0, PENDAMPING: 0, ADMIN_FUNGSIONAL: 0, KADER: 1, KARYAWAN: 1, MAGANG: 2 }
 const TIER_LABEL_BY_RANK = { 0: 'tetap', 1: 'karyawan', 2: 'magang' }
 function statusTier(roles) {
   const relevant = roles.filter(r => r.roleType in TIER_RANK)

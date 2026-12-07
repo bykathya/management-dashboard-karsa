@@ -11,7 +11,7 @@ import RingkasanPerforma from './RingkasanPerforma'
 // Tier dari role OPERASIONAL kader (bukan getHighestRole keseluruhan -- orang bisa punya role
 // senior di studio lain, tapi yang relevan buat tier di sini cuma posisi Koordinator/Kader/
 // Karyawan/Magang-nya). Sama persis statusTier() di server/src/controllers/penilaianKader.js.
-const TIER_RANK = { KOORDINATOR: 0, PENDAMPING: 0, KADER: 1, KARYAWAN: 1, ADMIN_FUNGSIONAL: 1, MAGANG: 2 } // Secondline setara Koordinator (3 Des 2026)
+const TIER_RANK = { KOORDINATOR: 0, PENDAMPING: 0, ADMIN_FUNGSIONAL: 0, KADER: 1, KARYAWAN: 1, MAGANG: 2 } // Admin = Pengurus Inti (ROLE_TIER) // Secondline setara Koordinator (3 Des 2026)
 const TIER_BY_RANK = { 0: 'tetap', 1: 'karyawan', 2: 'magang' }
 function kaderTier(roles) {
   const relevant = roles.filter(r => r.roleType in TIER_RANK && r.studio)
