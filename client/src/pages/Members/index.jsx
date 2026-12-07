@@ -276,6 +276,23 @@ function MemberDrawer({ member, onClose, onNonaktifkan, onRoleUpdated, canManage
 
   const isShellAccount = /^noaccount-.+@[a-z0-9-]+\.internal$/.test(member.email ?? '')
 
+  // Ganti email login akun aktif (7 Des 2026)
+  const [emailMode, setEmailMode] = useState(false)
+  const [emailBaru, setEmailBaru] = useState('')
+  const [emailMsg, setEmailMsg] = useState(null)
+  const [emailLoading, setEmailLoading] = useState(false)
+  const doGantiEmail = async () => {
+    if (!emailBaru.trim()) return setEmailMsg({ ok: false, text: 'Email wajib diisi' })
+    setEmailLoading(true); setEmailMsg(null)
+    try {
+      const res = await api.patch(`/api/members/${member.id}/email`, { email: emailBaru.trim() })
+      setEmailMsg({ ok: true, text: res.data.message })
+      setTimeout(() => { setEmailMode(false); setEmailMsg(null); setEmailBaru(''); onRoleUpdated() }, 1800)
+    } catch (e) {
+      setEmailMsg({ ok: false, text: e.response?.data?.message || 'Gagal mengganti email' })
+    } finally { setEmailLoading(false) }
+  }
+
   const doGrantAccess = async () => {
     if (!grantEmail.trim()) return setGrantMsg({ ok: false, text: 'Email wajib diisi' })
     if (grantPassword.length < 8) return setGrantMsg({ ok: false, text: 'Password minimal 8 karakter' })
@@ -885,6 +902,30 @@ function MemberDrawer({ member, onClose, onNonaktifkan, onRoleUpdated, canManage
                 </div>
               )
             )}
+
+            {/* Ganti Email */}
+            {!isShellAccount && (!emailMode ? (
+              <button onClick={() => { setEmailMode(true); setEmailBaru(member.email ?? ''); setResetMode(false); setConfirming(false) }}
+                style={{ width: '100%', padding: '10px', borderRadius: 10, background: 'var(--bg-surface)', color: 'var(--text-secondary)', border: '1px solid var(--border)', fontWeight: 700, cursor: 'pointer' }}>
+                Ganti Email
+              </button>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0 }}>
+                  Email login baru untuk <strong>{member.nama}</strong> (sekarang: {member.email})
+                </p>
+                <input type="email" placeholder="nama@gmail.com" value={emailBaru} onChange={e => setEmailBaru(e.target.value)}
+                  onKeyDown={e => e.key === 'Enter' && doGantiEmail()}
+                  style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-input)', color: 'var(--text)', fontSize: 13, width: '100%', boxSizing: 'border-box' }} />
+                {emailMsg && <span style={{ fontSize: 12, color: emailMsg.ok ? 'var(--green)' : 'var(--red)', fontWeight: 600 }}>{emailMsg.text}</span>}
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button onClick={() => { setEmailMode(false); setEmailMsg(null) }} className="btn btn-ghost" style={{ flex: 1 }}>Batal</button>
+                  <button onClick={doGantiEmail} disabled={emailLoading} className="btn btn-primary" style={{ flex: 1, opacity: emailLoading ? 0.6 : 1 }}>
+                    {emailLoading ? 'Menyimpan…' : 'Simpan'}
+                  </button>
+                </div>
+              </div>
+            ))}
 
             {/* Reset Password */}
             {!isShellAccount && (!resetMode ? (
