@@ -348,6 +348,33 @@ export const toggleKoperasi = async (req, res) => {
   }
 }
 
+// Ganti email login akun yang SUDAH aktif (7 Des 2026, permintaan Kepala Circle Karsa: email Haniefam berganti).
+// Wewenang sama persis resetPassword (senioritas + canManageMember); semua sesi lama akun itu ikut keluar.
+export const gantiEmail = async (req, res) => {
+  try {
+    const { id } = req.params
+    const email = String(req.body?.email ?? '').trim().toLowerCase()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return res.status(422).json({ success: false, message: 'Format email tidak valid' })
+    if (id === req.user.id) return res.status(400).json({ success: false, message: 'Email akun sendiri tidak bisa diganti dari sini' })
+    const user = await prisma.user.findUnique({ where: { id }, select: { id: true, nama: true, email: true, roles: true } })
+    if (!user) return res.status(404).json({ success: false, message: 'Anggota tidak ditemukan' })
+    if (/^noaccount-.+@[a-z0-9-]+\.internal$/.test(user.email)) return res.status(400).json({ success: false, message: 'Akun ini belum punya akses login. Pakai "Aktifkan akses login".' })
+    if (!hasAnyRole(req.userRoles, SUPER_ADMIN) && bestLevel(user.roles) < bestLevel(req.userRoles)) {
+      return res.status(403).json({ success: false, message: 'Tidak bisa mengganti email akun dengan role lebih senior' })
+    }
+    if (!hasAnyRole(req.userRoles, SUPER_ADMIN) && !(await canManageMember(id, req.userRoles ?? []))) {
+      return res.status(403).json({ success: false, message: 'Tidak punya wewenang mengganti email akun ini' })
+    }
+    if (email === user.email) return res.json({ success: true, message: 'Email tidak berubah' })
+    const dipakai = await prisma.user.findUnique({ where: { email }, select: { id: true } })
+    if (dipakai) return res.status(409).json({ success: false, message: 'Email ini sudah dipakai akun lain' })
+    await prisma.user.update({ where: { id }, data: { email, refreshTokenVersion: { increment: 1 } } })
+    return res.json({ success: true, message: `Email ${user.nama} diganti menjadi ${email}` })
+  } catch {
+    return res.status(500).json({ success: false, message: 'Gagal mengganti email' })
+  }
+}
+
 export const resetPassword = async (req, res) => {
   try {
     const { id } = req.params

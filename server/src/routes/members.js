@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { getAll, getById, onboard, nonaktifkan, updateRole, updateRoleThp, addUserRole, removeUserRole, updateProfile, toggleLiveIn, toggleKoperasi, resetPassword, grantAccess, deleteUser } from '../controllers/members.js'
+import { getAll, getById, onboard, nonaktifkan, updateRole, updateRoleThp, addUserRole, removeUserRole, updateProfile, toggleLiveIn, toggleKoperasi, resetPassword, gantiEmail, grantAccess, deleteUser } from '../controllers/members.js'
 import { authenticate } from '../middleware/auth.js'
 import { checkRole, populateRoles } from '../middleware/checkRole.js'
 
@@ -18,6 +18,7 @@ router.post('/:id/roles',           authenticate, adminOnly, addUserRole)
 router.patch('/:id/livein',          authenticate, adminOnly, toggleLiveIn)
 router.patch('/:id/koperasi',        authenticate, adminOnly, toggleKoperasi)
 router.patch('/:id/reset-password', authenticate, adminOnly, resetPassword)
+router.patch('/:id/email',          authenticate, adminOnly, gantiEmail)
 router.patch('/:id/grant-access',   authenticate, adminOnly, grantAccess)
 router.patch('/:id/profile',        authenticate, adminOnly, updateProfile)
 router.delete('/:id',               authenticate, checkRole(['ADVISOR','KEPALA_EKOSISTEM']), deleteUser)
