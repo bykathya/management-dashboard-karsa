@@ -26,6 +26,7 @@ import { ambilLogo } from './logoLaporan.js'
 import { NAMA_BULAN, MARKET, geserBulan, omsetDariLaporan, organisasiDari } from './laporanProgres.js'
 import { uangMasukUsd, indeksMinggu as mingguSheetKe, rentangBulanWib, r2 } from '../utils/dailySheet.js'
 import { KURS_BAWAAN } from '../utils/uang.js'
+import { fotoDariTautan } from '../utils/fotoTautan.js'
 
 const TIM_UNIT = ['KOORDINATOR', 'PENDAMPING', 'KADER', 'KARYAWAN', 'ADMIN_FUNGSIONAL', 'MAGANG'] // + Admin studio (5 Des 2026)
 const LABEL_POSISI = { KOORDINATOR: 'Koordinator', PENDAMPING: 'Secondline', KADER: 'Kader', KARYAWAN: 'Talent', ADMIN_FUNGSIONAL: 'Admin', MAGANG: 'Magang' }
@@ -399,6 +400,13 @@ export const getLaporanMingguan = async (req, res) => {
       ] },
       select: { userId: true },
     })).map(r => r.userId))
+    // Foto halaman Team: foto akun (data URI) bila ada; bila tidak, foto profil "Tentang aku" di web kerja (tautan) diambil server.
+    const fotoProfil = new Map()
+    if (!ringkas) {
+      const tanpaFoto = [...posisi.entries()].filter(([id, o]) => !kepalaUnit.has(id) && !fotoAman(o.user.fotoUrl)).map(([id]) => id)
+      const profil = tanpaFoto.length ? await prisma.profilAnggota.findMany({ where: { userId: { in: tanpaFoto }, fotoUrl: { not: null } }, select: { userId: true, fotoUrl: true } }) : []
+      await Promise.all(profil.map(async p => { const d = await fotoDariTautan(p.fotoUrl); if (d) fotoProfil.set(p.userId, d) }))
+    }
     const tim = [...posisi.entries()]
       .filter(([userId]) => !kepalaUnit.has(userId))
       .sort((a, b) => (a[1].urut - b[1].urut) || a[1].user.nama.localeCompare(b[1].user.nama, 'id'))
@@ -408,7 +416,7 @@ export const getLaporanMingguan = async (req, res) => {
         // Bulan ini ada → semua penilaian bulan ini; belum ada → penilaian terakhir saja.
         const ps = bulanIni.length ? bulanIni : semua.slice(0, 1)
         const terbaru = ps[0]
-        let fotoUrl = ringkas ? null : fotoAman(o.user.fotoUrl)
+        let fotoUrl = ringkas ? null : (fotoAman(o.user.fotoUrl) ?? fotoProfil.get(userId) ?? null)
         if (fotoUrl && fotoUrl.length > anggaranFoto) fotoUrl = null
         else if (fotoUrl) anggaranFoto -= fotoUrl.length
         return {
