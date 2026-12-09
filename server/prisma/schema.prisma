@@ -2937,3 +2937,71 @@ model PengaturanKurs {
   diubahOleh String?
   updatedAt  DateTime @updatedAt
 }
+
+// KPI ADMIN (Karsa Circle, 9 Des 2026): check-in harian & mingguan pemegang akun jualan. Daftar indikator per studio (Admin, Admin + PM,
+// atau daftar khusus satu orang), diatur Koordinator/Secondline. Siapa yang punya KPI ditentukan lewat KpiAnggota (bukan peran),
+// jadi admin Fiverr/Etsy bisa dilewati dan Koordinator/Secondline pemegang akun bisa ikut. Minggu = minggu Daily Sheet (1–7, 8–14, 15–21, 22–akhir).
+model KpiDaftar {
+  id        String         @id @default(cuid())
+  studioId  String
+  nama      String
+  ketentuan String? // ketentuan evaluasi (satu baris per tahap), tampil di KPI saya
+  ambang    Int            @default(80) // persen harian minimal sebelum dicatat di ketentuan evaluasi
+  createdAt DateTime       @default(now())
+  indikator KpiIndikator[]
+  anggota   KpiAnggota[]
+
+  @@index([studioId])
+}
+
+model KpiIndikator {
+  id        String       @id @default(cuid())
+  daftarId  String
+  daftar    KpiDaftar    @relation(fields: [daftarId], references: [id], onDelete: Cascade)
+  teks      String
+  kelompok  String?
+  frekuensi String       @default("HARIAN") // HARIAN | MINGGUAN
+  otomatis  String? // ORDER_HARI | ORDER_MINGGU | TANPA_TELAT (dari Daily Sheet)
+  nominal   Float? // USD, untuk ORDER_HARI / ORDER_MINGGU
+  urutan    Int          @default(0)
+  aktif     Boolean      @default(true)
+  centang   KpiCentang[]
+
+  @@index([daftarId])
+}
+
+model KpiAnggota {
+  id        String    @id @default(cuid())
+  userId    String
+  studioId  String
+  daftarId  String
+  daftar    KpiDaftar @relation(fields: [daftarId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, studioId])
+}
+
+model KpiCentang {
+  id          String       @id @default(cuid())
+  userId      String
+  studioId    String
+  indikatorId String
+  indikator   KpiIndikator @relation(fields: [indikatorId], references: [id], onDelete: Cascade)
+  tanggal     DateTime     @db.Date // harian = tanggal itu; mingguan = tanggal pertama minggunya
+  createdAt   DateTime     @default(now())
+
+  @@unique([userId, indikatorId, tanggal])
+  @@index([studioId, tanggal])
+}
+
+model KpiCatatan {
+  id        String   @id @default(cuid())
+  userId    String
+  studioId  String
+  tanggal   DateTime @db.Date
+  jenis     String // HARIAN (What I did) | EVALUASI (per minggu) | ALASAN (hari di bawah ambang)
+  isi       String
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, studioId, tanggal, jenis])
+}

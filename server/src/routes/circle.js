@@ -32,6 +32,7 @@ import * as Pf from '../controllers/circleProfil.js'
 import * as Mn from '../controllers/circleMentor.js'
 import * as Pm from '../controllers/circlePemasukan.js'
 import * as Ds from '../controllers/circleDailySheet.js'
+import * as Kp from '../controllers/circleKpi.js'
 import { getInfo } from '../controllers/circleInfo.js'
 import * as Ms from '../controllers/manifestSop.js'
 import { authenticate } from '../middleware/auth.js'
@@ -490,6 +491,15 @@ router.post('/pemasukan',           authenticate, populateRoles, Pm.tambah)
 router.patch('/pemasukan/:id/lunas', authenticate, populateRoles, Pm.aturLunas)
 router.delete('/pemasukan/:id',     authenticate, populateRoles, Pm.hapus)
 // Daily Sheet (Karsa Circle, 27 Nov 2026) — inbox, order progress, lempar kerjaan
+// KPI Admin (9 Des 2026)
+router.get('/kpi',                        authenticate, populateRoles, Kp.muat)
+router.put('/kpi/centang',                authenticate, populateRoles, Kp.centang)
+router.put('/kpi/catatan',                authenticate, populateRoles, Kp.catatan)
+router.get('/kpi/rekap',                  authenticate, populateRoles, Kp.rekap)
+router.get('/kpi/atur',                   authenticate, populateRoles, Kp.atur)
+router.put('/kpi/atur/daftar',            authenticate, populateRoles, Kp.simpanDaftar)
+router.delete('/kpi/atur/daftar/:id',     authenticate, populateRoles, Kp.hapusDaftar)
+router.put('/kpi/atur/anggota',           authenticate, populateRoles, Kp.aturAnggota)
 router.get('/daily-sheet',                authenticate, populateRoles, Ds.muat)
 router.get('/daily-sheet/order-saya',     authenticate, populateRoles, Ds.orderSaya) // semua anggota, tanpa uang (30 Nov 2026)
 router.post('/daily-sheet/inbox',         authenticate, populateRoles, Ds.tambahInbox)

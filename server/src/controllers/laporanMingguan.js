@@ -27,6 +27,7 @@ import { NAMA_BULAN, MARKET, geserBulan, omsetDariLaporan, organisasiDari } from
 import { uangMasukUsd, indeksMinggu as mingguSheetKe, rentangBulanWib, r2 } from '../utils/dailySheet.js'
 import { KURS_BAWAAN } from '../utils/uang.js'
 import { fotoDariTautan } from '../utils/fotoTautan.js'
+import { ringkasBulanKpi } from '../utils/kpi.js'
 
 const TIM_UNIT = ['KOORDINATOR', 'PENDAMPING', 'KADER', 'KARYAWAN', 'ADMIN_FUNGSIONAL', 'MAGANG'] // + Admin studio (5 Des 2026)
 const LABEL_POSISI = { KOORDINATOR: 'Koordinator', PENDAMPING: 'Secondline', KADER: 'Kader', KARYAWAN: 'Talent', ADMIN_FUNGSIONAL: 'Admin', MAGANG: 'Magang' }
@@ -434,6 +435,20 @@ export const getLaporanMingguan = async (req, res) => {
         }
       })
 
+    // KPI Admin (9 Des 2026): halaman sendiri setelah Team, berisi semua pemegang KPI di unit ini. Tanpa nilai uang.
+    const kpi = []
+    if (!ringkas) {
+      const anggotaKpi = await prisma.kpiAnggota.findMany({ where: { studioId: s.id }, include: { daftar: { include: { indikator: { where: { aktif: true }, orderBy: { urutan: 'asc' } } } } } })
+      const namaKpi = new Map((await prisma.user.findMany({ where: { id: { in: anggotaKpi.map(x => x.userId) }, statusAktif: true }, select: { id: true, nama: true } })).map(u => [u.id, u.nama]))
+      const bulanKunci = `${tahun}-${String(bulan).padStart(2, '0')}`
+      for (const x of anggotaKpi) {
+        if (!namaKpi.has(x.userId)) continue
+        const minggu = await ringkasBulanKpi(prisma, { studioId: s.id, userId: x.userId, daftar: x.daftar, bulan: bulanKunci })
+        kpi.push({ userId: x.userId, nama: namaKpi.get(x.userId), peran: x.daftar.nama, fotoUrl: tim.find(t => t.userId === x.userId)?.fotoUrl ?? null, minggu })
+      }
+      kpi.sort((a, b) => a.nama.localeCompare(b.nama, 'id'))
+    }
+
     const goal = goalRows.map(g => ({
       nama: g.nama, target: g.targetValue, kini: g.currentValue, satuan: g.satuan, tercapai: !!g.tercapai, deadline: g.deadline,
       persen: g.targetValue > 0 ? Math.min(100, Math.round((g.currentValue / g.targetValue) * 100)) : (g.tercapai ? 100 : 0),
@@ -457,7 +472,7 @@ export const getLaporanMingguan = async (req, res) => {
           ? { kunci: `${org.jenis}:${org.id}`, jenis: org.jenis, id: org.id, nama: org.nama, slotWarna: org.slotWarna, situs: null, logoUrl: await ambilLogo(org.jenis === 'korporasi' ? 'unit' : org.jenis, org.id) }
           : { kunci: 'tanpa', jenis: null, id: null, nama: null, slotWarna: 1, situs: null },
         minggu: mingguLaporan,
-        omset, forecasting, keuangan, potensi, goal, tim,
+        omset, forecasting, keuangan, potensi, goal, tim, kpi,
       },
     })
   } catch (e) {

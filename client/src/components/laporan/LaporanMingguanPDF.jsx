@@ -7,7 +7,7 @@
 //   (equity awal & est. akhir bulan, kas bank vs luar bank) → Progres Omset
 //   (akun × minggu + grafik bulanan) → Renstra/KPI (4 kategori, bila diisi) →
 //   Potensi Pendapatan (antrean order per akun, bila ada) → Team (satu halaman per
-//   orang: evaluasi teknis & non-teknis) → Terima Kasih.
+//   orang: evaluasi teknis & non-teknis) → KPI Admin (halaman sendiri, 9 Des 2026) → Terima Kasih.
 // Tema, huruf, latar sampul & foto = pilihan yang sama dengan Progress Report/SKB.
 // Data: GET /api/reports/mingguan (controllers/laporanMingguan.js) — angka apa adanya.
 // KUSTOMISASI (arahan Owner 8 Okt 2026, dipilah dari PDF acuan — bagian yang bukan data
@@ -34,6 +34,7 @@ import { ukuranPas, lebarTeks } from './pdf/metrikHuruf'
 import { warnaMarketPdf } from '../../config/warna-pdf'
 import { EKOSISTEM, EKOSISTEM_NAMA_PANJANG } from '../../config/ekosistem'
 import { ISI_MINGGUAN_BAWAAN, dasarMingguan } from './gayaLatar'
+import { HalamanKpi } from './pdf/halamanKpi'
 
 daftarkanFontPdf()
 
@@ -805,6 +806,9 @@ export default function LaporanMingguanPDF({ skala = 1, warnaHuruf = null, data,
   const batasAcuan = data.tanggalAcuan ? new Date(data.tanggalAcuan).getTime() : Date.now()
   const mingguSampul = [...(data.minggu ?? [])].reverse().find(m => new Date(m.periodeAwal).getTime() <= batasAcuan) ?? data.minggu?.[0]
   const sampulLabel = mingguSampul ? `Minggu ${mingguSampul.nomor} · ${rentangMinggu(mingguSampul)}` : bulanLabel
+  // KPI Admin: minggu Daily Sheet (1–7, 8–14, 15–21, 22–akhir) dari tanggal acuan laporan, WIB
+  const tglAcuan = Number(new Date(batasAcuan + 7 * 3600000).toISOString().slice(8, 10))
+  const mingguKpi = Math.min(4, Math.floor((tglAcuan - 1) / 7) + 1)
   const latar = { gaya, tataFoto, foto }
   const jenisLabel = [LABEL_TIPE[u.tipe] ?? 'Unit Usaha', data.lingkup?.nama].filter(Boolean).join(' · ')
   const cetak = { ...ISI_MINGGUAN_BAWAAN, ...(isi ?? {}) }
@@ -829,6 +833,7 @@ export default function LaporanMingguanPDF({ skala = 1, warnaHuruf = null, data,
         {cetak.renstra && <HalamanRenstra data={data} renstra={renstra} bersama={bersama} />}
         {cetak.potensi && <HalamanPotensi data={data} bersama={bersama} />}
         {cetak.tim && tim.map(o => <HalamanTim key={o.userId} orang={o} data={data} bersama={bersama} />)}
+        {cetak.tim && <HalamanKpi kpi={data.kpi} mingguKe={mingguKpi} bersama={bersama} />}
         <Penutup {...latar} gaya={dasarMingguan(gaya)} nama={u.nama} bulanLabel={bulanLabel} slogan={data.lingkup?.nama ?? null} ekosistemNama={ekoNama} judul={penutup.judul} sub={penutup.sub} />
       </TemaPdf.Provider>
     </Document>
