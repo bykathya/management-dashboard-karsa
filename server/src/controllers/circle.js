@@ -200,7 +200,9 @@ export const getSaya = async (req, res) => {
       if (!(await studioBolehDilihat(req, s.id))) continue
       const { manajer, marketer, mode, lihatSaja, adminMarket, pmqc, keuangan } = await peranStudio(req, s.id)
       const fungsi = (await prisma.fungsiAnggota.findMany({ where: { userId: req.user.id, studioId: s.id }, select: { fungsi: true } })).map(f => f.fungsi)
-      hasil.push({ ...s, mode, bisaUbah: manajer && !lihatSaja, lihatSaja, adminMarket, marketer, pmqc, keuangan, fungsi })
+      // KPI Admin (9 Des 2026): menu KPI untuk yang punya KPI di unit ini, atau pengelola unit (rekap & atur)
+      const kpi = !!(await prisma.kpiAnggota.findUnique({ where: { userId_studioId: { userId: req.user.id, studioId: s.id } }, select: { id: true } })) || (await kelolaStudio(peranKerja(req), s.id))
+      hasil.push({ ...s, mode, bisaUbah: manajer && !lihatSaja, lihatSaja, adminMarket, marketer, pmqc, keuangan, fungsi, kpi })
     }
     const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: { id: true, nama: true } })
     const web = await resolveWeb(req)
