@@ -69,7 +69,7 @@ function KartuKpi({ orang, mingguKe, lebar, melebar }) {
       </View>
       <View style={{ marginTop: melebar ? 4 : 'auto', backgroundColor: t.kartuSelang, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 12 }}>
         {ini.evaluasi
-          ? <T s={melebar ? 13 : 11.5} c={t.teks} style={{ fontStyle: 'italic', lineHeight: 1.35 }}>{`“${potong(ini.evaluasi, melebar ? 360 : 200)}”`}</T>
+          ? <T s={melebar ? 13 : 11.5} c={t.teks} style={{ lineHeight: 1.35 }}>{`“${potong(ini.evaluasi, melebar ? 360 : 200)}”`}</T>
           : <T s={11} c={t.redup} style={{ lineHeight: 1.3 }}>Belum mengisi evaluasi minggu ini.</T>}
         <T s={8.5} c={t.redup} style={{ marginTop: 4 }}>Evaluasi diri</T>
       </View>
