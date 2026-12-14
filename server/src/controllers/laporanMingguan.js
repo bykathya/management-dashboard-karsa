@@ -383,8 +383,8 @@ export const getLaporanMingguan = async (req, res) => {
 
     // ── Team + Penilaian Kader bulan itu ────────────────────────────────
     const idOrang = [...posisi.keys()]
-    // Penilaian s.d. akhir bulan laporan: yang di bulan itu dipakai semua; talent yang belum dinilai
-    // bulan itu memakai penilaian TERAKHIR yang sudah diisi (tanggalnya ikut tercetak) — supaya
+    // Penilaian s.d. akhir bulan laporan: yang dicetak hanya penilaian TERAKHIR; talent yang belum dinilai
+    // bulan itu juga memakai penilaian TERAKHIR yang sudah diisi (tanggalnya ikut tercetak) — supaya
     // halaman Team tidak kosong hanya karena mentor belum sempat menilai bulan ini.
     const penilaian = idOrang.length
       ? await prisma.penilaianKader.findMany({ where: { userId: { in: idOrang }, tanggalPenilaian: { lt: kalender.lt } }, orderBy: { tanggalPenilaian: 'desc' } })
@@ -414,8 +414,9 @@ export const getLaporanMingguan = async (req, res) => {
       .map(([userId, o]) => {
         const semua = penilaian.filter(p => p.userId === userId)
         const bulanIni = semua.filter(diBulan)
-        // Bulan ini ada → semua penilaian bulan ini; belum ada → penilaian terakhir saja.
-        const ps = bulanIni.length ? bulanIni : semua.slice(0, 1)
+        // Hanya penilaian TERBARU yang dicetak (14 Des 2026, permintaan Kepala Circle Karsa: catatan minggu lalu jangan ikut).
+        // Jumlah penilaian bulan ini tetap ditampilkan sebagai keterangan.
+        const ps = semua.slice(0, 1)
         const terbaru = ps[0]
         let fotoUrl = ringkas ? null : (fotoAman(o.user.fotoUrl) ?? fotoProfil.get(userId) ?? null)
         if (fotoUrl && fotoUrl.length > anggaranFoto) fotoUrl = null
