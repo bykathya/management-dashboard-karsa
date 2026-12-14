@@ -1,34 +1,62 @@
 // KPI ADMIN di Weekly Report (Kepala Circle Karsa, 9 Des 2026): halaman sendiri setelah Team, TERPISAH dari review SDM.
 // Satu halaman = semua pemegang KPI di unit ini (maks. 2 kartu per halaman; satu orang = kartu melebar). Data dari
 // GET /api/reports/mingguan → `kpi` (server: utils/kpi.js ringkasBulanKpi). Tanpa nilai uang.
+// 14 Des 2026: semua lebar ditulis PASTI (piksel). @react-pdf tidak menghitung `flex: 1`/`flexGrow` pada teks dengan benar —
+// nama & persen hilang, catatan turun satu kata per baris, label minggu menimpa angkanya. Pola sama dengan halaman Team.
 import React from 'react'
 import { View, Image } from '@react-pdf/renderer'
 import { W, T, Stiker, HalamanIsi, useTema } from './primitif'
 import { inisial } from './komponen'
 
 const ISI_W = W - 88
+const PAD = 18 // padding dalam kartu
 const potong = (s, n) => { const x = String(s ?? '').trim(); return x.length > n ? `${x.slice(0, n - 1).trimEnd()}…` : x }
 const STATUS = (p) => (p == null ? null : p >= 80 ? { teks: 'Bagus', k: 'baik' } : p >= 60 ? { teks: 'Cukup', k: 'perhatian' } : { teks: 'Perlu perhatian', k: 'kritis' })
 const persenDari = (n, maks) => (maks ? Math.round((n / maks) * 100) : 0)
 
-function Meter({ label, n, maks, warna }) {
+function Meter({ label, n, maks, warna, lebar }) {
   const t = useTema()
+  const labelW = 104, angkaW = 52
+  const barW = lebar - labelW - angkaW - 8
   const p = Math.min(100, persenDari(n, maks))
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-      <T s={11.5} c={t.teks} style={{ width: 108 }}>{label}</T>
-      <View style={{ flexGrow: 1, height: 11, borderRadius: 6, borderWidth: t.gelap ? 1 : 1.3, borderColor: t.gelap ? t.garis : t.tinta, backgroundColor: t.kartuSelang, overflow: 'hidden' }}>
-        <View style={{ width: `${p}%`, height: '100%', backgroundColor: warna }} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', width: lebar, height: 20, marginBottom: 6 }}>
+      <View style={{ width: labelW }}><T s={11} c={t.teks}>{label}</T></View>
+      <View style={{ width: barW, height: 10, borderRadius: 5, borderWidth: 1.2, borderColor: t.gelap ? t.garis : t.tinta, backgroundColor: t.kartuSelang, overflow: 'hidden' }}>
+        <View style={{ width: (barW - 2.4) * (p / 100), height: '100%', backgroundColor: warna }} />
       </View>
-      <T f="judul" w={700} s={12} c={t.tinta} style={{ width: 54, textAlign: 'right' }}>{maks ? `${n}/${maks}` : '—'}</T>
+      <View style={{ width: angkaW + 8, alignItems: 'flex-end' }}><T f="judul" w={700} s={11.5} c={t.tinta}>{maks ? `${n}/${maks}` : '—'}</T></View>
     </View>
   )
 }
 
-function Lencana({ teks, isi, warna }) {
+function Minggu({ orang, mingguKe, lebar, warna, garis }) {
+  const t = useTema()
+  const jarak = 6, kotakW = (lebar - jarak * 3) / 4
   return (
-    <View style={{ alignSelf: 'flex-start', backgroundColor: isi, borderRadius: 4, paddingVertical: 2, paddingHorizontal: 6, marginRight: 7 }}>
-      <T w={700} s={9.5} c={warna}>{teks}</T>
+    <View style={{ flexDirection: 'row', width: lebar, marginTop: 4 }}>
+      {[1, 2, 3, 4].map(w => {
+        const m = orang.minggu.find(x => x.minggu === w)
+        const ada = !!m?.mulai && w <= mingguKe && m.persen != null
+        return (
+          <View key={w} style={{ width: kotakW, height: 36, marginRight: w < 4 ? jarak : 0, borderWidth: 1.2, borderStyle: ada ? 'solid' : 'dashed', borderColor: ada ? garis : t.garisTipis, borderRadius: 7, backgroundColor: ada ? (w === mingguKe ? warna : t.kartuSelang) : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+            <T s={7.5} c={t.redup} style={{ lineHeight: 1.2 }}>{`W${w}`}</T>
+            <T f="judul" w={700} s={11} c={ada ? t.tinta : t.redup} style={{ lineHeight: 1.2 }}>{ada ? `${m.persen}%` : '—'}</T>
+          </View>
+        )
+      })}
+    </View>
+  )
+}
+
+function Catatan({ judul, isi, warna, latar, lebar, maks }) {
+  const t = useTema()
+  return (
+    <View style={{ width: lebar, marginBottom: 8 }}>
+      <View style={{ flexDirection: 'row', marginBottom: 3 }}>
+        <View style={{ backgroundColor: latar, borderRadius: 4, paddingVertical: 2, paddingHorizontal: 6 }}><T w={700} s={9} c={warna}>{judul}</T></View>
+      </View>
+      <View style={{ width: lebar }}><T s={10.5} c={isi?.length ? t.teks : t.redup} style={{ lineHeight: 1.3 }}>{isi?.length ? isi.slice(0, 2).map(x => `• ${potong(x, maks)}`).join('\n') : 'Belum terlihat.'}</T></View>
     </View>
   )
 }
@@ -36,78 +64,61 @@ function Lencana({ teks, isi, warna }) {
 function KartuKpi({ orang, mingguKe, lebar, melebar }) {
   const t = useTema()
   const ini = orang.minggu.find(m => m.minggu === mingguKe) ?? {}
-  const status = STATUS(ini.mulai ? ini.persen : null)
+  const mulai = !!ini.mulai && ini.persen != null
+  const status = STATUS(mulai ? ini.persen : null)
   const warna = t.warnaKartu ?? [t.sorot, t.hias, t.hiasKedua, t.hiasKilau]
   const garis = t.gelap || t.bersih ? t.garis : t.tinta
-  const kiri = (
-    <View>
-      <Meter label="Tugas harian" n={ini.harian ?? 0} maks={ini.harianMaks ?? 0} warna={warna[0]} />
-      <Meter label="Target mingguan" n={ini.mingguan ?? 0} maks={ini.mingguanMaks ?? 0} warna={warna[2]} />
-      <View style={{ flexDirection: 'row', marginTop: 3 }}>
-        {[1, 2, 3, 4].map(w => {
-          const m = orang.minggu.find(x => x.minggu === w)
-          const ada = m?.mulai && w <= mingguKe
-          return (
-            <View key={w} style={{ flexGrow: 1, flexBasis: 0, marginRight: w < 4 ? 5 : 0, borderWidth: 1.2, borderStyle: ada ? 'solid' : 'dashed', borderColor: ada ? garis : t.garisTipis, borderRadius: 6, paddingVertical: 5, alignItems: 'center', backgroundColor: ada ? (w === mingguKe ? warna[0] : t.kartuSelang) : 'transparent' }}>
-              <T s={8.5} c={t.redup}>{`W${w}`}</T>
-              <T f="judul" w={700} s={12} c={ada ? t.tinta : t.redup}>{ada && m.persen != null ? `${m.persen}%` : '—'}</T>
-            </View>
-          )
-        })}
+  const dalam = lebar - PAD * 2 - 6 // lebar isi kartu (6 = garis tepi)
+  const kolom = melebar ? (dalam - 28) / 2 : dalam
+  const kananW = 112
+  const tengahW = dalam - 50 - 10 - kananW
+
+  const angka = (
+    <View style={{ width: kolom }}>
+      <Meter label="Tugas harian" n={ini.harian ?? 0} maks={ini.harianMaks ?? 0} warna={warna[0]} lebar={kolom} />
+      <Meter label="Target mingguan" n={ini.mingguan ?? 0} maks={ini.mingguanMaks ?? 0} warna={warna[2]} lebar={kolom} />
+      <Minggu orang={orang} mingguKe={mingguKe} lebar={kolom} warna={warna[0]} garis={garis} />
+    </View>
+  )
+  const catatan = (
+    <View style={{ width: kolom }}>
+      <Catatan judul="Sudah rutin" isi={ini.rutin} warna={t.vonis.baik} latar={t.vonis.baikLapis} lebar={kolom} maks={melebar ? 110 : 64} />
+      <Catatan judul="Perlu dibantu" isi={ini.bantu} warna={t.vonis.kritis} latar={t.vonis.kritisLapis} lebar={kolom} maks={melebar ? 110 : 64} />
+      <View style={{ width: kolom, backgroundColor: t.kartuSelang, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10 }}>
+        <T s={8} w={700} c={t.redup} style={{ marginBottom: 2 }}>EVALUASI DIRI</T>
+        <T s={10.5} c={ini.evaluasi ? t.teks : t.redup} style={{ lineHeight: 1.3 }}>{ini.evaluasi ? `“${potong(ini.evaluasi, melebar ? 300 : 170)}”` : 'Belum mengisi evaluasi minggu ini.'}</T>
       </View>
     </View>
   )
-  const kanan = (
-    <View style={{ flexGrow: 1 }}>
-      <View style={{ flexDirection: 'row', marginBottom: 8 }}>
-        <Lencana teks="Sudah rutin" isi={t.vonis.baikLapis} warna={t.vonis.baik} />
-        <T s={11} c={t.teks} style={{ flex: 1, lineHeight: 1.3 }}>{ini.rutin?.length ? potong(ini.rutin.join(', '), melebar ? 120 : 90) : '—'}</T>
-      </View>
-      <View style={{ flexDirection: 'row', marginBottom: 12 }}>
-        <Lencana teks="Perlu dibantu" isi={t.vonis.kritisLapis} warna={t.vonis.kritis} />
-        <T s={11} c={t.teks} style={{ flex: 1, lineHeight: 1.3 }}>{ini.bantu?.length ? potong(ini.bantu.join(', '), melebar ? 120 : 90) : '—'}</T>
-      </View>
-      <View style={{ marginTop: melebar ? 4 : 'auto', backgroundColor: t.kartuSelang, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 12 }}>
-        {ini.evaluasi
-          ? <T s={melebar ? 13 : 11.5} c={t.teks} style={{ lineHeight: 1.35 }}>{`“${potong(ini.evaluasi, melebar ? 360 : 200)}”`}</T>
-          : <T s={11} c={t.redup} style={{ lineHeight: 1.3 }}>Belum mengisi evaluasi minggu ini.</T>}
-        <T s={8.5} c={t.redup} style={{ marginTop: 4 }}>Evaluasi diri</T>
-      </View>
-    </View>
-  )
+
   return (
-    <Stiker style={{ width: lebar, ...(melebar ? { alignSelf: 'flex-start' } : { height: '100%' }) }} isiStyle={{ paddingVertical: 16, paddingHorizontal: 18 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingBottom: 12, marginBottom: 16, borderBottomWidth: 1.2, borderBottomStyle: 'dashed', borderBottomColor: t.garisTipis }}>
-        <View style={{ width: 44, height: 44, borderRadius: 10, borderWidth: 1.6, borderColor: garis, overflow: 'hidden', backgroundColor: warna[1], alignItems: 'center', justifyContent: 'center' }}>
+    <Stiker style={{ width: lebar }} isiStyle={{ paddingVertical: 16, paddingHorizontal: PAD }}>
+      {/* Kepala kartu: foto | nama + peran | persen + status (posisi tetap, tanpa flex) */}
+      <View style={{ width: dalam, height: 52, position: 'relative', marginBottom: 12, borderBottomWidth: 1.2, borderBottomStyle: 'dashed', borderBottomColor: t.garisTipis }}>
+        <View style={{ position: 'absolute', left: 0, top: 0, width: 44, height: 44, borderRadius: 10, borderWidth: 1.6, borderColor: garis, overflow: 'hidden', backgroundColor: warna[1], alignItems: 'center', justifyContent: 'center' }}>
           {orang.fotoUrl ? <Image src={orang.fotoUrl} style={{ width: 44, height: 44, objectFit: 'cover' }} /> : <T f="judul" w={700} s={17} c="#151515">{inisial(orang.nama)}</T>}
         </View>
-        <View style={{ flex: 1, marginLeft: 10 }}>
-          <T f="judul" w={700} s={14.5} c={t.tinta}>{potong(orang.nama, 26)}</T>
-          <View style={{ alignSelf: 'flex-start', marginTop: 3, backgroundColor: t.lencana, borderWidth: 1, borderColor: t.lencanaGaris, borderRadius: 8, paddingVertical: 1.5, paddingHorizontal: 7 }}>
-            <T w={700} s={8.5} c={t.gelap ? t.teks : '#151515'}>{potong(orang.peran, 40)}</T>
+        <View style={{ position: 'absolute', left: 56, top: 0, width: tengahW }}>
+          <T f="judul" w={700} s={14} c={t.tinta} style={{ lineHeight: 1.15 }}>{potong(orang.nama, 24)}</T>
+          <View style={{ flexDirection: 'row', marginTop: 4 }}>
+            <View style={{ backgroundColor: t.lencana, borderWidth: 1, borderColor: t.lencanaGaris, borderRadius: 8, paddingVertical: 1.5, paddingHorizontal: 7 }}>
+              <T w={700} s={8.5} c={t.gelap ? t.teks : '#151515'}>{potong(orang.peran, 44)}</T>
+            </View>
           </View>
         </View>
-        <View style={{ alignItems: 'flex-end' }}>
-          <T f="judul" w={700} s={26} c={t.tinta} style={{ lineHeight: 1 }}>{status ? `${ini.persen}%` : '—'}</T>
+        <View style={{ position: 'absolute', right: 0, top: 0, width: kananW, alignItems: 'flex-end' }}>
+          <T f="judul" w={700} s={22} c={t.tinta} style={{ lineHeight: 1.1, textAlign: 'right' }}>{mulai ? `${ini.persen}%` : '—'}</T>
           {status ? (
-            <View style={{ marginTop: 4, backgroundColor: t.vonis[`${status.k}Lapis`], borderWidth: 1, borderColor: t.vonis[status.k], borderRadius: 8, paddingVertical: 1.5, paddingHorizontal: 7 }}>
+            <View style={{ marginTop: 2, backgroundColor: t.vonis[`${status.k}Lapis`], borderWidth: 1, borderColor: t.vonis[status.k], borderRadius: 8, paddingVertical: 1.5, paddingHorizontal: 7 }}>
               <T w={700} s={8.5} c={t.vonis[status.k]}>{status.teks}</T>
             </View>
-          ) : <T s={8.5} c={t.redup} style={{ marginTop: 4 }}>Minggu belum mulai</T>}
+          ) : <T s={8.5} c={t.redup} style={{ marginTop: 2, textAlign: 'right' }}>Belum mulai</T>}
         </View>
       </View>
       {melebar ? (
-        <View style={{ flexDirection: 'row' }}>
-          <View style={{ width: '47%', paddingTop: 4 }}>{kiri}</View>
-          <View style={{ width: '6%' }} />
-          <View style={{ width: '47%', flexDirection: 'column' }}>{kanan}</View>
-        </View>
+        <View style={{ flexDirection: 'row', width: dalam }}>{angka}<View style={{ width: 28 }} />{catatan}</View>
       ) : (
-        <View style={{ flexGrow: 1, flexDirection: 'column' }}>
-          {kiri}
-          <View style={{ height: 16 }} />
-          {kanan}
-        </View>
+        <View style={{ width: dalam }}>{angka}<View style={{ height: 12 }} />{catatan}</View>
       )}
     </Stiker>
   )
@@ -130,17 +141,22 @@ export function HalamanKpi({ kpi, mingguKe, bersama }) {
   if (!kpi?.length) return null
   const halaman = []
   for (let i = 0; i < kpi.length; i += 2) halaman.push(kpi.slice(i, i + 2))
+  const jarak = 22
   return halaman.map((isi, h) => (
     <HalamanIsi key={h} bagian="KPI Admin" {...bersama}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-        <View>
-          <T f="judul" w={700} s={26} c={t.tinta} style={{ lineHeight: 1.05 }}>{halaman.length > 1 ? `KPI Admin (${h + 1}/${halaman.length})` : 'KPI Admin'}</T>
-          <T s={10} c={t.redup} style={{ marginTop: 3 }}>{`Hasil check-in pemegang akun, minggu ${mingguKe}`}</T>
+      <View style={{ width: ISI_W, height: 46, position: 'relative' }}>
+        <View style={{ position: 'absolute', left: 0, top: 0, width: ISI_W - 380 }}>
+          <T f="judul" w={700} s={24} c={t.tinta} style={{ lineHeight: 1.1 }}>{halaman.length > 1 ? `KPI Admin (${h + 1}/${halaman.length})` : 'KPI Admin'}</T>
+          <T s={10} c={t.redup} style={{ marginTop: 2 }}>{`Hasil check-in pemegang akun, minggu ${mingguKe}`}</T>
         </View>
-        <Legenda />
+        <View style={{ position: 'absolute', right: 0, bottom: 4 }}><Legenda /></View>
       </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, flexGrow: 1, paddingRight: 6, paddingBottom: 6 }}>
-        {isi.map(o => <KartuKpi key={o.userId} orang={o} mingguKe={mingguKe} lebar={isi.length === 1 ? ISI_W - 6 : (ISI_W - 6 - 22) / 2} melebar={isi.length === 1} />)}
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginTop: 12, width: ISI_W }}>
+        {isi.map((o, i) => (
+          <View key={o.userId} style={{ marginRight: i === 0 && isi.length > 1 ? jarak : 0 }}>
+            <KartuKpi orang={o} mingguKe={mingguKe} lebar={isi.length === 1 ? ISI_W - 8 : (ISI_W - 8 - jarak) / 2} melebar={isi.length === 1} />
+          </View>
+        ))}
       </View>
     </HalamanIsi>
   ))

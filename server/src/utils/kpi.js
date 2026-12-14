@@ -13,6 +13,8 @@ const pad = (n) => String(n).padStart(2, '0')
 export const hariIniWib = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)
 export const keDate = (s) => new Date(`${s}T00:00:00.000Z`) // untuk kolom DATE
 export const keTeks = (d) => new Date(d).toISOString().slice(0, 10)
+/** Tanggal WIB 'YYYY-MM-DD' dari waktu (mis. createdAt KpiAnggota = sejak kapan orang itu punya KPI). */
+export const tanggalWib = (d) => new Date(new Date(d).getTime() + 7 * 3600000).toISOString().slice(0, 10)
 export const bulanSah = (b) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(b ?? ''))
 export const tanggalSah = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s ?? '')) && !Number.isNaN(keDate(s).getTime()) && keTeks(keDate(s)) === s
 export const mingguDari = (tgl) => Math.min(4, Math.floor((Number(String(tgl).slice(8, 10)) - 1) / 7) + 1)
@@ -40,10 +42,12 @@ export async function akunDipegang(prisma, userId, studioId) {
  * Skor satu orang untuk satu minggu.
  * daftar: { indikator: [{ id, teks, kelompok, frekuensi, otomatis, nominal }] } (hanya yang aktif, sudah urut).
  */
-export async function hitungKpi(prisma, { studioId, userId, daftar, bulan, minggu, kini = hariIniWib(), akun }) {
+export async function hitungKpi(prisma, { studioId, userId, daftar, bulan, minggu, kini = hariIniWib(), akun, sejak }) {
   const hari = hariMinggu(bulan, minggu)
   const awal = hari[0], akhir = hari[hari.length - 1]
-  const berjalan = hari.filter((h) => h <= kini) // hari yang sudah lewat atau hari ini
+  // hari yang sudah lewat atau hari ini, dan sejak orang itu punya KPI (`sejak`, 'YYYY-MM-DD'): hari sebelum KPI dipasang tidak dihitung
+  const dihitung = (h) => h <= kini && (!sejak || h >= sejak)
+  const berjalan = hari.filter(dihitung)
   const mulai = berjalan.length > 0
   const harian = daftar.indikator.filter((i) => i.frekuensi === 'HARIAN')
   const mingguan = daftar.indikator.filter((i) => i.frekuensi === 'MINGGUAN')
@@ -81,7 +85,7 @@ export async function hitungKpi(prisma, { studioId, userId, daftar, bulan, mingg
 
   const barisHarian = harian.map((ind) => ({
     ...ind,
-    hari: Object.fromEntries(hari.map((h) => [h, h > kini ? null : ind.otomatis ? nilaiOtomatis(ind, h) : ada.has(`${ind.id}|${h}`)])),
+    hari: Object.fromEntries(hari.map((h) => [h, !dihitung(h) ? null : ind.otomatis ? nilaiOtomatis(ind, h) : ada.has(`${ind.id}|${h}`)])),
   }))
   const barisMingguan = mingguan.map((ind) => ({ ...ind, nilai: !mulai ? null : ind.otomatis ? nilaiOtomatis(ind, awal) : ada.has(`${ind.id}|${awal}`) }))
 
@@ -101,13 +105,13 @@ export const statusPersen = (p) => (p == null ? null : p >= 80 ? 'BAGUS' : p >= 
  * Ringkasan satu bulan per minggu (untuk Weekly Report): skor tiap minggu yang sudah mulai, ditambah indikator paling rutin dan
  * paling jarang dicentang (dihitung dari W1 sampai minggu itu) dan evaluasi admin minggu itu.
  */
-export async function ringkasBulanKpi(prisma, { studioId, userId, daftar, bulan, kini = hariIniWib() }) {
+export async function ringkasBulanKpi(prisma, { studioId, userId, daftar, bulan, kini = hariIniWib(), sejak }) {
   const akun = await akunDipegang(prisma, userId, studioId)
   const hitungInd = new Map() // indikatorId → { teks, n, maks } (indikator harian yang dicentang manual)
   const evaluasi = new Map((await prisma.kpiCatatan.findMany({ where: { userId, studioId, jenis: 'EVALUASI', tanggal: { gte: keDate(`${bulan}-01`), lte: keDate(`${bulan}-22`) } }, select: { tanggal: true, isi: true } })).map(c => [keTeks(c.tanggal), c.isi]))
   const hasil = []
   for (let w = 1; w <= 4; w++) {
-    const h = await hitungKpi(prisma, { studioId, userId, daftar, bulan, minggu: w, kini, akun })
+    const h = await hitungKpi(prisma, { studioId, userId, daftar, bulan, minggu: w, kini, akun, sejak })
     if (!h.mulai) { hasil.push({ minggu: w, mulai: false }); continue }
     for (const b of h.harian) {
       if (b.otomatis) continue
