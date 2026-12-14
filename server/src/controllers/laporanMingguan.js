@@ -27,7 +27,7 @@ import { NAMA_BULAN, MARKET, geserBulan, omsetDariLaporan, organisasiDari } from
 import { uangMasukUsd, indeksMinggu as mingguSheetKe, rentangBulanWib, r2 } from '../utils/dailySheet.js'
 import { KURS_BAWAAN } from '../utils/uang.js'
 import { fotoDariTautan } from '../utils/fotoTautan.js'
-import { ringkasBulanKpi } from '../utils/kpi.js'
+import { ringkasBulanKpi, tanggalWib } from '../utils/kpi.js'
 
 const TIM_UNIT = ['KOORDINATOR', 'PENDAMPING', 'KADER', 'KARYAWAN', 'ADMIN_FUNGSIONAL', 'MAGANG'] // + Admin studio (5 Des 2026)
 const LABEL_POSISI = { KOORDINATOR: 'Koordinator', PENDAMPING: 'Secondline', KADER: 'Kader', KARYAWAN: 'Talent', ADMIN_FUNGSIONAL: 'Admin', MAGANG: 'Magang' }
@@ -444,7 +444,7 @@ export const getLaporanMingguan = async (req, res) => {
       const bulanKunci = `${tahun}-${String(bulan).padStart(2, '0')}`
       for (const x of anggotaKpi) {
         if (!namaKpi.has(x.userId)) continue
-        const minggu = await ringkasBulanKpi(prisma, { studioId: s.id, userId: x.userId, daftar: x.daftar, bulan: bulanKunci })
+        const minggu = await ringkasBulanKpi(prisma, { studioId: s.id, userId: x.userId, daftar: x.daftar, bulan: bulanKunci, sejak: tanggalWib(x.createdAt) })
         kpi.push({ userId: x.userId, nama: namaKpi.get(x.userId), peran: x.daftar.nama, fotoUrl: tim.find(t => t.userId === x.userId)?.fotoUrl ?? null, minggu })
       }
       kpi.sort((a, b) => a.nama.localeCompare(b.nama, 'id'))

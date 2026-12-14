@@ -8,7 +8,7 @@ import prisma from '../prisma.js'
 import { studioBolehDilihat, peranStudio, peranKerja } from './circle.js'
 import { atasanStudio } from '../utils/roles.js'
 import { anggotaStudio } from '../utils/penugasanDb.js'
-import { FREKUENSI, OTOMATIS, JENIS_CATATAN, hariIniWib, keDate, keTeks, bulanSah, tanggalSah, mingguDari, hariMinggu, awalMinggu, hitungKpi } from '../utils/kpi.js'
+import { FREKUENSI, OTOMATIS, JENIS_CATATAN, hariIniWib, keDate, keTeks, bulanSah, tanggalSah, mingguDari, hariMinggu, awalMinggu, hitungKpi, tanggalWib } from '../utils/kpi.js'
 
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
 const teks = (v, maks) => (typeof v === 'string' ? v.trim().slice(0, maks) : '')
@@ -46,7 +46,7 @@ export const muat = async (req, res) => {
     const dasar = { bulan, minggu, kini: hariIniWib(), bolehAtur: a.pengelola, orang, target: milik ? { userId: target, nama: nama.get(target) ?? '—' } : null }
     if (!milik) return res.json({ success: true, data: dasar })
     const daftar = bentukDaftar(await ambilDaftar(milik.daftarId))
-    const hasil = await hitungKpi(prisma, { studioId, userId: target, daftar, bulan, minggu })
+    const hasil = await hitungKpi(prisma, { studioId, userId: target, daftar, bulan, minggu, sejak: tanggalWib(milik.createdAt) })
     const catatan = await prisma.kpiCatatan.findMany({ where: { userId: target, studioId, tanggal: { gte: keDate(hasil.hari[0]), lte: keDate(hasil.hari[hasil.hari.length - 1]) } }, select: { tanggal: true, jenis: true, isi: true } })
     return res.json({ success: true, data: {
       ...dasar, bisaIsi: target === req.user.id,
@@ -121,7 +121,7 @@ export const rekap = async (req, res) => {
     for (const x of anggota) {
       if (!daftarCache.has(x.daftarId)) daftarCache.set(x.daftarId, bentukDaftar(await ambilDaftar(x.daftarId)))
       const daftar = daftarCache.get(x.daftarId)
-      const h = await hitungKpi(prisma, { studioId, userId: x.userId, daftar, bulan, minggu })
+      const h = await hitungKpi(prisma, { studioId, userId: x.userId, daftar, bulan, minggu, sejak: tanggalWib(x.createdAt) })
       const ev = await prisma.kpiCatatan.findUnique({ where: { userId_studioId_tanggal_jenis: { userId: x.userId, studioId, tanggal: keDate(h.awal), jenis: 'EVALUASI' } }, select: { id: true } })
       const alasan = await prisma.kpiCatatan.findMany({ where: { userId: x.userId, studioId, jenis: 'ALASAN', tanggal: { gte: keDate(h.hari[0]), lte: keDate(h.hari[h.hari.length - 1]) } }, select: { tanggal: true } })
       const punyaAlasan = new Set(alasan.map(c => keTeks(c.tanggal)))
