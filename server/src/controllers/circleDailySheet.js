@@ -122,7 +122,22 @@ export const muat = async (req, res) => {
         partialRp: Math.round((o.partialUsd ?? 0) * (o.kurs ?? KURS_BAWAAN)),
       }
     })
+    // EARNING STUDIO untuk admin per akun (15 Des 2026, Kepala Circle): admin hanya melihat ORDER akun yang ia pegang, tapi angka
+    // earning studio (Realized/Partial/Tip/Milestone, Target bulanan, Payment Rail, Account Earnings) tetap untuk SEMUA akun.
+    // Hanya angka per order tanpa nama klien/produk.
+    let earningStudio = null
+    if (p.akunAdmin) {
+      const [semua, akunSemua] = await Promise.all([
+        prisma.orderProduksi.findMany({ where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, tanggalMasuk: rentang }, select: { akunId: true, nilaiKotor: true, nilaiUsd: true, kurs: true, partialUsd: true, tipUsd: true, jalurBayar: true, statusBayar: true, akun: { select: { namaAkun: true } } } }),
+        prisma.akunProduksi.findMany({ where: { studioId, namaAkun: { not: AKUN_OTOMATIS } }, orderBy: [{ platform: 'asc' }, { namaAkun: 'asc' }], select: { id: true, namaAkun: true, platform: true } }),
+      ])
+      earningStudio = {
+        order: semua.map(o => ({ akunId: o.akunId, ph: o.akun?.namaAkun === AKUN_OTOMATIS, realUsd: r2(usdOrder(o)), partialUsd: o.partialUsd ?? 0, tipUsd: o.tipUsd ?? 0, jalurBayar: o.jalurBayar, lunas: o.statusBayar === 'LUNAS', bulanIni: true })),
+        akun: akunSemua.map(a => ({ id: a.id, nama: a.namaAkun, platform: a.platform })),
+      }
+    }
     return res.json({ success: true, data: {
+      earningStudio,
       inbox: inbox.map(x => ({ ...x, akun: akunList.find(a => a.id === x.akunId)?.namaAkun ?? (x.akunId ? '—' : 'Tanpa akun') })),
       order: baris,
       pilihan: {
