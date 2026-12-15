@@ -903,6 +903,7 @@ model OrderProduksi {
   tipeKlien      TipeKlienProduksi    @default(EKSTERNAL)
   klienStudioId  String?
   klienStudio    Studio?              @relation("KlienInternal", fields: [klienStudioId], references: [id])
+  pelemparNama   String? // PH LTK (15 Des 2026): nama studio yang melempar order, teks bebas (boleh studio di luar Karsa)
   // klienId/klienRef -- CUMA keisi kalau tipeKlien=EKSTERNAL (lihat findOrCreateKlien di
   // utils/produksi.js). Nama relasinya "klienRef" (bukan "klienProduksi") biar gak rancu baca
   // berdampingan sama field `klien` (teks, tetap sumber tampilan) dan `klienStudio` (FK buat
