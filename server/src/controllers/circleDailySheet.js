@@ -37,6 +37,17 @@ function rentangBulan(bulan) {
   const berikut = b === 12 ? `${t + 1}-01` : `${t}-${String(b + 1).padStart(2, '0')}`
   return { gte: wibAwal(`${bulan}-01`), lt: wibAwal(`${berikut}-01`) }
 }
+// PH LTK (15 Des 2026, permintaan Kepala Circle): pilihan akun "INTERNAL" = order lemparan dari studio lain (PH LTK).
+// Nilai diisi dalam RUPIAH lalu dihitung ke dolar dengan kurs order; studio pelempar disimpan di klienStudioId
+// (tipeKlien INTERNAL_EKOSISTEM). Tetap masuk earning studio, tapi tidak dihitung ke target admin (KPI, utils/kpi.js).
+async function studioPelempar(studioId, id) {
+  if (!id) return { galat: 'Pilih studio yang melempar order PH LTK ini' }
+  const st = await prisma.studio.findUnique({ where: { id: String(id) }, select: { id: true, nama: true, statusAktif: true } })
+  if (!st || !st.statusAktif) return { galat: 'Studio pelempar tidak ditemukan' }
+  if (st.id === studioId) return { galat: 'Studio pelempar harus studio lain' }
+  return { studio: st }
+}
+const rupiahSah = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 && n < 1e11 ? Math.round(n) : null }
 const usdOrder = (o) => (o.nilaiUsd != null ? o.nilaiUsd : o.kurs > 0 ? o.nilaiKotor / o.kurs : o.nilaiKotor / KURS_BAWAAN)
 const angkaUsd = (v) => (v === '' || v == null ? null : Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 1e7 ? r2(v) : undefined)
 const tanggalSah = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s ?? '')) ? s : null)
@@ -67,7 +78,7 @@ export const muat = async (req, res) => {
     const rentang = rentangBulan(req.query.bulan); if (!rentang) return gagal(res, 422, 'bulan (YYYY-MM) wajib diisi')
     const p = await akses(req, res, studioId); if (!p) return
     const filterAkun = saringAkun(p)
-    const [akunList, anggota, inbox, orders, terakhir] = await Promise.all([
+    const [akunList, anggota, inbox, orders, terakhir, studioLain] = await Promise.all([
       prisma.akunProduksi.findMany({ where: { studioId, namaAkun: { not: AKUN_OTOMATIS }, ...(p.akunAdmin ? { id: { in: p.akunAdmin } } : {}) }, orderBy: [{ platform: 'asc' }, { namaAkun: 'asc' }], select: { id: true, namaAkun: true, platform: true, feePersen: true } }),
       anggotaStudio(studioId),
       // InboxSheet.tanggal bertipe DATE (tanpa jam): pakai batas tanggal kalender, bukan jam WIB. Dengan batas WIB
@@ -79,10 +90,11 @@ export const muat = async (req, res) => {
         orderBy: [{ tanggalMasuk: 'desc' }, { createdAt: 'desc' }],
         select: { id: true, tanggalMasuk: true, deadline: true, klien: true, judul: true, kategori: true, nilaiKotor: true, nilaiUsd: true, kurs: true, mataUang: true,
           status: true, progresSheet: true, partialUsd: true, tipUsd: true, jalurBayar: true, statusBayar: true, tanggalLunas: true, akunId: true, marketerId: true,
-          marketer: { select: { nama: true } }, akun: { select: { namaAkun: true, platform: true } },
+          marketer: { select: { nama: true } }, akun: { select: { namaAkun: true, platform: true } }, klienStudioId: true, klienStudio: { select: { nama: true } },
           assignments: { where: { berhentiPada: null }, orderBy: { createdAt: 'asc' }, select: { id: true, userId: true, namaEksternal: true, feeTalent: true, statusBayar: true, dpAmount: true, peran: true, user: { select: { nama: true } } } } },
       }),
       prisma.orderProduksi.findFirst({ where: { studioId, mataUang: 'USD', kurs: { not: null } }, orderBy: { createdAt: 'desc' }, select: { kurs: true } }),
+      prisma.studio.findMany({ where: { statusAktif: true, id: { not: studioId } }, orderBy: { nama: 'asc' }, select: { id: true, nama: true } }),
     ])
     // Target bulanan (desain Karsa 28 Nov 2026): target unit + target per akun, sama dengan Progres Omset.
     const [th, bl] = req.query.bulan.split('-').map(Number)
@@ -91,7 +103,7 @@ export const muat = async (req, res) => {
       prisma.targetOmsetAkun.findMany({ where: { akunId: { in: akunList.map(a => a.id) }, tahun: th, bulan: bl }, select: { akunId: true, targetUsd: true } }),
       kelolaStudio(peranKerja(req), studioId),
     ])
-    const namaAkun = (o) => (!o.akun ? '—' : o.akun.namaAkun === AKUN_OTOMATIS ? 'Order internal' : o.akun.namaAkun)
+    const namaAkun = (o) => (!o.akun ? '—' : o.akun.namaAkun === AKUN_OTOMATIS ? 'PH LTK' : o.akun.namaAkun)
     const baris = orders.map(o => {
       const tim = o.assignments.filter(a => a.userId)
       const fl = o.assignments.filter(a => !a.userId)
@@ -103,6 +115,8 @@ export const muat = async (req, res) => {
         realUsd: r2(usdOrder(o)), kurs: o.kurs ?? KURS_BAWAAN, nilaiRp: Math.round(o.nilaiKotor),
         progres: progresDari(o), partialUsd: o.partialUsd ?? 0, tipUsd: o.tipUsd ?? 0, jalurBayar: o.jalurBayar, lunas: o.statusBayar === 'LUNAS',
         bulanIni: o.tanggalMasuk >= rentang.gte,
+        ph: o.akun?.namaAkun === AKUN_OTOMATIS, pelemparId: o.klienStudioId, pelempar: o.klienStudio?.nama?.trim() ?? null,
+        partialRp: Math.round((o.partialUsd ?? 0) * (o.kurs ?? KURS_BAWAAN)),
       }
     })
     return res.json({ success: true, data: {
@@ -112,6 +126,7 @@ export const muat = async (req, res) => {
         akun: akunList.map(a => ({ id: a.id, nama: a.namaAkun, platform: a.platform })),
         anggota: [...anggota].map(([id, nama]) => ({ id, nama })).sort((a, b) => a.nama.localeCompare(b.nama, 'id')),
         progres: PROGRES, jalur: JALUR, statusInbox: STATUS_INBOX, kursBawaan: terakhir?.kurs ?? KURS_BAWAAN,
+        studioLain: studioLain.map(x => ({ id: x.id, nama: x.nama.trim() })),
       },
       bolehUbah: !p.lihatSaja,
       target: { tahun: th, bulan: bl, unitUsd: tUnit?.targetUsd ?? null, akun: Object.fromEntries(tAkun.map(t => [t.akunId, t.targetUsd])), bolehUbah: !!bolehTarget },
@@ -179,7 +194,15 @@ export const tambahOrder = async (req, res) => {
     const tanggal = tanggalSah(req.body.tanggal); if (!tanggal) return gagal(res, 422, 'Tanggal harus diisi')
     const klien = String(req.body.klien ?? '').trim().slice(0, 200); if (!klien) return gagal(res, 422, 'Nama klien wajib diisi')
     const produk = String(req.body.produk ?? '').trim().slice(0, 250); if (!produk) return gagal(res, 422, 'Produk / jasa wajib diisi')
-    const galatUsd = validasiUsd({ mataUang: 'USD', nilaiUsd: req.body.realUsd, kurs: req.body.kurs }); if (galatUsd) return gagal(res, 422, galatUsd)
+    const ph = req.body.akunId === 'INTERNAL'
+    let realUsd = req.body.realUsd, nilaiRpPh = null, pelempar = null
+    if (ph) {
+      nilaiRpPh = rupiahSah(req.body.nilaiRp); if (!nilaiRpPh) return gagal(res, 422, 'Isi nilai order PH LTK dalam Rupiah')
+      const k = Number(req.body.kurs); if (!(k >= 1000 && k <= 100000)) return gagal(res, 422, 'Kurs harus antara 1.000 dan 100.000')
+      const sp = await studioPelempar(studioId, req.body.studioPelemparId); if (sp.galat) return gagal(res, 422, sp.galat)
+      pelempar = sp.studio; realUsd = r2(nilaiRpPh / k)
+    }
+    const galatUsd = validasiUsd({ mataUang: 'USD', nilaiUsd: realUsd, kurs: req.body.kurs }); if (galatUsd) return gagal(res, 422, galatUsd)
     const pilihAkun = await akunUntukOrder(studioId, req.body.akunId); if (pilihAkun.galat) return gagal(res, 422, pilihAkun.galat)
     if (p.akunAdmin && !p.akunAdmin.includes(pilihAkun.akun.id)) return gagal(res, 403, 'Bukan akun yang kamu pegang')
     const anggota = await anggotaStudio(studioId)
@@ -195,20 +218,24 @@ export const tambahOrder = async (req, res) => {
     const executorId = req.body.executorId || null
     if (executorId && !anggota.has(executorId)) return gagal(res, 422, 'Executor harus anggota studio ini')
     const progres = PROGRES.includes(req.body.progres) ? req.body.progres : 'WIP'
-    const partialUsd = angkaUsd(req.body.partialUsd), tipUsd = angkaUsd(req.body.tipUsd)
+    let partialUsd = angkaUsd(req.body.partialUsd), tipUsd = angkaUsd(req.body.tipUsd)
+    if (ph && req.body.partialRp !== undefined && req.body.partialRp !== '' && req.body.partialRp != null) {
+      const v = Number(req.body.partialRp); if (!(Number.isFinite(v) && v >= 0)) return gagal(res, 422, 'DP harus angka rupiah 0 ke atas')
+      partialUsd = v > 0 ? r2(v / Number(req.body.kurs)) : null
+    }
     if (partialUsd === undefined || tipUsd === undefined) return gagal(res, 422, 'Partial dan tip harus angka dolar 0 ke atas')
     const deadline = req.body.deadline ? tanggalSah(req.body.deadline) : null
     if (req.body.deadline && !deadline) return gagal(res, 422, 'Deadline tidak sah')
     const lunas = !!req.body.lunas
     const { tahap, status } = await tahapProgres(studioId, progres)
-    const akun = pilihAkun.akun, nilai = rupiahDariUsd(req.body.realUsd, req.body.kurs)
+    const akun = pilihAkun.akun, nilai = ph ? nilaiRpPh : rupiahDariUsd(realUsd, req.body.kurs)
     const waktu = new Date(`${tanggal}T12:00:00+07:00`)
     const flData = []
     for (const x of fl) flData.push({ namaEksternal: x.nama, tipeEksternal: 'FREELANCER_PERORANGAN', talentEksternalId: await pastikanFreelancer(studioId, x.nama), peran: x.peran, feeTalent: x.fee })
     const order = await prisma.orderProduksi.create({ data: {
-      studioId, akunId: akun.id, tipeKlien: 'EKSTERNAL', klien, judul: produk, kategori: produk,
+      studioId, akunId: akun.id, tipeKlien: ph ? 'INTERNAL_EKOSISTEM' : 'EKSTERNAL', klienStudioId: pelempar?.id ?? null, klien, judul: produk, kategori: produk,
       nilaiDisepakati: nilai, nilaiKotor: nilai, nilaiBersih: hitungNilaiBersih(nilai, akun.feePersen),
-      mataUang: 'USD', kurs: Number(req.body.kurs), nilaiUsd: Number(req.body.realUsd),
+      mataUang: ph ? 'IDR' : 'USD', kurs: Number(req.body.kurs), nilaiUsd: Number(realUsd),
       status, subStatus: tahap?.nama ?? null, tahapId: tahap?.id ?? null, progresSheet: progres,
       partialUsd, tipUsd, jalurBayar: JALUR.includes(req.body.jalurBayar) ? req.body.jalurBayar : null,
       tanggalMasuk: waktu, tanggalSelesai: progres === 'DONE' ? waktu : null, deadline: deadline ? new Date(deadline + 'T00:00:00.000Z') : null,
@@ -216,7 +243,7 @@ export const tambahOrder = async (req, res) => {
       marketerId: executorId,
       assignments: { create: [...talentIds.map(userId => ({ userId })), ...flData] },
     } })
-    await catatAudit(order.id, req.user.id, 'BUAT', [{ field: 'daily-sheet', dari: null, ke: `${produk} · ${akun.namaAkun} · USD ${req.body.realUsd} · ${progres}` }])
+    await catatAudit(order.id, req.user.id, 'BUAT', [{ field: 'daily-sheet', dari: null, ke: ph ? `${produk} · PH LTK dari ${pelempar.nama.trim()} · Rp ${nilaiRpPh} (≈ USD ${realUsd}) · ${progres}` : `${produk} · ${akun.namaAkun} · USD ${req.body.realUsd} · ${progres}` }])
     return res.status(201).json({ success: true, data: { id: order.id } })
   } catch { return gagal(res, 500, 'Gagal mencatat order') }
 }
@@ -224,7 +251,7 @@ export const tambahOrder = async (req, res) => {
 // PATCH /api/circle/daily-sheet/order/:id { progres?, partialUsd?, tipUsd?, jalurBayar?, lunas?, deadline?, executorId? }
 export const ubahOrder = async (req, res) => {
   try {
-    const o = await prisma.orderProduksi.findUnique({ where: { id: req.params.id }, select: { id: true, studioId: true, akunId: true, status: true, progresSheet: true, statusBayar: true, partialUsd: true, klien: true, kategori: true, judul: true, tanggalMasuk: true, nilaiUsd: true, kurs: true, akun: { select: { feePersen: true } }, assignments: { where: { berhentiPada: null }, select: { id: true, userId: true, statusBayar: true, dpAmount: true, feeTalent: true, peran: true } } } })
+    const o = await prisma.orderProduksi.findUnique({ where: { id: req.params.id }, select: { id: true, studioId: true, akunId: true, status: true, progresSheet: true, statusBayar: true, partialUsd: true, klien: true, kategori: true, judul: true, tanggalMasuk: true, nilaiUsd: true, kurs: true, nilaiKotor: true, klienStudioId: true, akun: { select: { feePersen: true, namaAkun: true } }, assignments: { where: { berhentiPada: null }, select: { id: true, userId: true, statusBayar: true, dpAmount: true, feeTalent: true, peran: true } } } })
     if (!o || o.status === 'BATAL') return gagal(res, 404, 'Order tidak ditemukan')
     const p = await akses(req, res, o.studioId, true); if (!p) return
     if (!orderDalamAkun(p, o)) return gagal(res, 403, 'Bukan akun yang kamu pegang')
@@ -235,6 +262,7 @@ export const ubahOrder = async (req, res) => {
       Object.assign(data, { progresSheet: req.body.progres, status, tahapId: tahap?.id ?? null, subStatus: tahap?.nama ?? null, tanggalSelesai: req.body.progres === 'DONE' ? new Date() : null })
       jejak.push({ field: 'progres', dari: o.progresSheet, ke: req.body.progres })
     }
+    let phAkhir = o.akun?.namaAkun === AKUN_OTOMATIS // dipakai bila akun diganti di bawah
     for (const k of ['partialUsd', 'tipUsd']) if (req.body[k] !== undefined) {
       const v = angkaUsd(req.body[k]); if (v === undefined) return gagal(res, 422, 'Nilai harus angka dolar 0 ke atas'); data[k] = v
     }
@@ -253,12 +281,32 @@ export const ubahOrder = async (req, res) => {
       const pilih = await akunUntukOrder(o.studioId, req.body.akunId); if (pilih.galat) return gagal(res, 422, pilih.galat)
       if (p.akunAdmin && !p.akunAdmin.includes(pilih.akun.id)) return gagal(res, 403, 'Bukan akun yang kamu pegang')
       data.akunId = pilih.akun.id; feePersen = pilih.akun.feePersen ?? 0; jejak.push({ field: 'akun', dari: o.akunId, ke: pilih.akun.id })
+      phAkhir = pilih.akun.namaAkun === AKUN_OTOMATIS
     }
-    if (req.body.realUsd !== undefined || req.body.kurs !== undefined || data.akunId) {
+    // PH LTK: studio pelempar & nilai Rupiah → dolar
+    if (phAkhir && (req.body.studioPelemparId !== undefined || (data.akunId && !o.klienStudioId))) {
+      const sp = await studioPelempar(o.studioId, req.body.studioPelemparId ?? o.klienStudioId); if (sp.galat) return gagal(res, 422, sp.galat)
+      Object.assign(data, { klienStudioId: sp.studio.id, tipeKlien: 'INTERNAL_EKOSISTEM' })
+      if (sp.studio.id !== o.klienStudioId) jejak.push({ field: 'studio pelempar', dari: o.klienStudioId, ke: sp.studio.id })
+    } else if (!phAkhir && data.akunId && o.klienStudioId) Object.assign(data, { klienStudioId: null, tipeKlien: 'EKSTERNAL' })
+    if (phAkhir && (req.body.nilaiRp !== undefined || req.body.kurs !== undefined || data.akunId || req.body.partialRp !== undefined)) {
+      const nilaiRp = req.body.nilaiRp !== undefined ? rupiahSah(req.body.nilaiRp) : Math.round(o.nilaiKotor)
+      if (!nilaiRp) return gagal(res, 422, 'Isi nilai order PH LTK dalam Rupiah')
+      const kursBaru = Number(req.body.kurs !== undefined ? req.body.kurs : o.kurs ?? KURS_BAWAAN)
+      if (!(kursBaru >= 1000 && kursBaru <= 100000)) return gagal(res, 422, 'Kurs harus antara 1.000 dan 100.000')
+      const usd = r2(nilaiRp / kursBaru)
+      Object.assign(data, { mataUang: 'IDR', nilaiUsd: usd, kurs: kursBaru, nilaiDisepakati: nilaiRp, nilaiKotor: nilaiRp, nilaiBersih: hitungNilaiBersih(nilaiRp, feePersen) })
+      if (req.body.partialRp !== undefined) {
+        const v = req.body.partialRp === '' || req.body.partialRp == null ? 0 : Number(req.body.partialRp)
+        if (!(Number.isFinite(v) && v >= 0)) return gagal(res, 422, 'DP harus angka rupiah 0 ke atas')
+        data.partialUsd = v > 0 ? r2(v / kursBaru) : null
+      }
+      if (nilaiRp !== Math.round(o.nilaiKotor) || kursBaru !== o.kurs) jejak.push({ field: 'nilai', dari: `Rp ${Math.round(o.nilaiKotor)}`, ke: `Rp ${nilaiRp} (≈ USD ${usd})` })
+    } else if (!phAkhir && (req.body.realUsd !== undefined || req.body.kurs !== undefined || data.akunId)) {
       const usdBaru = req.body.realUsd !== undefined ? req.body.realUsd : o.nilaiUsd, kursBaru = req.body.kurs !== undefined ? req.body.kurs : o.kurs
       const galat = validasiUsd({ mataUang: 'USD', nilaiUsd: usdBaru, kurs: kursBaru }); if (galat) return gagal(res, 422, galat)
       const nilai = rupiahDariUsd(usdBaru, kursBaru)
-      Object.assign(data, { nilaiUsd: Number(usdBaru), kurs: Number(kursBaru), nilaiDisepakati: nilai, nilaiKotor: nilai, nilaiBersih: hitungNilaiBersih(nilai, feePersen) })
+      Object.assign(data, { mataUang: 'USD', nilaiUsd: Number(usdBaru), kurs: Number(kursBaru), nilaiDisepakati: nilai, nilaiKotor: nilai, nilaiBersih: hitungNilaiBersih(nilai, feePersen) })
       if (Number(usdBaru) !== o.nilaiUsd || Number(kursBaru) !== o.kurs) jejak.push({ field: 'nilai', dari: `USD ${o.nilaiUsd} × ${o.kurs}`, ke: `USD ${usdBaru} × ${kursBaru}` })
     }
     let talentBaru = null
