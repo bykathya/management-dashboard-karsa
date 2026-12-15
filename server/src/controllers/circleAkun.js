@@ -36,7 +36,43 @@ export const getAkunJualan = async (req, res) => {
     const { studioId } = req.query
     const p = await manajer(req, res, studioId); if (!p) return
     const akun = await prisma.akunProduksi.findMany({ where: { studioId, namaAkun: { not: AKUN_OTOMATIS }, ...(p.akunAdmin ? { id: { in: p.akunAdmin } } : {}) }, orderBy: [{ platform: 'asc' }, { namaAkun: 'asc' }] })
-    return res.json({ success: true, data: { akun: akun.map(rapi), platform: PLATFORM, bisaUbah: !p.lihatSaja, bisaTambah: !!p.pengelola && !p.lihatSaja } })
+    // Penanggung jawab akun (15 Des 2026): admin yang memegang akun = ProduksiAdminMarket.akunIds (sumber yang sama dengan Performa & batas order admin)
+    const pemegang = await prisma.produksiAdminMarket.findMany({ where: { studioId }, select: { userId: true, akunIds: true, user: { select: { nama: true } } } })
+    const pjDari = (id) => { const x = pemegang.find(m => m.akunIds.includes(id)); return x ? { userId: x.userId, nama: x.user.nama } : null }
+    const bisaTambah = !!p.pengelola && !p.lihatSaja
+    return res.json({ success: true, data: { akun: akun.map(a => ({ ...rapi(a), pj: pjDari(a.id) })), platform: PLATFORM, bisaUbah: !p.lihatSaja, bisaTambah, bisaAturPj: bisaTambah, kandidatPj: bisaTambah ? await kandidatPj(studioId) : [] } })
+  } catch { return gagal(res, 500, 'Terjadi kesalahan, coba lagi') }
+}
+
+// Calon penanggung jawab: Koordinator/Secondline/Admin studio ini + yang sudah tercatat Admin Market. Talent biasa TIDAK, karena
+// mencatat seseorang sebagai pemegang akun memberinya akses Admin Market (canManageProduksiOrder).
+async function kandidatPj(studioId) {
+  const [peran, am] = await Promise.all([
+    prisma.userRole.findMany({ where: { studioId, roleType: { in: ['KOORDINATOR', 'PENDAMPING', 'ADMIN_FUNGSIONAL'] }, user: { statusAktif: true } }, select: { user: { select: { id: true, nama: true } } } }),
+    prisma.produksiAdminMarket.findMany({ where: { studioId, user: { statusAktif: true } }, select: { user: { select: { id: true, nama: true } } } }),
+  ])
+  const m = new Map(); for (const r of [...peran, ...am]) m.set(r.user.id, r.user.nama)
+  return [...m].map(([id, nama]) => ({ id, nama })).sort((a, b) => a.nama.localeCompare(b.nama, 'id'))
+}
+
+// PUT /api/circle/akun-jualan/:id/pj { userId | null } — Koordinator/Secondline. Satu akun = satu penanggung jawab.
+export const aturPjAkun = async (req, res) => {
+  try {
+    const a = await prisma.akunProduksi.findUnique({ where: { id: req.params.id } })
+    if (!a || a.namaAkun === AKUN_OTOMATIS) return gagal(res, 404, 'Akun tidak ditemukan')
+    if (!(await manajer(req, res, a.studioId, { tulis: 'pengelola' }))) return
+    const userId = req.body?.userId ? String(req.body.userId) : null
+    if (userId && !(await kandidatPj(a.studioId)).some(k => k.id === userId)) return gagal(res, 422, 'Penanggung jawab harus Koordinator, Secondline, atau Admin studio ini')
+    const semua = await prisma.produksiAdminMarket.findMany({ where: { studioId: a.studioId }, select: { id: true, userId: true, akunIds: true } })
+    await prisma.$transaction(async (tx) => {
+      for (const m of semua) if (m.akunIds.includes(a.id) && m.userId !== userId) await tx.produksiAdminMarket.update({ where: { id: m.id }, data: { akunIds: m.akunIds.filter(x => x !== a.id) } })
+      if (userId) {
+        const ada = semua.find(m => m.userId === userId)
+        if (ada) { if (!ada.akunIds.includes(a.id)) await tx.produksiAdminMarket.update({ where: { id: ada.id }, data: { akunIds: [...ada.akunIds, a.id] } }) }
+        else await tx.produksiAdminMarket.create({ data: { userId, studioId: a.studioId, akunIds: [a.id] } })
+      }
+    })
+    return res.json({ success: true, message: userId ? 'Penanggung jawab akun tersimpan' : 'Penanggung jawab akun dikosongkan' })
   } catch { return gagal(res, 500, 'Terjadi kesalahan, coba lagi') }
 }
 

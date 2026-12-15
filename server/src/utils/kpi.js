@@ -34,6 +34,9 @@ const besok = (s) => keTeks(new Date(keDate(s).getTime() + 86400000))
 
 /** Akun jualan yang dipegang orang itu di studio ini (null = semua akun studio). */
 export async function akunDipegang(prisma, userId, studioId) {
+  // 15 Des 2026: utamakan penanggung jawab akun (ProduksiAdminMarket.akunIds, diatur di Akun jualan) — sama dengan Performa admin
+  const am = await prisma.produksiAdminMarket.findUnique({ where: { userId_studioId: { userId, studioId } }, select: { akunIds: true } })
+  if (am?.akunIds?.length) return am.akunIds
   const p = await prisma.penugasanAkunMarketer.findMany({ where: { userId, akun: { studioId } }, select: { akunId: true } })
   return p.length ? p.map((x) => x.akunId) : null
 }

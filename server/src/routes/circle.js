@@ -149,6 +149,7 @@ router.get('/akun-jualan',         authenticate, populateRoles, Ak.getAkunJualan
 router.post('/akun-jualan',        authenticate, populateRoles, Ak.buatAkunJualan)
 router.patch('/akun-jualan/:id',   authenticate, populateRoles, Ak.ubahAkunJualan)
 router.delete('/akun-jualan/:id',  authenticate, populateRoles, Ak.hapusAkunJualan)
+router.put('/akun-jualan/:id/pj',  authenticate, populateRoles, Ak.aturPjAkun) // penanggung jawab akun (15 Des 2026)
 
 // ── Analitik produksi (adaptasi OGS) & kalender kerja ──
 router.get('/analitik/nadi',        authenticate, populateRoles, An.getNadi)
