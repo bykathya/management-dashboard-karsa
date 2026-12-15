@@ -253,7 +253,7 @@ export const getPapan = async (req, res) => {
     // Pilihan "lihat per akun jualan" (20 Nov 2026, masukan tim/Keiko): akun yang punya order di papan (admin per akun = akunnya saja)
     const idAkun = [...new Set(orders.map(o => o.akunId).filter(Boolean))]
     const akunPilihan = (await prisma.akunProduksi.findMany({ where: { id: { in: idAkun } }, select: { id: true, platform: true, namaAkun: true } }))
-      .map(a => ({ id: a.id, nama: a.namaAkun === 'Order Internal' ? 'Order internal' : `${a.platform} · ${a.namaAkun}` })).sort((a, b) => a.nama.localeCompare(b.nama))
+      .map(a => ({ id: a.id, nama: a.namaAkun === 'Order Internal' ? 'PH LTK' : `${a.platform} · ${a.namaAkun}` })).sort((a, b) => a.nama.localeCompare(b.nama))
 
     const unik = new Map([...(await talentUnit(studioId))].map(([id, nama]) => [id, { id, nama }])) // pilihan talent Buat order: hanya Artist bila Fungsi sudah diatur
 
@@ -334,7 +334,7 @@ export async function akunInternal(studioId) {
 // Akun jualan WAJIB dipilih untuk order baru (keputusan user 21 Okt 2026): fee platform menentukan nilai bersih, dan Penjualan/Laporan Mingguan
 // membaca platform akun. Nilai khusus 'INTERNAL' = order internal tanpa platform (akun sistem "Order Internal", fee 0).
 export async function akunUntukOrder(studioId, akunId) {
-  if (!akunId) return { galat: 'Pilih akun jualan order ini (atau "Order internal" bila tanpa platform)' }
+  if (!akunId) return { galat: 'Pilih akun jualan order ini (atau "PH LTK" untuk order lemparan studio lain)' }
   if (akunId === 'INTERNAL') return { akun: await akunInternal(studioId) }
   const akun = await prisma.akunProduksi.findFirst({ where: { id: String(akunId), studioId } })
   return akun ? { akun } : { galat: 'Akun jualan bukan milik unit ini' }

@@ -53,7 +53,7 @@ export const daftar = async (req, res) => {
 
     const baris = orders.map(o => ({
       id: o.id, tanggal: o.tanggalMasuk, jasa: o.kategori ?? o.judul, klien: o.klien,
-      akun: o.akun ? (o.akun.namaAkun === AKUN_OTOMATIS ? 'Order internal' : `${o.akun.namaAkun} · ${o.akun.platform}`) : '—',
+      akun: o.akun ? (o.akun.namaAkun === AKUN_OTOMATIS ? 'PH LTK' : `${o.akun.namaAkun} · ${o.akun.platform}`) : '—',
       nilaiUsd: r2(usdDari(o)), nilaiRp: Math.round(o.nilaiKotor), lunas: o.statusBayar === 'LUNAS',
       dikerjakan: o.assignments.map(a => a.user?.nama ?? a.namaEksternal).filter(Boolean),
     }))
