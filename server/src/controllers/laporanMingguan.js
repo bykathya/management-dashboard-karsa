@@ -234,7 +234,7 @@ export const getLaporanMingguan = async (req, res) => {
       const mingguSheet = [0, 0, 0, 0]
       for (const o of orderBulan) {
         const u = uangMasukUsd(o, kursSheet)
-        const nama = o.akun?.namaAkun ?? 'Tanpa akun'
+        const nama = o.akun?.namaAkun === 'Order Internal' ? 'PH LTK' : (o.akun?.namaAkun ?? 'Tanpa akun') // PH LTK, 15 Des 2026
         const k = `${o.akun?.platform ?? ''}|${nama.toLowerCase()}`
         const b = perAkun.get(k) ?? { kunci: k, market: o.akun?.platform ?? null, marketLabel: o.akun?.platform ?? 'Lainnya', akun: nama, label: o.akun?.platform ? `${o.akun.platform} · ${nama}` : nama, perMinggu: [0, 0, 0, 0], totalUsd: 0, totalIdr: 0 }
         const w = mingguSheetKe(o.tanggalMasuk) // W1–W4 Daily Sheet (bukan indeksMinggu lokal untuk Laporan Omset)
@@ -365,8 +365,9 @@ export const getLaporanMingguan = async (req, res) => {
     // ── Potensi pendapatan: order berjalan per akun + lead marketing ────
     const perAkun = new Map()
     for (const o of orderRows) {
-      const platform = o.akun?.platform ?? 'Lainnya'
-      const akun = o.akun?.namaAkun ?? null
+      const ph = o.akun?.namaAkun === 'Order Internal' // PH LTK, 15 Des 2026
+      const platform = ph ? 'PH LTK' : (o.akun?.platform ?? 'Lainnya')
+      const akun = ph ? null : (o.akun?.namaAkun ?? null)
       const k = `${platform}|${String(akun ?? '').toLowerCase()}`
       const g = perAkun.get(k) ?? { kunci: k, platform, akun, label: akun ? `${platform} · ${akun}` : platform, jumlah: 0, usd: 0, idr: 0, order: [] }
       g.jumlah += 1
