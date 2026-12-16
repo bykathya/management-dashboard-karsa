@@ -13,6 +13,7 @@ const PembuatProgressReport = lazy(() => import('./PembuatProgressReport'))
 const PembuatLaporanMingguan = lazy(() => import('./PembuatLaporanMingguan'))
 // Executive Summary bulanan (Karsa Circle, tahap 7) — Koordinator ke atas
 const PembuatExecutiveSummary = lazy(() => import('./PembuatExecutiveSummary'))
+const PembuatLaporanCircle = lazy(() => import('./PembuatLaporanCircle'))
 // Raport siswa Vokasi/KBU (13 Okt 2026) -- unduh PDF; mengisinya di SDM › Raport Siswa.
 const KartuRaportSiswa = lazy(() => import('./KartuRaportSiswa'))
 
@@ -136,6 +137,7 @@ export default function Reports({ onNavigate }) {
   const muatPanel = <div className="kartu" style={{ padding: 28, textAlign: 'center' }}><span className="spinner" /></div>
   const KARTU = [
     bisaExsum && { id: 'exsum', ikon: 'PDF', warna: '#fff', utama: true, judul: 'Executive Summary', ket: 'Ringkasan satu circle dalam slide 16:9: omset, kas, dana tengah, pencapaian, dan foto para pemimpin.', tombol: 'Buat & unduh Executive Summary' },
+    bisaExsum && { id: 'circle', ikon: 'PDF', warna: 'var(--kd-kuning)', judul: 'Weekly Report Circle', ket: 'Laporan mingguan satu circle untuk mentor: omset per studio, kas & ekuitas, Notes Update, dan Tim Kerja.', tombol: 'Buat Weekly Report Circle' },
     { id: 'mingguan', ikon: 'PDF', warna: 'var(--pink-candy)', judul: 'Weekly Report Unit', ket: 'Laporan mingguan per studio: order, omset per akun, dan aktivitas admin.', tombol: 'Unduh PDF' },
     { id: 'bulanan', ikon: 'PDF', warna: 'var(--kd-kuning)', judul: 'Monthly Report', ket: 'Rekap bulanan: omset vs CPM, pertumbuhan, dan rekap Lempar Kerjaan.', tombol: 'Unduh PDF' },
   ].filter(Boolean)
@@ -168,6 +170,7 @@ export default function Reports({ onNavigate }) {
 
       {buka && <div style={{ marginTop: 16 }}><Suspense fallback={muatPanel}>
         {buka === 'exsum' && <PembuatExecutiveSummary />}
+        {buka === 'circle' && <PembuatLaporanCircle />}
         {buka === 'mingguan' && <PembuatLaporanMingguan onNavigate={onNavigate} />}
         {buka === 'bulanan' && <PembuatProgressReport />}
       </Suspense></div>}
