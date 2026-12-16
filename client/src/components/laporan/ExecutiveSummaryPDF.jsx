@@ -36,7 +36,7 @@ function HalamanProgres({ d, bersama }) {
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 24 }}>
         <KartuAngka ke={0} e="🎨" label="Total Studio" nilai={`${t.studio} Studio`} sub={d.namaStudio} lebar={atasW} tinggi={124} besar={28} />
-        <KartuAngka ke={1} e="👥" label="Total Tim Member" nilai={`${t.anggota} Anggota`} sub="Pengurus dan tim aktif" lebar={atasW} tinggi={124} besar={28} />
+        <KartuAngka ke={1} e="👥" label="Total Tim Member" nilai={`${t.anggota} Anggota`} sub={`Koordinator, Secondline, Admin & Talent${t.magang ? ` · +${t.magang} magang` : ''}`} lebar={atasW} tinggi={124} besar={28} />
         <KartuAngka ke={2} e="📈" label={`Omset ${d.bulanNama}`} nilai={usd(t.omsetUsd)} sub={rp(t.omsetIdr)} lebar={atasW} tinggi={124} besar={26} />
       </View>
     </HalamanIsi>

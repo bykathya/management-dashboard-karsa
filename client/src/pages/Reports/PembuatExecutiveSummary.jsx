@@ -66,7 +66,9 @@ function ringkasStudio(r) {
     gajiDigabung: !r.forecasting?.gajiDirinci && kelompokAsal.some(g => g.jenis === 'THP'),
     riwayat: (r.omset?.riwayat ?? []).map(m => ({ bulan: m.bulan, tahun: m.tahun, idr: m.idr ?? 0, usd: m.usd ?? 0 })),
     logoCircle: r.lingkup?.logoUrl ?? null,
-    tim: (r.tim ?? []).map(t => t.userId),
+    // Total Tim Member (16 Des 2026, Kepala Circle): Koordinator, Secondline, Admin, Talent (Kader/Karyawan). Magang dihitung terpisah.
+    tim: (r.tim ?? []).filter(t => t.label !== 'Magang').map(t => t.userId),
+    magang: (r.tim ?? []).filter(t => t.label === 'Magang').map(t => t.userId),
   }
 }
 
@@ -89,7 +91,7 @@ export default function PembuatExecutiveSummary() {
   const [bulan, setBulan] = useState(lalu.getMonth() + 1), [tahun, setTahun] = useState(lalu.getFullYear())
   const [rinciGaji, setRinciGaji] = useState(false)
   const [hasil, setHasil] = useState({}) // studioId -> { r } | { galat }
-  const [tokohServer, setTokohServer] = useState(null)
+  const [tokohServer, setTokohServer] = useState(null), [perStudio, setPerStudio] = useState({})
   const [galat, setGalat] = useState(null), [proses, setProses] = useState(false)
   const hasilTerakhir = useRef(null)
 
@@ -153,7 +155,7 @@ export default function PembuatExecutiveSummary() {
     let batal = false
     setTokohServer(null)
     api.get('/api/reports/executive-summary/tokoh', { params: { studioIds: o.unit.map(u => u.id).join(',') } })
-      .then(res => { if (!batal) setTokohServer(res.data.data.tokoh) })
+      .then(res => { if (!batal) { setTokohServer(res.data.data.tokoh); setPerStudio(res.data.data.perStudio ?? {}) } })
       .catch(() => { if (!batal) setTokohServer([]) })
     return () => { batal = true }
   }, [o])
@@ -172,14 +174,17 @@ export default function PembuatExecutiveSummary() {
   const dataPdf = useMemo(() => {
     if (!o) return null
     const jml = (k) => studio.reduce((a, x) => a + (x[k] ?? 0), 0)
-    const orang = new Set([...studio.flatMap(x => x.tim), ...daftarTokoh.filter(t => t.aktif && t.userId).map(t => t.userId)])
+    // Koordinator & Secondline yang juga Kepala Circle tidak ada di daftar tim Weekly Report, jadi diambil dari peran studionya.
+    const pengurus = studio.flatMap(x => [...(perStudio[x.id]?.koordinator ?? []), ...(perStudio[x.id]?.secondline ?? [])].map(o => o.userId))
+    const orang = new Set([...studio.flatMap(x => x.tim), ...pengurus])
+    const magang = new Set(studio.flatMap(x => x.magang).filter(id => !orang.has(id)))
     return {
       circle: o.nama, slotWarna: o.slotWarna, logoUrl: studio.find(x => x.logoCircle)?.logoCircle ?? null,
       labelBulan, bulanNama: NAMA_BULAN[bulan - 1], bulanPendek: `${SINGKAT[bulan - 1]} ${tahun}`, namaStudio: studio.map(x => x.nama).join(' · '),
-      total: { kas: jml('kas'), ekuitas: jml('ekuitas'), cpm: jml('cpm'), studio: studio.length, anggota: orang.size, omsetUsd: Math.round(jml('omsetUsd') * 100) / 100, omsetIdr: jml('omsetIdr') },
+      total: { kas: jml('kas'), ekuitas: jml('ekuitas'), cpm: jml('cpm'), studio: studio.length, anggota: orang.size, magang: magang.size, omsetUsd: Math.round(jml('omsetUsd') * 100) / 100, omsetIdr: jml('omsetIdr') },
       studio,
     }
-  }, [o, JSON.stringify(studio), daftarTokoh, bulan, tahun]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [o, JSON.stringify(studio), perStudio, bulan, tahun]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const kunci = JSON.stringify({ k: kunciOrg, bulan, tahun, rinciGaji, s: studio.map(x => [x.id, x.omsetUsd, x.pengeluaran, x.ff.length]), t: tokohPdf.map(t => [t.nama, t.label, t.fotoUrl?.length ?? 0]), h: halaman, p: pesan, v: { ...tampilan, foto: tampilan.foto?.length ?? 0 } })
   const susun = async () => {
