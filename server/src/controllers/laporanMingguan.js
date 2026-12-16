@@ -80,6 +80,15 @@ export const getUnitMingguan = async (req, res) => {
   }
 }
 
+/** Market bila kolom Market studio kosong (16 Des 2026): platform akun jualan studio itu, akun Internal = PH LTK di akhir. */
+async function marketDariAkun(studioId) {
+  const akun = await prisma.akunProduksi.findMany({ where: { studioId }, select: { platform: true }, orderBy: { createdAt: 'asc' } })
+  const daftar = [...new Set(akun.map(a => String(a.platform ?? '').trim()).filter(Boolean))]
+  const internal = daftar.filter(p => /^internal$/i.test(p))
+  const hasil = [...daftar.filter(p => !/^internal$/i.test(p)), ...(internal.length ? ['PH LTK'] : [])]
+  return hasil.length ? hasil.join(', ') : null
+}
+
 /** Periode laporan dalam satu bulan (sama dengan getReportingPeriod: minggu dipotong di batas bulan). */
 function periodeBulan(bulan, tahun) {
   const akhir = new Date(Date.UTC(tahun, bulan, 0))
@@ -467,7 +476,7 @@ export const getLaporanMingguan = async (req, res) => {
         bulan, tahun, labelBulan: `${NAMA_BULAN[bulan - 1]} ${tahun}`, berjalan,
         kursLuar: null,
         unit: {
-          id: s.id, nama: s.nama, tipe: s.tipe, market: s.market ?? null, logoUrl: await ambilLogo('unit', s.id),
+          id: s.id, nama: s.nama, tipe: s.tipe, market: s.market?.trim() || await marketDariAkun(s.id), logoUrl: await ambilLogo('unit', s.id),
           bidangUsaha: s.niche ?? null, jenisUsaha: null, kategoriPasar: null,
         },
         lingkup: org
