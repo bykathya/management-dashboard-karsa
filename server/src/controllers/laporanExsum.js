@@ -10,6 +10,7 @@ import { ORDER_KLIEN } from '../utils/produksi.js'
 import { kotorUsd } from '../utils/uang.js'
 import { hitung } from './circleBuku.js'
 import { DANA_TENGAH_PER_BULAN } from '../config/ecosystem.js'
+import { fotoDariTautan } from '../utils/fotoTautan.js'
 
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
 const bulanSah = (b) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(b ?? ''))
@@ -87,5 +88,57 @@ export const getExecutiveSummary = async (req, res) => {
     } })
   } catch {
     return gagal(res, 500, 'Gagal menyiapkan Executive Summary')
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// LEADER & KEY PERSON untuk Executive Summary model slide (16 Des 2026, permintaan Kepala Circle Karsa: isi seperti PDF
+// Executive Summary Oktober). GET /api/reports/executive-summary/tokoh?studioIds=a,b
+// Kepala Circle studio-studio itu = "Mentor", Secondline = "Pilar Pendamping", Koordinator = "Koordinator".
+// Foto: foto akun (data URI) bila ada, bila tidak foto profil web kerja (tautan, diambil server). Hanya studio yang
+// boleh dibuatkan Weekly Report oleh pemakai (bolehLaporanUnit) yang dibaca.
+// ─────────────────────────────────────────────────────────────────────────
+const fotoAman = (f) => (typeof f === 'string' && f.length <= 400_000 && /^data:image\/(jpeg|png|webp);base64,/.test(f) ? f : null)
+const LABEL_TOKOH = { KEPALA_CIRCLE: 'Mentor', PENDAMPING: 'Pilar Pendamping', KOORDINATOR: 'Koordinator' }
+const URUT_TOKOH = { KEPALA_CIRCLE: 0, PENDAMPING: 1, KOORDINATOR: 2 }
+
+export const getTokohExsum = async (req, res) => {
+  try {
+    const ids = String(req.query.studioIds ?? '').split(',').map(x => x.trim()).filter(x => /^[A-Za-z0-9_-]{1,64}$/.test(x)).slice(0, 30)
+    if (!ids.length) return gagal(res, 422, 'Pilih studio dulu')
+    const { bolehLaporanUnit } = await import('./laporanMingguan.js')
+    const studios = (await prisma.studio.findMany({ where: { id: { in: ids }, statusAktif: true },
+      select: { id: true, nama: true, circleId: true, rumahUsahaId: true, indukId: true } })).filter(s => bolehLaporanUnit(req.userRoles ?? [], s))
+    if (!studios.length) return gagal(res, 403, 'Tidak ada studio dalam wewenangmu')
+    const circleIds = [...new Set(studios.map(s => s.circleId).filter(Boolean))]
+    const peran = await prisma.userRole.findMany({
+      where: { user: { statusAktif: true }, OR: [
+        { roleType: { in: ['KOORDINATOR', 'PENDAMPING'] }, studioId: { in: studios.map(s => s.id) } },
+        ...(circleIds.length ? [{ roleType: 'KEPALA_CIRCLE', circleId: { in: circleIds } }] : []),
+      ] },
+      select: { roleType: true, studioId: true, user: { select: { id: true, nama: true, fotoUrl: true } } },
+    })
+    const per = new Map()
+    for (const p of peran) {
+      const e = per.get(p.user.id) ?? { userId: p.user.id, nama: p.user.nama, urut: 9, roleType: null, studio: new Set(), fotoAkun: fotoAman(p.user.fotoUrl) }
+      if (URUT_TOKOH[p.roleType] < e.urut) { e.urut = URUT_TOKOH[p.roleType]; e.roleType = p.roleType }
+      if (p.studioId) e.studio.add(studios.find(s => s.id === p.studioId)?.nama?.trim())
+      per.set(p.user.id, e)
+    }
+    const tanpaFoto = [...per.values()].filter(e => !e.fotoAkun).map(e => e.userId)
+    const profil = tanpaFoto.length ? await prisma.profilAnggota.findMany({ where: { userId: { in: tanpaFoto }, fotoUrl: { not: null } }, select: { userId: true, fotoUrl: true } }) : []
+    const fotoProfil = new Map()
+    await Promise.all(profil.map(async p => { const d = await fotoDariTautan(p.fotoUrl); if (d) fotoProfil.set(p.userId, d) }))
+    let anggaran = 3_000_000
+    const tokoh = [...per.values()].sort((a, b) => a.urut - b.urut || a.nama.localeCompare(b.nama, 'id')).map(e => {
+      let foto = e.fotoAkun ?? fotoProfil.get(e.userId) ?? null
+      if (foto && foto.length > anggaran) foto = null
+      else if (foto) anggaran -= foto.length
+      return { userId: e.userId, nama: e.nama, peran: LABEL_TOKOH[e.roleType] ?? 'Pengurus', studio: [...e.studio].filter(Boolean).join(', '), foto }
+    })
+    return res.json({ success: true, data: { tokoh } })
+  } catch (e) {
+    console.error('[laporanExsum] tokoh gagal:', e?.message)
+    return gagal(res, 500, 'Gagal memuat Leader & Key Person')
   }
 }
