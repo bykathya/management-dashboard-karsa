@@ -136,7 +136,7 @@ function susunKolom(kelompok, tinggi, jumlahKolom) {
   return { kolom: kolom.slice(0, jumlahKolom), pilih, sisa }
 }
 
-function DaftarCentang({ kelompok, lebar, tinggi, jumlahKolom, celah = 14 }) {
+export function DaftarCentang({ kelompok, lebar, tinggi, jumlahKolom, celah = 14 }) {
   const t = useTema()
   const { kolom, pilih, sisa } = susunKolom(kelompok, tinggi, jumlahKolom)
   const lebarKolom = (lebar - celah * (jumlahKolom - 1)) / jumlahKolom

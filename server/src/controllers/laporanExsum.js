@@ -136,7 +136,13 @@ export const getTokohExsum = async (req, res) => {
       else if (foto) anggaran -= foto.length
       return { userId: e.userId, nama: e.nama, peran: LABEL_TOKOH[e.roleType] ?? 'Pengurus', studio: [...e.studio].filter(Boolean).join(', '), foto }
     })
-    return res.json({ success: true, data: { tokoh } })
+    // Weekly Report Circle (16 Des 2026): Koordinator & Secondline per studio, untuk kolom Koordinator dan Tim Kerja.
+    const perStudio = {}
+    for (const p of peran.filter(x => x.studioId)) {
+      const d = perStudio[p.studioId] ?? (perStudio[p.studioId] = { koordinator: [], secondline: [] })
+      ;(p.roleType === 'KOORDINATOR' ? d.koordinator : d.secondline).push({ userId: p.user.id, nama: p.user.nama })
+    }
+    return res.json({ success: true, data: { tokoh, perStudio } })
   } catch (e) {
     console.error('[laporanExsum] tokoh gagal:', e?.message)
     return gagal(res, 500, 'Gagal memuat Leader & Key Person')
