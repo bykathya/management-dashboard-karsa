@@ -10,8 +10,11 @@ import api from '../../services/api'
 import { useApi } from '../../hooks/useApi'
 import { formatRp } from '../../utils/format'
 import PratinjauLangsung from './PratinjauLangsung'
-import { Langkah } from './PilihanTampilan'
-import { ambilDataMingguan, unduhBlob } from '../../components/laporan/buatProgressReport'
+import PilihanTampilan, { Langkah, gayaDari } from './PilihanTampilan'
+import SampulMini from '../../components/laporan/SampulMini'
+import { ambilDataMingguan, unduhBlob, pilihanTerakhir } from '../../components/laporan/buatProgressReport'
+import { GAYA_FOTO, GAYA_BAWAAN, temaEfektif, cssFont, warnaHurufHex, skalaUkuran } from '../../components/laporan/gayaLatar'
+import { EKOSISTEM, EKOSISTEM_NAMA_PANJANG } from '../../config/ekosistem'
 import './pembuat-laporan.css'
 
 const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -24,6 +27,7 @@ const HALAMAN = [
   { id: 'ff', label: 'Financial Forecasting (daftar pengeluaran per studio)' },
 ]
 const PESAN_BAWAAN = 'Mohon bimbingannya!'
+const ID_KELOMPOK = ['THP', 'SUPPORT', 'SUBSCRIPTION', 'LAINNYA', 'SHU', 'TAMBAHAN']
 
 const baca = (k, awal) => { try { const v = JSON.parse(localStorage.getItem(k) ?? 'null'); return v ?? awal } catch { return awal } }
 const simpan = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* penyimpanan penuh / mode privat */ } }
@@ -46,14 +50,22 @@ function kecilkanFoto(file, maks) {
 
 /** Ringkas data Weekly Report satu studio jadi bahan Executive Summary. */
 function ringkasStudio(r) {
-  const ff = (r.forecasting?.kelompok ?? []).flatMap(g => g.baris.map(b => ({ label: b.label, jumlah: b.jumlah })))
+  const kelompokAsal = r.forecasting?.kelompok ?? []
+  const ff = kelompokAsal.flatMap(g => g.baris.map(b => ({ label: b.label, jumlah: b.jumlah })))
   const jumlahFf = ff.reduce((a, b) => a + (b.jumlah ?? 0), 0)
+  // Kelompok Financial Forecasting Weekly Report → kolom rincian (warna per jenis, sama dengan Monthly Report).
+  const kelompok = kelompokAsal.filter(g => g.baris.length).map(g => ({
+    id: ID_KELOMPOK.includes(g.jenis) ? g.jenis : 'LAINNYA', label: g.judul,
+    subtotal: g.baris.reduce((a, b) => a + (b.jumlah ?? 0), 0), isi: g.baris.map(b => ({ label: b.label, jumlah: b.jumlah })),
+  }))
   return {
     id: r.unit.id, nama: String(r.unit.nama).trim(), niche: r.unit.bidangUsaha ?? null, market: r.unit.market ?? null,
     omsetUsd: r.omset?.totalUsd ?? 0, omsetIdr: r.omset?.totalIdr ?? 0,
     kas: r.keuangan?.kas?.bank ?? 0, ekuitas: r.keuangan?.kas?.total ?? 0, cpm: r.forecasting?.totalCpm ?? 0,
-    pengeluaran: ff.length ? jumlahFf : (r.forecasting?.totalPengeluaran ?? 0), ff,
-    riwayat: (r.omset?.riwayat ?? []).slice(-4).map(m => ({ label: SINGKAT[m.bulan - 1], idr: m.idr ?? 0 })),
+    pengeluaran: ff.length ? jumlahFf : (r.forecasting?.totalPengeluaran ?? 0), ff, kelompok,
+    gajiDigabung: !r.forecasting?.gajiDirinci && kelompokAsal.some(g => g.jenis === 'THP'),
+    riwayat: (r.omset?.riwayat ?? []).map(m => ({ bulan: m.bulan, tahun: m.tahun, idr: m.idr ?? 0, usd: m.usd ?? 0 })),
+    logoCircle: r.lingkup?.logoUrl ?? null,
     tim: (r.tim ?? []).map(t => t.userId),
   }
 }
@@ -68,7 +80,7 @@ export default function PembuatExecutiveSummary() {
     for (const u of data?.unit ?? []) {
       if (!u.organisasi) continue
       const k = `${u.organisasi.jenis}:${u.organisasi.id}`
-      if (!peta.has(k)) peta.set(k, { kunci: k, nama: u.organisasi.nama, unit: [] })
+      if (!peta.has(k)) peta.set(k, { kunci: k, nama: u.organisasi.nama, slotWarna: u.organisasi.slotWarna ?? 1, situs: u.organisasi.situs ?? null, unit: [] })
       peta.get(k).unit.push(u)
     }
     return [...peta.values()]
@@ -91,12 +103,19 @@ export default function PembuatExecutiveSummary() {
   // Pilihan yang diingat per circle: urutan & studio yang dikeluarkan, daftar tokoh, halaman, pesan, foto sampul.
   const kunciSimpan = (n) => `exsum2:${kunciOrg}:${n}`
   const [urutan, setUrutan] = useState([]), [keluar, setKeluar] = useState([])
-  const [tokoh, setTokoh] = useState(null), [halaman, setHalaman] = useState({}), [pesan, setPesan] = useState(PESAN_BAWAAN), [foto, setFoto] = useState(null)
+  const [tokoh, setTokoh] = useState(null), [halaman, setHalaman] = useState({}), [pesan, setPesan] = useState(PESAN_BAWAAN)
+  // Tema, huruf, warna & ukuran ikut pilihan Weekly Report; latar sampul & foto ikut Monthly Report (tingkat circle).
+  const [tampilan, setTampilan] = useState(() => {
+    const mg = pilihanTerakhir(null, 'mingguan'), pr = pilihanTerakhir()
+    return { tema: mg.tema, font: mg.font, ukuran: mg.ukuran, warna: mg.warna, warnaKustom: mg.warnaKustom, tataFoto: pr.tataFoto, gayaLatar: pr.gayaLatar, pakaiFoto: pr.pakaiFoto, foto: null }
+  })
+  const gaya = gayaDari(tampilan)
+  const temaEf = temaEfektif(tampilan.tema, o?.situs)
   useEffect(() => {
     if (!kunciOrg) return
     setUrutan(baca(kunciSimpan('urutan'), [])); setKeluar(baca(kunciSimpan('keluar'), []))
     setTokoh(baca(kunciSimpan('tokoh'), null)); setHalaman(baca(kunciSimpan('halaman'), {}))
-    setPesan(baca(kunciSimpan('pesan'), PESAN_BAWAAN)); setFoto(baca(kunciSimpan('foto'), null))
+    setPesan(baca(kunciSimpan('pesan'), PESAN_BAWAAN))
   }, [kunciOrg]) // eslint-disable-line react-hooks/exhaustive-deps
   const ingat = (n, setter) => (v) => { setter(v); if (kunciOrg) simpan(kunciSimpan(n), v) }
 
@@ -145,7 +164,7 @@ export default function PembuatExecutiveSummary() {
   const ubahSatu = (i, k, v) => ubahTokoh(daftarTokoh.map((t, j) => (j === i ? { ...t, [k]: v } : t)))
   const geserTokoh = (i, arah) => { const a = [...daftarTokoh], j = i + arah; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; ubahTokoh(a) }
   const tokohPdf = daftarTokoh.filter(t => t.aktif && t.nama?.trim()).slice(0, 8)
-    .map(t => ({ nama: t.nama.trim(), peran: t.peran?.trim() ?? '', foto: t.fotoManual ?? (t.userId ? fotoServer.get(t.userId) : null) ?? null }))
+    .map(t => ({ nama: t.nama.trim(), label: t.peran?.trim() ?? '', fotoUrl: t.fotoManual ?? (t.userId ? fotoServer.get(t.userId) : null) ?? null }))
 
   const semuaDimuat = o && o.unit.every(u => hasil[u.id])
   const studio = masuk.map(u => hasil[u.id]?.r).filter(Boolean).map(ringkasStudio)
@@ -155,16 +174,20 @@ export default function PembuatExecutiveSummary() {
     const jml = (k) => studio.reduce((a, x) => a + (x[k] ?? 0), 0)
     const orang = new Set([...studio.flatMap(x => x.tim), ...daftarTokoh.filter(t => t.aktif && t.userId).map(t => t.userId)])
     return {
-      circle: o.nama, labelBulan, bulanNama: NAMA_BULAN[bulan - 1], bulanPendek: `${SINGKAT[bulan - 1]} ${tahun}`, labelKaki: labelBulan.toUpperCase(),
+      circle: o.nama, slotWarna: o.slotWarna, logoUrl: studio.find(x => x.logoCircle)?.logoCircle ?? null,
+      labelBulan, bulanNama: NAMA_BULAN[bulan - 1], bulanPendek: `${SINGKAT[bulan - 1]} ${tahun}`, namaStudio: studio.map(x => x.nama).join(' · '),
       total: { kas: jml('kas'), ekuitas: jml('ekuitas'), cpm: jml('cpm'), studio: studio.length, anggota: orang.size, omsetUsd: Math.round(jml('omsetUsd') * 100) / 100, omsetIdr: jml('omsetIdr') },
       studio,
     }
   }, [o, JSON.stringify(studio), daftarTokoh, bulan, tahun]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const kunci = JSON.stringify({ k: kunciOrg, bulan, tahun, rinciGaji, s: studio.map(x => [x.id, x.omsetUsd, x.pengeluaran, x.ff.length]), t: tokohPdf.map(t => [t.nama, t.peran, t.foto?.length ?? 0]), h: halaman, p: pesan, f: foto?.length ?? 0 })
+  const kunci = JSON.stringify({ k: kunciOrg, bulan, tahun, rinciGaji, s: studio.map(x => [x.id, x.omsetUsd, x.pengeluaran, x.ff.length]), t: tokohPdf.map(t => [t.nama, t.label, t.fotoUrl?.length ?? 0]), h: halaman, p: pesan, v: { ...tampilan, foto: tampilan.foto?.length ?? 0 } })
   const susun = async () => {
     const [{ pdf }, { default: ExecutiveSummaryPDF }] = await Promise.all([import('@react-pdf/renderer'), import('../../components/laporan/ExecutiveSummaryPDF')])
-    const blob = await pdf(<ExecutiveSummaryPDF data={dataPdf} tokoh={tokohPdf} foto={foto} pesan={pesan.trim()} halaman={halaman} />).toBlob()
+    const foto = gaya === GAYA_FOTO ? tampilan.foto : null
+    const blob = await pdf(<ExecutiveSummaryPDF data={dataPdf} tokoh={tokohPdf} pesan={pesan.trim()} halaman={halaman}
+      tema={temaEf} font={tampilan.font} skala={skalaUkuran(tampilan.ukuran)} warnaHuruf={warnaHurufHex(tampilan.warna, temaEf, tampilan.warnaKustom)}
+      gaya={gaya === GAYA_FOTO && !foto ? GAYA_BAWAAN : gaya} tataFoto={tampilan.tataFoto} foto={foto} />).toBlob()
     return { blob, namaFile: `${o.nama} - Executive Summary - ${labelBulan}.pdf`.replace(/[\\/:*?"<>|]/g, '') }
   }
   async function unduh() {
@@ -176,11 +199,6 @@ export default function PembuatExecutiveSummary() {
     } catch (e) { setGalat(e?.message || 'Gagal menyusun PDF') } finally { setProses(false) }
   }
 
-  const pilihFotoSampul = async (e) => {
-    const f = e.target.files?.[0]; e.target.value = ''
-    if (!f) return
-    try { ingat('foto', setFoto)(await kecilkanFoto(f, 1600)) } catch (err) { setGalat(err.message) }
-  }
   const pilihFotoTokoh = async (i, e) => {
     const f = e.target.files?.[0]; e.target.value = ''
     if (!f) return
@@ -290,21 +308,14 @@ export default function PembuatExecutiveSummary() {
             )}
           </Langkah>
 
-          <Langkah no={5} judul="Sampul & penutup" ket="Foto sampul dipilih dari perangkatmu dan hanya dipakai di PDF ini.">
-            <div style={{ display: 'grid', gap: 10 }}>
-              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                {foto && <img src={foto} alt="Foto sampul" style={{ width: 150, height: 80, objectFit: 'cover', borderRadius: 10 }} />}
-                <label className="btn btn-ghost" style={{ cursor: 'pointer' }}>{foto ? 'Ganti foto sampul' : 'Pilih foto sampul'}<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pilihFotoSampul} /></label>
-                {foto && <button type="button" className="btn btn-ghost" onClick={() => ingat('foto', setFoto)(null)}>Hapus foto</button>}
-              </div>
-              <label style={{ display: 'grid', gap: 6 }}>
-                <span className="pl-catatan">Kalimat di halaman Terima Kasih</span>
-                <input className="form-input" value={pesan} maxLength={160} onChange={e => ingat('pesan', setPesan)(e.target.value)} />
-              </label>
-            </div>
+          <PilihanTampilan noAwal={5} nilai={tampilan} onUbah={setTampilan}
+            kunciFoto={kunciOrg} situs={o?.situs} slotWarna={o?.slotWarna ?? 1} nama={o?.nama ?? 'Nama Circle'} namaFoto={o?.nama} judulDok="Executive Summary" />
+
+          <Langkah no={7} judul="Penutup" ket="Kalimat di bawah TERIMA KASIH.">
+            <input className="form-input" value={pesan} maxLength={160} onChange={e => ingat('pesan', setPesan)(e.target.value)} aria-label="Kalimat penutup" />
           </Langkah>
 
-          <Langkah no={6} judul="Halaman yang dicetak" ket="Sampul, pembatas, dan Terima Kasih selalu ada.">
+          <Langkah no={8} judul="Halaman yang dicetak" ket="Sampul dan Terima Kasih selalu ada.">
             <div style={{ display: 'grid', gap: 8 }}>
               {HALAMAN.map(h => (
                 <label key={h.id} className="pl-centang">
@@ -320,7 +331,9 @@ export default function PembuatExecutiveSummary() {
           <PratinjauLangsung kunci={kunci} siap={!!(semuaDimuat && dataPdf && tokohServer)} susun={susun}
             onBlob={(h) => { hasilTerakhir.current = h }}
             judul={`Executive Summary · ${o?.nama ?? ''}`} sub={labelBulan}
-            cadangan={<div className="pl-muat" style={{ aspectRatio: '16 / 9', justifyContent: 'center' }}><span className="spinner" /> Menyiapkan data studio…</div>} />
+            cadangan={<SampulMini gaya={gaya} tema={temaEf} tataFoto={tampilan.tataFoto} font={cssFont(tampilan.font, temaEf)} warnaHuruf={warnaHurufHex(tampilan.warna, temaEf, tampilan.warnaKustom)}
+              slotWarna={o?.slotWarna ?? 1} skala={skalaUkuran(tampilan.ukuran)} nama={o?.nama ?? 'Nama Circle'} bulanLabel={labelBulan} jenisLabel="Progress Report"
+              kopNama={EKOSISTEM?.nama ?? EKOSISTEM_NAMA_PANJANG} foto={tampilan.foto} />} />
           <ul className="pl-fakta">
             <li><span aria-hidden>🖼️</span> 16:9 siap presentasi</li>
             <li><span aria-hidden>🗓</span> {labelBulan}</li>
