@@ -138,6 +138,11 @@ export async function peranStudio(req, studioId) {
   // PM/QC (18 Nov 2026, keputusan user): fungsi PM/QC di Tim = hak KURASI QC saja (QC lolos/gagal/kembali revisi + daftar Kurasi), tanpa nilai uang
   // & tanpa hak admin lain. Hanya untuk yang bukan pengelola/Admin Market (mereka sudah memegang QC).
   const pmqc = !manajerAsli && !!(await prisma.fungsiAnggota.findFirst({ where: { userId: req.user.id, studioId, fungsi: 'PM_QC', terkonfirmasi: true, user: masihDiUnit(studioId) }, select: { id: true } }))
+  // PH LTK (akun sistem "Order Internal") milik studio, bukan milik satu admin (17 Des 2026): selalu boleh diisi & dilihat admin.
+  if (akunAdmin.length) {
+    const internal = await prisma.akunProduksi.findMany({ where: { studioId, namaAkun: 'Order Internal' }, select: { id: true } })
+    for (const a of internal) if (!akunAdmin.includes(a.id)) akunAdmin.push(a.id)
+  }
   return { manajer, marketer, lihatSaja, pengelola, adminMarket, pmqc, keuangan, akunAdmin: akunAdmin.length ? akunAdmin : null, mode: manajer ? 'kelola' : marketer ? 'marketing' : 'tugas' }
 }
 // Saringan prisma untuk DAFTAR order: Admin Market yang dibatasi hanya mendapat order dari akunnya.

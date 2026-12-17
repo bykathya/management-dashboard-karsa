@@ -222,7 +222,7 @@ export const tambahOrder = async (req, res) => {
     }
     const galatUsd = validasiUsd({ mataUang: 'USD', nilaiUsd: realUsd, kurs: req.body.kurs }); if (galatUsd) return gagal(res, 422, galatUsd)
     const pilihAkun = await akunUntukOrder(studioId, req.body.akunId); if (pilihAkun.galat) return gagal(res, 422, pilihAkun.galat)
-    if (p.akunAdmin && !p.akunAdmin.includes(pilihAkun.akun.id)) return gagal(res, 403, 'Bukan akun yang kamu pegang')
+    if (p.akunAdmin && !p.akunAdmin.includes(pilihAkun.akun.id) && pilihAkun.akun.namaAkun !== AKUN_OTOMATIS) return gagal(res, 403, 'Bukan akun yang kamu pegang')
     const anggota = await anggotaStudio(studioId)
     // Order yang dikerjakan freelance (3 Des 2026, permintaan Kepala Circle): daftar { nama, peran?, fee? }, maks 3 orang per order.
     // Nama baru otomatis masuk Database Freelance; fee masuk Bayar freelance seperti Lempar Kerjaan.
@@ -297,7 +297,7 @@ export const ubahOrder = async (req, res) => {
     let feePersen = o.akun?.feePersen ?? 0
     if (req.body.akunId !== undefined && req.body.akunId !== o.akunId) {
       const pilih = await akunUntukOrder(o.studioId, req.body.akunId); if (pilih.galat) return gagal(res, 422, pilih.galat)
-      if (p.akunAdmin && !p.akunAdmin.includes(pilih.akun.id)) return gagal(res, 403, 'Bukan akun yang kamu pegang')
+      if (p.akunAdmin && !p.akunAdmin.includes(pilih.akun.id) && pilih.akun.namaAkun !== AKUN_OTOMATIS) return gagal(res, 403, 'Bukan akun yang kamu pegang')
       data.akunId = pilih.akun.id; feePersen = pilih.akun.feePersen ?? 0; jejak.push({ field: 'akun', dari: o.akunId, ke: pilih.akun.id })
       phAkhir = pilih.akun.namaAkun === AKUN_OTOMATIS
     }
