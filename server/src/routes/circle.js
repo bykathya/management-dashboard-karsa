@@ -36,6 +36,7 @@ import * as Kp from '../controllers/circleKpi.js'
 import { getInfo } from '../controllers/circleInfo.js'
 import * as Ms from '../controllers/manifestSop.js'
 import * as Ws from '../controllers/circleWorkspace.js'
+import { uploadKartuGambar } from '../middleware/upload.js'
 import { authenticate } from '../middleware/auth.js'
 import rateLimit from 'express-rate-limit'
 import { changePassword } from '../controllers/profile.js'
@@ -353,6 +354,10 @@ router.post('/ws/kartu/:id/notes', authenticate, populateRoles, Ws.tambahNotes)
 router.put('/ws/kartu/:id/jadwal', authenticate, populateRoles, Ws.aturJadwal)
 router.put('/ws/cek/:id', authenticate, populateRoles, Ws.centang)
 router.delete('/ws/cek/:id', authenticate, populateRoles, Ws.hapusCek)
+router.post('/ws/kartu/:id/lampiran', authenticate, populateRoles, uploadKartuGambar.array('gambar', 10), Ws.unggah)
+router.get('/ws/lampiran/:id/berkas', authenticate, populateRoles, Ws.lihatGambar)
+router.put('/ws/lampiran/:id', authenticate, populateRoles, Ws.ubahGambar)
+router.delete('/ws/lampiran/:id', authenticate, populateRoles, Ws.hapusGambar)
 router.get('/sop', authenticate, populateRoles, Ms.sopStudio)
 router.post('/sop', authenticate, populateRoles, Ms.tambahSop)
 router.put('/sop/:id', authenticate, populateRoles, Ms.ubahSop)
