@@ -139,6 +139,8 @@ model Circle {
 
 model Studio {
   id                  String                   @id @default(cuid())
+  /// Model bonus Performa (22 Des 2026): null = admin + artist (bawaan), "PRODUCER" = admin + producer, bonus producer cair bila target studio tercapai
+  modelBonus          String?
   biayaStudio         BiayaStudio[]
   penarikanPendapatan PenarikanPendapatan[]
   nama                String
