@@ -141,6 +141,7 @@ model Studio {
   id                  String                   @id @default(cuid())
   /// Model bonus Performa (22 Des 2026): null = admin + artist (bawaan), "PRODUCER" = admin + producer, bonus producer cair bila target studio tercapai
   modelBonus          String?
+  kodeFormWs          String?                  @unique // Workspace: kode link Form Order PH publik
   fiturWorkspace      Boolean                  @default(false) // Workspace PM & PH (22 Des 2026): khusus studio yang dinyalakan (Sorai dulu)
   biayaStudio         BiayaStudio[]
   penarikanPendapatan PenarikanPendapatan[]
@@ -3031,6 +3032,10 @@ model KartuKerja {
   briefSize      String?
   briefSource    String?
   briefTalent    String?
+  kodePantau     String?  @unique // link Pantau status PH untuk studio pelempar
+  pelemparCircle String?
+  picNama        String?
+  picKontak      String?
   palet          String? // warna utama moodboard, mis. #aabbcc,#112233
   driveUrl       String?
   perluDicek     Boolean  @default(false)
@@ -3097,6 +3102,7 @@ model KartuJadwal {
   tanggal  String // YYYY-MM-DD (WIB)
   userId   String
   target   String?
+  urutan   Int    @default(0)
 
   @@index([kartuId])
   @@index([userId, tanggal])
@@ -3106,10 +3112,13 @@ model KartuRiwayat {
   kartuId   String
   kartu     KartuKerja @relation(fields: [kartuId], references: [id], onDelete: Cascade)
   teks      String
+  jenis     String? // BARU | KIRIM | APPROVE | REVISI | NOTES | JADWAL | DONE | PINDAH | BRIEF (untuk kabar di Beranda)
+  olehId    String?
   olehNama  String?
   createdAt DateTime @default(now())
 
   @@index([kartuId])
+  @@index([jenis, createdAt])
 }
 // Lampiran: url = tautan luar (mis. dari Trello), berkas = nama file acak di folder privat server (tahap 2).
 model KartuLampiran {
@@ -3132,4 +3141,35 @@ model KartuLampiran {
   createdAt DateTime @default(now())
 
   @@index([kartuId])
+}
+
+// Art Style Guidelines per studio (Workspace, 22 Des 2026): diubah admin & koordinator, dibaca semua anggota.
+model GayaBagian {
+  id        String   @id @default(cuid())
+  studioId  String
+  judul     String
+  isi       String?
+  urutan    Int      @default(0)
+  trelloId  String?
+  olehNama  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  gambar    GayaGambar[]
+
+  @@unique([studioId, trelloId])
+  @@index([studioId])
+}
+model GayaGambar {
+  id        String   @id @default(cuid())
+  bagianId  String
+  bagian    GayaBagian @relation(fields: [bagianId], references: [id], onDelete: Cascade)
+  nama      String
+  berkas    String?
+  mime      String?
+  url       String?
+  catatan   String?
+  urutan    Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([bagianId])
 }
