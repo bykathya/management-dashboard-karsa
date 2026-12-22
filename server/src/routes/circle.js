@@ -1,3 +1,4 @@
+import * as Karier from '../controllers/circleKarier.js'
 import { Router } from 'express'
 import { getSaya, getPapan, getRingkasanPapan, buatOrder, pindahTahap, getTugasSaya, getTugasAdmin, getIdentitas, aksiTugas, aksiOrder, aturOpsional, getTemplat, simpanTemplat, simpanQcSemua, getTim, simpanFungsi, terimaSaran } from '../controllers/circle.js'
 import * as Mk from '../controllers/circleMarketing.js'
@@ -374,6 +375,8 @@ router.post('/ws/gaya/:id/gambar', authenticate, populateRoles, uploadKartuGamba
 router.get('/ws/gaya-gambar/:id', authenticate, populateRoles, Ws.lihatGambarGaya)
 router.delete('/ws/gaya-gambar/:id', authenticate, populateRoles, Ws.hapusGambarGaya)
 // Publik tanpa login (Form Order PH & Pantau status), dibatasi per IP
+router.get('/karier',             authenticate, populateRoles, Karier.lihat)
+router.put('/karier/:userId',     authenticate, populateRoles, Karier.atur)
 router.get('/ws/publik/form/:kode', batasPublik, Ws.formPublik)
 router.post('/ws/publik/form/:kode', batasKirimForm, uploadKartuGambar.array('gambar', 6), Ws.kirimFormPublik)
 router.get('/ws/publik/pantau/:kode', batasPublik, Ws.pantauPublik)
