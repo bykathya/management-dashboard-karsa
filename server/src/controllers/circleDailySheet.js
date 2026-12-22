@@ -393,15 +393,32 @@ export function hitungBonusKomisi({ pendapatanUsd, targetUsd, pool, persen, komi
   const komisi = ok && pendapatanUsd > targetUsd ? r0((pendapatanUsd - targetUsd) * (komisiPersen / 100) * kurs) : null
   return { bonus, komisi }
 }
+// Model PRODUCER (22 Des 2026, permintaan Kepala Circle untuk satu studio musik): admin = bonus + komisi seperti biasa;
+// producer = bonus (dana × porsi target) + bonus kelipatan (tiap KELIPATAN_USD di atas target → BONUS_KELIPATAN), keduanya cair
+// hanya bila produksi ≥ target DAN uang masuk studio bulan ini ≥ TARGET_STUDIO_USD. Produksi = nilai order yang dikirim final
+// (Done) bulan ini, dibagi rata bila dikerjakan berdua; DP belum dihitung. PH LTK tidak dihitung ke target mana pun.
+export const MODEL_PRODUCER = { targetStudioUsd: 2500, kelipatanUsd: 250, bonusKelipatan: 200_000, kurs: 17_000, komisiPersen: 5, poolAdmin: 1_500_000, poolArtis: 1_500_000 }
+export function hitungBonusProducer({ produksiUsd, targetUsd, pool, persen, studioUsd, aturan = MODEL_PRODUCER }) {
+  const capai = targetUsd > 0 && produksiUsd >= targetUsd
+  const cair = capai && studioUsd >= aturan.targetStudioUsd
+  const kelipatan = capai ? Math.floor((produksiUsd - targetUsd) / aturan.kelipatanUsd) : 0
+  return {
+    statusBonus: !capai ? 'SEMANGAT' : cair ? 'CAIR' : 'MENUNGGU_STUDIO', kelipatan,
+    bonus: cair ? r0((pool * persen) / 100) : null,
+    komisi: cair ? kelipatan * aturan.bonusKelipatan : null, // disimpan sebagai "komisi" supaya ikut ke slip gaji
+  }
+}
 const uangMasukUsd = (o) => (o.statusBayar === 'LUNAS' ? usdOrder(o) : (o.partialUsd ?? 0)) + (o.tipUsd ?? 0)
 const kunciPeriode = (bulan) => { const [t, b] = bulan.split('-').map(Number); return { tahun: t, bulan: b } }
 
 async function hitungPerforma(studioId, bulanKunci) {
   const rentang = rentangBulan(bulanKunci), { tahun, bulan } = kunciPeriode(bulanKunci)
-  const [setelan, simpanan, orders, adminMarket, anggota, akun, terakhir, aturan, slip, lembur] = await Promise.all([
+  const studioInfo = await prisma.studio.findUnique({ where: { id: studioId }, select: { modelBonus: true } })
+  const producer = studioInfo?.modelBonus === 'PRODUCER'
+  const [setelan, simpanan, orders, adminMarket, anggota, akun, terakhir, aturan, slip, lembur, ordersFinal] = await Promise.all([
     prisma.performaSheet.findUnique({ where: { studioId_tahun_bulan: { studioId, tahun, bulan } } }),
     prisma.performaOrang.findMany({ where: { studioId, tahun, bulan } }),
-    prisma.orderProduksi.findMany({ where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, tanggalMasuk: rentang }, select: { akunId: true, nilaiKotor: true, nilaiUsd: true, kurs: true, mataUang: true, statusBayar: true, partialUsd: true, tipUsd: true, assignments: { where: { berhentiPada: null, userId: { not: null } }, select: { userId: true } } } }),
+    prisma.orderProduksi.findMany({ where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, tanggalMasuk: rentang }, select: { akunId: true, nilaiKotor: true, nilaiUsd: true, kurs: true, mataUang: true, statusBayar: true, partialUsd: true, tipUsd: true, akun: { select: { namaAkun: true } }, assignments: { where: { berhentiPada: null, userId: { not: null } }, select: { userId: true } } } }),
     prisma.produksiAdminMarket.findMany({ where: { studioId }, select: { id: true, userId: true, akunIds: true } }),
     prisma.userRole.findMany({ where: { studioId, roleType: { not: 'DIGNITY' }, user: { statusAktif: true } }, select: { user: { select: { id: true, nama: true, posisi: true } } } }),
     prisma.akunProduksi.findMany({ where: { studioId, namaAkun: { not: AKUN_OTOMATIS } }, select: { id: true, namaAkun: true, platform: true }, orderBy: { namaAkun: 'asc' } }),
@@ -409,9 +426,16 @@ async function hitungPerforma(studioId, bulanKunci) {
     prisma.pengaturanLembur.findUnique({ where: { studioId }, select: { mode: true } }),
     prisma.penggajian.findMany({ where: { studioId, tahun, bulan }, select: { userId: true, status: true } }),
     prisma.lemburKehadiran.findMany({ where: { studioId, tanggalKerja: { gte: new Date(`${bulanKunci}-01T00:00:00.000Z`), lt: new Date(rentang.lt.getTime() + 7 * 3600000) } }, orderBy: { tanggalKerja: 'desc' }, select: { id: true, userId: true, tanggalKerja: true, menit: true, catatan: true, status: true, nilaiProyek: true, nilaiUsulan: true, sumber: true, ditinjauOleh: true, penggajianId: true } }),
+    producer ? prisma.orderProduksi.findMany({ where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, tanggalSelesai: rentang, OR: [{ progresSheet: 'DONE' }, { progresSheet: null, status: 'SELESAI' }], NOT: { akun: { namaAkun: AKUN_OTOMATIS } } },
+      select: { nilaiKotor: true, nilaiUsd: true, kurs: true, mataUang: true, assignments: { where: { berhentiPada: null, userId: { not: null } }, select: { userId: true } } } }) : [],
   ])
   const orang = new Map(); for (const r of anggota) orang.set(r.user.id, r.user)
-  const set = { poolAdmin: setelan?.poolAdmin ?? 0, poolArtis: setelan?.poolArtis ?? 0, komisiPersen: setelan?.komisiPersen ?? 5, kurs: setelan?.kurs ?? terakhir?.kurs ?? KURS_BAWAAN }
+  const M = MODEL_PRODUCER
+  const set = producer
+    ? { poolAdmin: setelan?.poolAdmin ?? M.poolAdmin, poolArtis: setelan?.poolArtis ?? M.poolArtis, komisiPersen: setelan?.komisiPersen ?? M.komisiPersen, kurs: setelan?.kurs ?? M.kurs, targetStudioUsd: M.targetStudioUsd, kelipatanUsd: M.kelipatanUsd, bonusKelipatan: M.bonusKelipatan }
+    : { poolAdmin: setelan?.poolAdmin ?? 0, poolArtis: setelan?.poolArtis ?? 0, komisiPersen: setelan?.komisiPersen ?? 5, kurs: setelan?.kurs ?? terakhir?.kurs ?? KURS_BAWAAN }
+  const studioUsd = r2(orders.filter(o => o.akun?.namaAkun !== AKUN_OTOMATIS).reduce((s, o) => s + uangMasukUsd(o), 0))
+  const prodArtis = (userId) => { let p = 0, n = 0; for (const o of ordersFinal) { const t = o.assignments.map(a => a.userId); if (!t.includes(userId)) continue; n++; p += usdOrder(o) / new Set(t).size } return { p: r2(p), n } }
   const pendAkun = (akunId) => r2(orders.filter(o => o.akunId === akunId).reduce((s, o) => s + uangMasukUsd(o), 0))
   const pendArtis = (userId) => { let p = 0, n = 0; for (const o of orders) { const t = o.assignments.map(a => a.userId); if (!t.includes(userId)) continue; n++; p += uangMasukUsd(o) / new Set(t).size } return { p: r2(p), n } }
   const slipDari = (userId) => slip.find(x => x.userId === userId)?.status ?? null
@@ -421,7 +445,10 @@ async function hitungPerforma(studioId, bulanKunci) {
   // Persentase bonus otomatis (2 Des 2026, permintaan Kepala Circle): porsi target orang itu dari total target kelompoknya,
   // jadi total selalu 100% dan yang targetnya lebih besar mendapat bagian dana bonus lebih besar.
   const persenDariTarget = (rows) => { const total = rows.reduce((a, x) => a + (x.targetUsd ?? 0), 0); return (x) => total > 0 ? r2(((x.targetUsd ?? 0) / total) * 100) : 0 }
-  const adminRows = [...adminIds.values()].filter(x => orang.has(x.userId)), persenAdmin = persenDariTarget(adminRows)
+  // Model PRODUCER: yang tidak memegang akun dan tidak punya target admin bulan ini tidak tampil di tabel admin
+  // (mis. Koordinator/Art Director yang dulu admin).
+  const pegangAwal = new Map(adminMarket.map(a => [a.userId, (a.akunIds ?? []).filter(id => akun.some(k => k.id === id)).length]))
+  const adminRows = [...adminIds.values()].filter(x => orang.has(x.userId) && (!producer || (pegangAwal.get(x.userId) ?? 0) > 0 || (x.targetUsd ?? 0) > 0)), persenAdmin = persenDariTarget(adminRows)
   // Satu admin bisa memegang beberapa akun (3 Des 2026, Secondline Sorai pegang 2 akun): akun yang dicentang di kolom Akun Performa
   // (tersimpan sebagai akun Admin Market) → pendapatan = jumlah semua akun itu. Belum ada centang → akun lama di baris Performa.
   const pegang = new Map(adminMarket.map(a => [a.userId, (a.akunIds ?? []).filter(id => akun.some(k => k.id === id))]))
@@ -434,15 +461,20 @@ async function hitungPerforma(studioId, bulanKunci) {
   }).sort((a, b) => a.nama.localeCompare(b.nama, 'id'))
   // Artist: yang tersimpan + siapa pun yang mengerjakan order bulan ini
   const artisIds = new Map(simpanan.filter(x => x.jenis === 'ARTIS').map(x => [x.userId, x]))
-  for (const o of orders) for (const a of o.assignments) if (!artisIds.has(a.userId) && orang.has(a.userId)) artisIds.set(a.userId, { userId: a.userId, targetUsd: 0, persen: 0 })
+  for (const o of [...orders, ...ordersFinal]) for (const a of o.assignments) if (!artisIds.has(a.userId) && orang.has(a.userId)) artisIds.set(a.userId, { userId: a.userId, targetUsd: 0, persen: 0 })
   const artisRows = [...artisIds.values()].filter(x => orang.has(x.userId)), persenArtis = persenDariTarget(artisRows)
   const artis = artisRows.map(x => ({ ...x, persen: persenArtis(x) })).map(x => {
+    if (producer) {
+      const { p, n } = prodArtis(x.userId)
+      return { userId: x.userId, nama: orang.get(x.userId).nama, peran: orang.get(x.userId).posisi ?? null, jumlahOrder: n, targetUsd: x.targetUsd, persen: x.persen, pendapatanUsd: p, slip: slipDari(x.userId),
+        ...hitungBonusProducer({ produksiUsd: p, targetUsd: x.targetUsd, pool: set.poolArtis, persen: x.persen, studioUsd }) }
+    }
     const { p, n } = pendArtis(x.userId)
     return { userId: x.userId, nama: orang.get(x.userId).nama, peran: orang.get(x.userId).posisi ?? null, jumlahOrder: n, targetUsd: x.targetUsd, persen: x.persen, pendapatanUsd: p, slip: slipDari(x.userId),
       ...hitungBonusKomisi({ pendapatanUsd: p, targetUsd: x.targetUsd, pool: set.poolArtis, persen: x.persen, komisiPersen: set.komisiPersen, kurs: set.kurs }) }
   }).sort((a, b) => a.nama.localeCompare(b.nama, 'id'))
   return {
-    tahun, bulan, setelan: set, admin, artis,
+    tahun, bulan, setelan: set, admin, artis, model: producer ? 'PRODUCER' : null, studioUsd,
     lembur: lembur.map(l => ({ ...l, nama: orang.get(l.userId)?.nama ?? '—', durasiJam: l.menit ? r2(l.menit / 60) : null })),
     anggota: [...orang.values()].map(u => ({ id: u.id, nama: u.nama })).sort((a, b) => a.nama.localeCompare(b.nama, 'id')),
     akun: akun.map(a => ({ id: a.id, nama: a.namaAkun, platform: a.platform })),
@@ -483,7 +515,10 @@ export const simpanPerforma = async (req, res) => {
         if (s[k] === undefined) continue
         const n = angka(s[k], maks); if (n === undefined) return gagal(res, 422, `${k} tidak sah`); data[k] = n
       }
-      await prisma.performaSheet.upsert({ where: { studioId_tahun_bulan: { studioId, tahun, bulan } }, update: { ...data, diubahOleh: oleh }, create: { studioId, tahun, bulan, ...data, diubahOleh: oleh } })
+      // Model PRODUCER: baris baru dimulai dari nilai bawaan model (dana bonus, kurs) supaya mengubah satu isian tidak menolkan yang lain
+      const st = await prisma.studio.findUnique({ where: { id: studioId }, select: { modelBonus: true } })
+      const awal = st?.modelBonus === 'PRODUCER' ? { poolAdmin: MODEL_PRODUCER.poolAdmin, poolArtis: MODEL_PRODUCER.poolArtis, komisiPersen: MODEL_PRODUCER.komisiPersen, kurs: MODEL_PRODUCER.kurs } : {}
+      await prisma.performaSheet.upsert({ where: { studioId_tahun_bulan: { studioId, tahun, bulan } }, update: { ...data, diubahOleh: oleh }, create: { studioId, tahun, bulan, ...awal, ...data, diubahOleh: oleh } })
     }
     if (Array.isArray(req.body.orang)) {
       const anggota = await anggotaStudio(studioId)
