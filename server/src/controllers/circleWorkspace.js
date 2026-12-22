@@ -593,7 +593,7 @@ export const kirimFormPublik = wrap(async (req, res) => {
 // GET /api/circle/ws/publik/pantau/:kode — status untuk studio pelempar (tanpa notes internal & revisi)
 export const pantauPublik = wrap(async (req, res) => {
   const kode = String(req.params.kode ?? ''); if (!/^[\w-]{8,40}$/.test(kode)) return gagal(res, 404, 'Link pantau tidak ditemukan')
-  const k = await prisma.kartuKerja.findUnique({ where: { kodePantau: kode }, include: { studio: false, lampiran: { where: { jenis: 'HASIL', berkas: { not: null }, revisiId: null }, orderBy: { createdAt: 'desc' }, select: { id: true, tahap: true, createdAt: true } } } })
+  const k = await prisma.kartuKerja.findUnique({ where: { kodePantau: kode }, include: { lampiran: { where: { jenis: 'HASIL', berkas: { not: null }, revisiId: null }, orderBy: { createdAt: 'desc' }, select: { id: true, tahap: true, createdAt: true } } } })
   if (!k) return gagal(res, 404, 'Link pantau tidak ditemukan')
   const st = await prisma.studio.findUnique({ where: { id: k.studioId }, select: { nama: true } })
   // Gambar terakhir yang sudah di-approve: hasil dari tahap yang sudah dilewati card
