@@ -86,3 +86,17 @@ export const uploadDokumenAnggota = multer({
   fileFilter: (_req, file, cb) => (EKST_DOK[file.mimetype.toLowerCase()] ? cb(null, true) : cb(tolak('Dokumen harus gambar (PNG/JPG/WebP) atau PDF.'))),
   limits: { fileSize: 8 * 1024 * 1024, files: 1 },
 })
+
+// Workspace PM & PH (22 Des 2026): gambar card (referensi, moodboard, hasil tiap tahap, coretan revisi) di folder PRIVAT.
+// Dibuka hanya lewat GET /api/circle/ws/lampiran/:id/berkas yang memeriksa login & wewenang studio. Source file tetap di Drive.
+export const kartuKerjaDir = path.join(__dirname, '../../private/kartu-kerja')
+mkdirSync(kartuKerjaDir, { recursive: true })
+const EKST_GAMBAR = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif' }
+export const uploadKartuGambar = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, kartuKerjaDir),
+    filename: (_req, file, cb) => cb(null, `${randomBytes(24).toString('hex')}${EKST_GAMBAR[file.mimetype.toLowerCase()] ?? ''}`),
+  }),
+  fileFilter: (_req, file, cb) => (EKST_GAMBAR[file.mimetype.toLowerCase()] ? cb(null, true) : cb(tolak('Gambar harus JPG, PNG, WebP, atau GIF.'))),
+  limits: { fileSize: 5 * 1024 * 1024, files: 10 },
+})

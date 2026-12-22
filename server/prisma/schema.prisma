@@ -3030,6 +3030,8 @@ model KartuKerja {
   briefDetail    String?
   briefSize      String?
   briefSource    String?
+  briefTalent    String?
+  palet          String? // warna utama moodboard, mis. #aabbcc,#112233
   driveUrl       String?
   perluDicek     Boolean  @default(false)
   briefDiubahPada DateTime?
@@ -3122,6 +3124,10 @@ model KartuLampiran {
   cover     Boolean  @default(false)
   revisiId  String?
   tahap     String?
+  mime      String?
+  ukuran    Int?
+  urutan    Int      @default(0)
+  olehId    String?
   olehNama  String?
   createdAt DateTime @default(now())
 
