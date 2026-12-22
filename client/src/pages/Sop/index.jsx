@@ -3,7 +3,7 @@ import api from '../../services/api'
 
 // SOP & ATURAN STUDIO (web pusat, Karsa Circle, 27 Nov 2026): LIHAT SAJA. SOP tiap studio berbeda dan ditulis Koordinator
 // di web kerja harian (menu SOP & Aturan). Di sini Kepala Circle/Koordinator melihat SOP studio yang dikelolanya.
-const KATEGORI = [['ADMIN', 'SOP Kerja Admin & Koordinator', 'Alur chat klien, serah terima shift, jadwal laporan harian/mingguan'], ['AKUN', 'SOP Menjalankan Akun', 'Cara menjalankan VGen, Ko-fi, Artistree, dan keamanan akun'], ['ATURAN', "Aturan Studio (Do's & Don'ts)", 'Kedisiplinan, kualitas QC, kerahasiaan NDA, tata tertib']]
+const KATEGORI = [['ADMIN', 'SOP Kerja Admin & Koordinator', 'Alur chat klien, serah terima shift, jadwal laporan harian/mingguan'], ['AKUN', 'SOP Menjalankan Akun', 'Cara menjalankan VGen, Ko-fi, Artistree, dan keamanan akun'], ['ATURAN', "Aturan Studio (Do's & Don'ts)", 'Kedisiplinan, kualitas QC, kerahasiaan NDA, tata tertib'], ['PRODUKSI', 'SOP Kerja Art Director & Producer', 'Alur produksi, quality control, standar file, arahan kreatif & aset visual']]
 
 export default function Sop() {
   const [studioId, setStudioId] = useState(null), [d, setD] = useState(null), [galat, setGalat] = useState(''), [kat, setKat] = useState('ADMIN'), [cari, setCari] = useState(''), [buka, setBuka] = useState({})
