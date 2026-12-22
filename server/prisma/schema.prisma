@@ -25,6 +25,9 @@ model User {
   tanggalMasuk            DateTime               @default(now())
   jenisKelamin            String? // L / P
   posisi                  String? // 3D Artist, Admin, Rigger, dll
+  posisiKarier            String? // kode posisi Jenjang karier (ap, at, pm, sl, kd, ma, pa, ks, tm, tt, sa, ad, mt); diatur pengelola unit
+  posisiKarierDiubah      DateTime?
+  posisiKarierOleh        String?
   alamat                  String?
   namaBank                String?
   noRekening              String?
