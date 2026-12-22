@@ -12,6 +12,7 @@ import { hitungThp } from '../utils/payroll.js'
 import { ORDER_KLIEN, hitungNilaiBersih } from '../utils/produksi.js'
 import { validasiUsd, rupiahDariUsd, KURS_BAWAAN } from '../utils/uang.js'
 import { anggotaStudio } from '../utils/penugasanDb.js'
+import { kartuDariOrder } from './circleWorkspace.js'
 import { catatAudit } from '../utils/auditOrder.js'
 import { jenisNormal } from '../utils/alur.js'
 import { pastikanFreelancer } from '../utils/freelancer.js'
@@ -66,7 +67,7 @@ async function akses(req, res, studioId, ubah = false) {
 }
 
 // Tahap templat untuk progres sederhana
-async function tahapProgres(studioId, progres) {
+export async function tahapProgres(studioId, progres) {
   const daftar = await pastikanTahap(studioId)
   const cari = (...jenis) => daftar.find(t => jenis.includes(jenisNormal(t.jenis)))
   const tahap = progres === 'DONE' ? cari('SELESAI') : progres === 'WAITLIST' ? cari('MASUK') : progres === 'REVISI' ? (cari('REVISI_KLIEN') ?? cari('KERJA')) : cari('KERJA')
@@ -262,6 +263,7 @@ export const tambahOrder = async (req, res) => {
       assignments: { create: [...talentIds.map(userId => ({ userId })), ...flData] },
     } })
     await catatAudit(order.id, req.user.id, 'BUAT', [{ field: 'daily-sheet', dari: null, ke: ph ? `${produk} · PH LTK dari ${pelempar.nama} · Rp ${nilaiRpPh} (≈ USD ${realUsd}) · ${progres}` : `${produk} · ${akun.namaAkun} · USD ${req.body.realUsd} · ${progres}` }])
+    await kartuDariOrder({ ...order, catatan: order.catatan ?? null }, { talentIds, olehNama: (await prisma.user.findUnique({ where: { id: req.user.id }, select: { nama: true } }))?.nama ?? null }) // Workspace (22 Des 2026)
     return res.status(201).json({ success: true, data: { id: order.id } })
   } catch { return gagal(res, 500, 'Gagal mencatat order') }
 }

@@ -35,6 +35,7 @@ import * as Ds from '../controllers/circleDailySheet.js'
 import * as Kp from '../controllers/circleKpi.js'
 import { getInfo } from '../controllers/circleInfo.js'
 import * as Ms from '../controllers/manifestSop.js'
+import * as Ws from '../controllers/circleWorkspace.js'
 import { authenticate } from '../middleware/auth.js'
 import rateLimit from 'express-rate-limit'
 import { changePassword } from '../controllers/profile.js'
@@ -339,6 +340,19 @@ router.get('/info', authenticate, populateRoles, getInfo)
 // Manifest & SOP (Karsa, 27 Nov 2026)
 router.get('/manifest', authenticate, populateRoles, Ms.manifestStudio)
 router.put('/manifest', authenticate, populateRoles, Ms.tulisManifest)
+// Workspace PM & PH (22 Des 2026, studio dengan fiturWorkspace)
+router.get('/ws', authenticate, populateRoles, Ws.papan)
+router.post('/ws/kartu', authenticate, populateRoles, Ws.tambah)
+router.post('/ws/impor', authenticate, populateRoles, Ws.impor)
+router.get('/ws/kartu/:id', authenticate, populateRoles, Ws.detail)
+router.put('/ws/kartu/:id', authenticate, populateRoles, Ws.ubah)
+router.delete('/ws/kartu/:id', authenticate, populateRoles, Ws.hapus)
+router.post('/ws/kartu/:id/aksi', authenticate, populateRoles, Ws.aksi)
+router.post('/ws/kartu/:id/cek', authenticate, populateRoles, Ws.tambahCek)
+router.post('/ws/kartu/:id/notes', authenticate, populateRoles, Ws.tambahNotes)
+router.put('/ws/kartu/:id/jadwal', authenticate, populateRoles, Ws.aturJadwal)
+router.put('/ws/cek/:id', authenticate, populateRoles, Ws.centang)
+router.delete('/ws/cek/:id', authenticate, populateRoles, Ws.hapusCek)
 router.get('/sop', authenticate, populateRoles, Ms.sopStudio)
 router.post('/sop', authenticate, populateRoles, Ms.tambahSop)
 router.put('/sop/:id', authenticate, populateRoles, Ms.ubahSop)
