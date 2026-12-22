@@ -9,7 +9,7 @@ import { studioBolehDilihat, peranKerja } from './circle.js'
 
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
 const wrap = (fn) => async (req, res) => { try { await fn(req, res) } catch { gagal(res, 500, 'Terjadi kesalahan, coba lagi') } }
-export const KATEGORI_SOP = ['ADMIN', 'AKUN', 'ATURAN']
+export const KATEGORI_SOP = ['ADMIN', 'AKUN', 'ATURAN', 'PRODUKSI'] // PRODUKSI (22 Des 2026): kerja Art Director & Producer
 const teks = (v, n) => { const t = String(v ?? '').trim(); return t ? t.slice(0, n) : null }
 export const bulanIniWib = () => { const d = new Date(Date.now() + 7 * 3600000); return { tahun: d.getUTCFullYear(), bulan: d.getUTCMonth() + 1 } }
 const batasLabel = ({ tahun, bulan }) => { const n = bulan === 12 ? { t: tahun + 1, b: 1 } : { t: tahun, b: bulan + 1 }; return `${n.t}-${String(n.b).padStart(2, '0')}-01` }
