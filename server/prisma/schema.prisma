@@ -3033,6 +3033,7 @@ model KartuKerja {
   briefSource    String?
   briefTalent    String?
   kodePantau     String?  @unique // link Pantau status PH untuk studio pelempar
+  hargaPh        Int?     // harga (Rp) dari studio pelempar lewat Form PH; hanya untuk pengelola unit
   pelemparCircle String?
   picNama        String?
   picKontak      String?
