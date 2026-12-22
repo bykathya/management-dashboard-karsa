@@ -9,6 +9,7 @@ import { tahapProgres } from './circleDailySheet.js'
 import { unlink } from 'fs/promises'
 import path from 'path'
 import { kartuKerjaDir } from '../middleware/upload.js'
+import { randomBytes } from 'crypto'
 
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
 const wrap = (fn) => async (req, res) => { try { await fn(req, res) } catch (e) { console.error('[workspace]', e?.message); gagal(res, 500, 'Terjadi kesalahan, coba lagi') } }
@@ -22,6 +23,7 @@ export const TAHAP = ['TODO', ...TAHAP_KERJA, 'TUNGGU', 'REVISI', 'APPROVED', 'D
 export const NAMA_TAHAP = { TODO: 'To Do', SKETCH: 'Sketch', LINEART: 'Line Art', BASE: 'Base Color', RENDER: 'Rendering', TUNGGU: 'Waiting for Approval', REVISI: 'Revision', APPROVED: 'Final di-approve', DONE: 'Done' }
 export const MAKS_REVISI = 4 // per tahap (keputusan pemilik 22 Des 2026)
 const ARSIP_SETELAH_JAM = 24
+const JENIS_AKSI = { mulai: 'MULAI', kirim: 'KIRIM', kirimRevisi: 'KIRIM', approve: 'APPROVE', revisi: 'REVISI', done: 'DONE', pindah: 'PINDAH' }
 
 // Progres Daily Sheet dari tahap card
 export const progresDariTahap = (t) => (t === 'DONE' ? 'DONE' : t === 'TODO' ? 'WAITLIST' : t === 'REVISI' ? 'REVISI' : 'WIP')
@@ -46,7 +48,7 @@ async function kartuDanAkses(req, res, id) {
 // Card milik illustrator: pemegang card, atau dijadwalkan untuknya hari ini / nanti
 const milik = (k, userId, hari = hariIniWib()) => k.illustratorId === userId || (k.jadwal ?? []).some(j => j.userId === userId && j.tanggal >= hari)
 
-async function catat(kartuId, teksRiwayat, olehNama) { await prisma.kartuRiwayat.create({ data: { kartuId, teks: teksRiwayat.slice(0, 300), olehNama } }) }
+async function catat(kartuId, teksRiwayat, olehNama, jenis = null, olehId = null) { await prisma.kartuRiwayat.create({ data: { kartuId, teks: teksRiwayat.slice(0, 300), olehNama, jenis, olehId } }) }
 
 // Samakan progres order Daily Sheet dengan tahap card (bila card terhubung order)
 async function sinkronOrder(k, tahapBaru) {
@@ -135,7 +137,7 @@ export const tambah = wrap(async (req, res) => {
   const nama = await namaSaya(req)
   const k = await prisma.kartuKerja.create({ data: { ...v.data, studioId, tahap, illustratorId, dibuatOleh: nama,
     cek: { create: cekTeks.map((t, i) => ({ teks: t, tahap: tahapCek, urutan: i })) } } })
-  await catat(k.id, 'Card dibuat', nama)
+  await catat(k.id, 'Card dibuat', nama, 'BARU', req.user.id)
   return res.status(201).json({ success: true, data: { id: k.id } })
 })
 
@@ -166,7 +168,7 @@ export const ubah = wrap(async (req, res) => {
   const briefBerubah = ['briefDetail', 'briefSize', 'briefSource', 'briefTalent', 'deadline'].some(x => d[x] !== undefined && String(d[x] ?? '') !== String(k[x] ?? ''))
   if (briefBerubah) d.briefDiubahPada = new Date()
   await prisma.kartuKerja.update({ where: { id: k.id }, data: d })
-  await catat(k.id, req.body.perluDicek === false ? 'Order dicek admin' : briefBerubah ? 'Brief diubah' : 'Card diubah', await namaSaya(req))
+  await catat(k.id, req.body.perluDicek === false ? 'Order dicek admin' : briefBerubah ? 'Brief diubah' : 'Card diubah', await namaSaya(req), briefBerubah ? 'BRIEF' : d.illustratorId !== undefined && d.illustratorId !== k.illustratorId ? 'BARU' : null, req.user.id)
   return res.json({ success: true })
 })
 
@@ -186,7 +188,7 @@ export const aksi = wrap(async (req, res) => {
   const nama = await namaSaya(req)
   const ubahTahap = async (tahap, tahapKerja, pesan, tambahan = {}, balas = {}) => {
     await prisma.kartuKerja.update({ where: { id: k.id }, data: { tahap, tahapKerja, ...tambahan } })
-    await sinkronOrder(k, tahap); await catat(k.id, pesan, nama)
+    await sinkronOrder(k, tahap); await catat(k.id, pesan, nama, JENIS_AKSI[req.body?.aksi] ?? null, req.user.id)
     return res.json({ success: true, data: { tahap, ...balas } })
   }
   const adaHasil = (where) => prisma.kartuLampiran.count({ where: { kartuId: k.id, jenis: 'HASIL', berkas: { not: null }, ...where } })
@@ -294,7 +296,7 @@ export const tambahNotes = wrap(async (req, res) => {
   const nama = await namaSaya(req)
   await prisma.kartuNote.create({ data: { kartuId: k.id, teks: t, olehNama: nama } })
   if (req.body.kabari !== false) await prisma.kartuKerja.update({ where: { id: k.id }, data: { briefDiubahPada: new Date() } })
-  await catat(k.id, 'Notes baru ditambahkan', nama)
+  await catat(k.id, `Notes baru: ${t.slice(0, 120)}`, nama, req.body.kabari !== false ? 'NOTES' : null, req.user.id)
   return res.status(201).json({ success: true })
 })
 
@@ -310,7 +312,7 @@ export const aturJadwal = wrap(async (req, res) => {
     baris.push({ kartuId: k.id, tanggal, userId: j.userId, target: teks(j.target, 200) })
   }
   await prisma.$transaction([prisma.kartuJadwal.deleteMany({ where: { kartuId: k.id } }), prisma.kartuJadwal.createMany({ data: baris })])
-  await catat(k.id, 'Jadwal per hari diubah', await namaSaya(req))
+  await catat(k.id, 'Jadwal per hari diubah', await namaSaya(req), 'JADWAL', req.user.id)
   return res.json({ success: true })
 })
 
@@ -326,7 +328,7 @@ export async function kartuDariOrder(order, { talentIds = [], olehNama = null } 
       studioId: order.studioId, orderId: order.id, judul: `${order.klien}${ph ? ' (PH)' : ''} - ${order.kategori ?? order.judul}`.slice(0, 200), jenis: order.kategori ?? null,
       akunNama: ph ? null : akun?.namaAkun ?? null, pelemparNama: order.pelemparNama ?? null, tahap, illustratorId: talentIds[0] ?? null,
       deadline: order.deadline ?? null, briefDetail: order.catatan ?? null, dibuatOleh: olehNama, selesaiPada: tahap === 'DONE' ? new Date() : null } })
-    await catat(k.id, 'Card dibuat dari Daily Sheet', olehNama)
+    await catat(k.id, 'Card dibuat dari Daily Sheet', olehNama, 'BARU', null)
   } catch (e) { console.error('[workspace] kartuDariOrder', e?.message) }
 }
 
@@ -443,4 +445,258 @@ export const hapusGambar = wrap(async (req, res) => {
   await prisma.kartuLampiran.delete({ where: { id: l.id } })
   if (l.berkas) await unlink(path.join(kartuKerjaDir, path.basename(l.berkas))).catch(() => {})
   return res.json({ success: true })
+})
+
+// ── TAHAP 3 (22 Des 2026) ──────────────────────────────────────────────────────────────────────────────────────────
+const kodeAcak = () => randomBytes(9).toString('base64url')
+const kemarin = (t) => { const d = new Date(t + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10) }
+
+// TIMELINE HARI INI: admin menyusun target per illustrator untuk satu tanggal (disimpan sebagai jadwal per hari card)
+// GET /api/circle/ws/timeline?studioId&tanggal
+export const timeline = wrap(async (req, res) => {
+  const { studioId } = req.query
+  const a = await akses(req, res, studioId); if (!a) return
+  const tanggal = tanggalSah(req.query.tanggal) ?? hariIniWib()
+  const [kartu, timMap] = await Promise.all([
+    prisma.kartuKerja.findMany({ where: { studioId, arsipPada: null, tahap: { notIn: ['DONE'] } }, select: { id: true, judul: true, tahap: true, tahapKerja: true, illustratorId: true, deadline: true, jadwal: { where: { tanggal }, select: { userId: true, target: true, urutan: true } } }, orderBy: [{ deadline: 'asc' }, { createdAt: 'asc' }] }),
+    anggotaStudio(studioId),
+  ])
+  const tim = [...timMap].map(([id, nama]) => ({ id, nama })).sort((x, y) => x.nama.localeCompare(y.nama, 'id'))
+  return res.json({ success: true, data: { kelola: a.kelola, tanggal, tim, kartu: kartu.map(k => ({ id: k.id, judul: k.judul, tahap: k.tahap, tahapKerja: k.tahapKerja, illustratorId: k.illustratorId, deadline: k.deadline, jadwal: k.jadwal })) } })
+})
+// PUT /api/circle/ws/timeline { studioId, tanggal, baris: [{ kartuId, userId, target, urutan }] } — ganti semua jadwal tanggal itu
+export const simpanTimeline = wrap(async (req, res) => {
+  const { studioId } = req.body ?? {}
+  const a = await akses(req, res, studioId); if (!a) return
+  if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa menyusun timeline')
+  const tanggal = tanggalSah(req.body.tanggal); if (!tanggal) return gagal(res, 422, 'Tanggal tidak sah')
+  const tim = await anggotaStudio(studioId)
+  const kartuIds = new Set((await prisma.kartuKerja.findMany({ where: { studioId, arsipPada: null }, select: { id: true } })).map(k => k.id))
+  const baris = []
+  for (const [i, b] of (Array.isArray(req.body.baris) ? req.body.baris : []).slice(0, 300).entries()) {
+    if (!kartuIds.has(b?.kartuId)) return gagal(res, 422, 'Card tidak ditemukan di studio ini')
+    if (!tim.has(b.userId)) return gagal(res, 422, 'Illustrator harus anggota studio ini')
+    baris.push({ kartuId: b.kartuId, tanggal, userId: b.userId, target: teks(b.target, 200), urutan: Number.isInteger(b.urutan) ? b.urutan : i })
+  }
+  const lama = await prisma.kartuJadwal.findMany({ where: { tanggal, kartu: { studioId } }, select: { kartuId: true, userId: true, target: true } })
+  await prisma.$transaction([prisma.kartuJadwal.deleteMany({ where: { tanggal, kartu: { studioId } } }), prisma.kartuJadwal.createMany({ data: baris })])
+  const nama = await namaSaya(req)
+  const kunci = (x) => `${x.kartuId}|${x.userId}|${x.target ?? ''}`
+  const lamaSet = new Set(lama.map(kunci))
+  for (const b of baris.filter(x => !lamaSet.has(kunci(x)))) await catat(b.kartuId, `Timeline ${tanggal}: ${tim.get(b.userId)}${b.target ? ` · ${b.target}` : ''}`, nama, 'JADWAL', req.user.id)
+  return res.json({ success: true, data: { jumlah: baris.length } })
+})
+// POST /api/circle/ws/timeline/salin { studioId, tanggal } — salin jadwal kemarin untuk card yang belum selesai
+export const salinTimeline = wrap(async (req, res) => {
+  const { studioId } = req.body ?? {}
+  const a = await akses(req, res, studioId); if (!a) return
+  if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa menyusun timeline')
+  const tanggal = tanggalSah(req.body.tanggal); if (!tanggal) return gagal(res, 422, 'Tanggal tidak sah')
+  const dulu = await prisma.kartuJadwal.findMany({ where: { tanggal: kemarin(tanggal), kartu: { studioId, arsipPada: null, tahap: { notIn: ['DONE', 'APPROVED'] } } }, select: { kartuId: true, userId: true, target: true, urutan: true } })
+  return res.json({ success: true, data: { baris: dulu } })
+})
+
+// KABAR di Beranda: riwayat card yang menyangkut orang ini (7 hari terakhir)
+// GET /api/circle/ws/kabar?studioId
+export const kabar = wrap(async (req, res) => {
+  const { studioId } = req.query
+  const st = await prisma.studio.findUnique({ where: { id: studioId ?? '' }, select: { fiturWorkspace: true } })
+  if (!st?.fiturWorkspace) return res.json({ success: true, data: { aktif: false, kabar: [] } })
+  const a = await akses(req, res, studioId); if (!a) return
+  const sejak = new Date(Date.now() - 7 * 86400000), hari = hariIniWib()
+  const untukIlus = ['BARU', 'REVISI', 'NOTES', 'BRIEF', 'APPROVE', 'JADWAL']
+  const untukAdmin = ['KIRIM', 'DONE', 'BARU', 'MULAI']
+  const r = await prisma.kartuRiwayat.findMany({
+    where: { createdAt: { gte: sejak }, jenis: { in: a.kelola ? [...new Set([...untukAdmin, ...untukIlus])] : untukIlus }, OR: [{ olehId: null }, { olehId: { not: req.user.id } }], kartu: { studioId, arsipPada: null } },
+    orderBy: { createdAt: 'desc' }, take: 120,
+    include: { kartu: { select: { id: true, judul: true, illustratorId: true, jadwal: { select: { userId: true, tanggal: true } } } } },
+  })
+  const relevan = r.filter(x => {
+    const mine = milik(x.kartu, req.user.id, hari)
+    if (a.kelola) return untukAdmin.includes(x.jenis) || mine
+    return mine
+  }).slice(0, 30)
+  return res.json({ success: true, data: { aktif: true, kelola: a.kelola, kabar: relevan.map(x => ({ id: x.id, jenis: x.jenis, teks: x.teks, oleh: x.olehNama, waktu: x.createdAt, kartuId: x.kartu.id, judul: x.kartu.judul })) } })
+})
+
+// ARCHIVE: card Done > 24 jam, dikelompokkan per jenis pekerjaan
+// GET /api/circle/ws/arsip?studioId&jenis&cari&halaman
+export const arsip = wrap(async (req, res) => {
+  const { studioId } = req.query
+  const a = await akses(req, res, studioId); if (!a) return
+  await arsipkan(studioId)
+  const dasar = { studioId, arsipPada: { not: null } }
+  const kelompok = await prisma.kartuKerja.groupBy({ by: ['jenis'], where: dasar, _count: { _all: true } })
+  const cari = teks(req.query.cari, 80)
+  const where = { ...dasar, ...(req.query.jenis ? { jenis: req.query.jenis === '-' ? null : String(req.query.jenis) } : {}), ...(cari ? { judul: { contains: cari, mode: 'insensitive' } } : {}) }
+  const halaman = Math.max(1, Number(req.query.halaman) || 1), per = 48
+  const [total, kartu, timMap] = await Promise.all([
+    prisma.kartuKerja.count({ where }),
+    prisma.kartuKerja.findMany({ where, orderBy: { selesaiPada: 'desc' }, skip: (halaman - 1) * per, take: per, include: { lampiran: { where: { cover: true, berkas: { not: null } }, select: { id: true, cover: true, berkas: true } }, revisi: { select: { id: true } }, _count: { select: { lampiran: true } } } }),
+    anggotaStudio(studioId),
+  ])
+  return res.json({ success: true, data: { total, halaman, per, jenis: kelompok.map(g => ({ jenis: g.jenis, jumlah: g._count._all })).sort((x, y) => y.jumlah - x.jumlah),
+    kartu: kartu.map(k => ({ id: k.id, judul: k.judul, jenis: k.jenis, akunNama: k.akunNama, pelemparNama: k.pelemparNama, illustrator: timMap.get(k.illustratorId) ?? null, selesaiPada: k.selesaiPada, revisi: k.revisi.length, lampiran: k._count.lampiran, cover: k.lampiran[0]?.id ?? null, driveUrl: k.driveUrl, trelloUrl: k.trelloUrl })) } })
+})
+
+// FORM ORDER PH (link publik, satu per studio) & PANTAU STATUS
+// GET /api/circle/ws/order-ph?studioId — admin: link form + daftar card PH dengan link pantau
+export const orderPh = wrap(async (req, res) => {
+  const { studioId } = req.query
+  const a = await akses(req, res, studioId); if (!a) return
+  if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator')
+  let st = await prisma.studio.findUnique({ where: { id: studioId }, select: { kodeFormWs: true, nama: true } })
+  if (!st.kodeFormWs) st = await prisma.studio.update({ where: { id: studioId }, data: { kodeFormWs: kodeAcak() }, select: { kodeFormWs: true, nama: true } })
+  const kartu = await prisma.kartuKerja.findMany({ where: { studioId, pelemparNama: { not: null }, OR: [{ arsipPada: null }, { arsipPada: { gte: new Date(Date.now() - 30 * 86400000) } }] }, orderBy: { createdAt: 'desc' }, take: 100, select: { id: true, judul: true, pelemparNama: true, pelemparCircle: true, picNama: true, tahap: true, tahapKerja: true, kodePantau: true, perluDicek: true, deadline: true } })
+  for (const k of kartu) if (!k.kodePantau) { k.kodePantau = kodeAcak(); await prisma.kartuKerja.update({ where: { id: k.id }, data: { kodePantau: k.kodePantau } }) }
+  return res.json({ success: true, data: { studio: st.nama, kodeForm: st.kodeFormWs, kartu } })
+})
+// POST /api/circle/ws/order-ph/ganti-link { studioId } — link lama langsung mati
+export const gantiLinkForm = wrap(async (req, res) => {
+  const { studioId } = req.body ?? {}
+  const a = await akses(req, res, studioId); if (!a) return
+  if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator')
+  const st = await prisma.studio.update({ where: { id: studioId }, data: { kodeFormWs: kodeAcak() }, select: { kodeFormWs: true } })
+  return res.json({ success: true, data: { kodeForm: st.kodeFormWs } })
+})
+async function studioDariKode(kode) {
+  const k = String(kode ?? '')
+  if (!/^[\w-]{8,40}$/.test(k)) return null
+  return prisma.studio.findFirst({ where: { kodeFormWs: k, fiturWorkspace: true, statusAktif: true }, select: { id: true, nama: true } })
+}
+// GET /api/circle/ws/publik/form/:kode
+export const formPublik = wrap(async (req, res) => {
+  const st = await studioDariKode(req.params.kode); if (!st) return gagal(res, 404, 'Link form tidak berlaku. Minta link terbaru ke admin studio.')
+  return res.json({ success: true, data: { studio: st.nama } })
+})
+// POST /api/circle/ws/publik/form/:kode (multipart: circle, studio, pic, kontak, jenis, brief, size, deadline, linkRef, gambar[])
+export const kirimFormPublik = wrap(async (req, res) => {
+  const files = req.files ?? []
+  const st = await studioDariKode(req.params.kode); if (!st) { await buangBerkas(files); return gagal(res, 404, 'Link form tidak berlaku. Minta link terbaru ke admin studio.') }
+  const b = req.body ?? {}
+  const studio = teks(b.studio, 120), pic = teks(b.pic, 120), kontak = teks(b.kontak, 160), brief = teks(b.brief, 6000), jenis = teks(b.jenis, 80)
+  if (!studio || !pic || !kontak || !brief) { await buangBerkas(files); return gagal(res, 422, 'Isi nama studio, nama PIC, kontak, dan detail brief') }
+  const deadline = tanggalSah(b.deadline)
+  const linkRef = String(b.linkRef ?? '').split(/\s+/).map(x => tautanSah(x)).filter(Boolean).slice(0, 10)
+  const kodePantau = kodeAcak()
+  const k = await prisma.kartuKerja.create({ data: {
+    studioId: st.id, judul: `${studio} (PH) - ${jenis ?? 'Order baru'}`.slice(0, 200), jenis, pelemparNama: studio, pelemparCircle: teks(b.circle, 120), picNama: pic, picKontak: kontak,
+    briefDetail: brief, briefSize: teks(b.size, 200), deadline: deadline ? new Date(deadline + 'T00:00:00.000Z') : null, perluDicek: true, kodePantau, dibuatOleh: `${pic} (form)`,
+    lampiran: { create: [
+      ...files.map((f, i) => ({ nama: String(f.originalname ?? 'referensi').slice(0, 200), berkas: f.filename, mime: f.mimetype, ukuran: f.size, jenis: 'MOODBOARD', urutan: i, olehNama: `${pic} (form)` })),
+      ...linkRef.map(u => ({ nama: u.slice(0, 200), url: u, jenis: 'LAMPIRAN', olehNama: `${pic} (form)` })),
+    ] },
+  } })
+  await catat(k.id, `Order masuk dari Form PH (${studio}${b.circle ? ' · ' + teks(b.circle, 120) : ''})`, `${pic} (form)`, 'BARU', null)
+  return res.status(201).json({ success: true, data: { kodePantau } })
+})
+// GET /api/circle/ws/publik/pantau/:kode — status untuk studio pelempar (tanpa notes internal & revisi)
+export const pantauPublik = wrap(async (req, res) => {
+  const kode = String(req.params.kode ?? ''); if (!/^[\w-]{8,40}$/.test(kode)) return gagal(res, 404, 'Link pantau tidak ditemukan')
+  const k = await prisma.kartuKerja.findUnique({ where: { kodePantau: kode }, include: { studio: false, lampiran: { where: { jenis: 'HASIL', berkas: { not: null }, revisiId: null }, orderBy: { createdAt: 'desc' }, select: { id: true, tahap: true, createdAt: true } } } })
+  if (!k) return gagal(res, 404, 'Link pantau tidak ditemukan')
+  const st = await prisma.studio.findUnique({ where: { id: k.studioId }, select: { nama: true } })
+  // Gambar terakhir yang sudah di-approve: hasil dari tahap yang sudah dilewati card
+  const posisi = k.tahap === 'APPROVED' || k.tahap === 'DONE' ? 99 : TAHAP_KERJA.indexOf(k.tahap === 'TUNGGU' || k.tahap === 'REVISI' ? k.tahapKerja : k.tahap)
+  const ok = k.lampiran.find(l => TAHAP_KERJA.indexOf(l.tahap) >= 0 && TAHAP_KERJA.indexOf(l.tahap) < posisi)
+  const antrean = k.illustratorId ? await prisma.kartuKerja.count({ where: { studioId: k.studioId, illustratorId: k.illustratorId, arsipPada: null, tahap: { notIn: ['DONE', 'APPROVED'] } } }) : null
+  return res.json({ success: true, data: { studio: st?.nama ?? null, judul: k.judul, tahap: k.tahap, tahapKerja: k.tahapKerja, deadline: k.deadline, perluDicek: k.perluDicek, antrean, dibuat: k.createdAt,
+    gambar: ok ? { tahap: ok.tahap, waktu: ok.createdAt } : null } })
+})
+// GET /api/circle/ws/publik/pantau/:kode/gambar
+export const pantauGambar = wrap(async (req, res) => {
+  const kode = String(req.params.kode ?? ''); if (!/^[\w-]{8,40}$/.test(kode)) return gagal(res, 404, 'Tidak ditemukan')
+  const k = await prisma.kartuKerja.findUnique({ where: { kodePantau: kode }, select: { tahap: true, tahapKerja: true, lampiran: { where: { jenis: 'HASIL', berkas: { not: null }, revisiId: null }, orderBy: { createdAt: 'desc' }, select: { berkas: true, mime: true, tahap: true } } } })
+  if (!k) return gagal(res, 404, 'Tidak ditemukan')
+  const posisi = k.tahap === 'APPROVED' || k.tahap === 'DONE' ? 99 : TAHAP_KERJA.indexOf(k.tahap === 'TUNGGU' || k.tahap === 'REVISI' ? k.tahapKerja : k.tahap)
+  const ok = k.lampiran.find(l => TAHAP_KERJA.indexOf(l.tahap) >= 0 && TAHAP_KERJA.indexOf(l.tahap) < posisi)
+  if (!ok) return gagal(res, 404, 'Belum ada gambar')
+  res.setHeader('Content-Type', ok.mime ?? 'application/octet-stream'); res.setHeader('Cache-Control', 'private, max-age=600'); res.setHeader('X-Content-Type-Options', 'nosniff')
+  return res.sendFile(path.join(kartuKerjaDir, path.basename(ok.berkas)))
+})
+
+// ART STYLE GUIDELINES
+// GET /api/circle/ws/gaya?studioId
+export const gaya = wrap(async (req, res) => {
+  const { studioId } = req.query
+  const a = await akses(req, res, studioId); if (!a) return
+  const bagian = await prisma.gayaBagian.findMany({ where: { studioId }, orderBy: [{ urutan: 'asc' }, { createdAt: 'asc' }], include: { gambar: { orderBy: [{ urutan: 'asc' }, { createdAt: 'asc' }], select: { id: true, nama: true, url: true, catatan: true, berkas: true } } } })
+  return res.json({ success: true, data: { kelola: a.kelola, bagian: bagian.map(b => ({ ...b, gambar: b.gambar.map(({ berkas, ...g }) => ({ ...g, adaBerkas: !!berkas })) })) } })
+})
+// POST /api/circle/ws/gaya { studioId, judul, isi } · PUT /api/circle/ws/gaya/:id { judul?, isi?, urutan? } · DELETE /api/circle/ws/gaya/:id
+export const tambahGaya = wrap(async (req, res) => {
+  const { studioId } = req.body ?? {}
+  const a = await akses(req, res, studioId); if (!a) return
+  if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa mengubah panduan')
+  const judul = teks(req.body.judul, 160); if (!judul) return gagal(res, 422, 'Judul bagian wajib diisi')
+  const urutan = await prisma.gayaBagian.count({ where: { studioId } })
+  const g = await prisma.gayaBagian.create({ data: { studioId, judul, isi: teks(req.body.isi, 8000), urutan, olehNama: await namaSaya(req) } })
+  return res.status(201).json({ success: true, data: { id: g.id } })
+})
+async function gayaDanAkses(req, res, id) {
+  const g = await prisma.gayaBagian.findUnique({ where: { id } }); if (!g) { gagal(res, 404, 'Bagian tidak ditemukan'); return null }
+  const a = await akses(req, res, g.studioId); if (!a) return null
+  if (!a.kelola) { gagal(res, 403, 'Hanya admin dan koordinator yang bisa mengubah panduan'); return null }
+  return g
+}
+export const ubahGaya = wrap(async (req, res) => {
+  const g = await gayaDanAkses(req, res, req.params.id); if (!g) return
+  const d = {}
+  if (req.body?.judul !== undefined) { const v = teks(req.body.judul, 160); if (!v) return gagal(res, 422, 'Judul bagian wajib diisi'); d.judul = v }
+  if (req.body?.isi !== undefined) d.isi = teks(req.body.isi, 8000)
+  if (req.body?.urutan !== undefined && Number.isInteger(req.body.urutan)) d.urutan = req.body.urutan
+  await prisma.gayaBagian.update({ where: { id: g.id }, data: { ...d, olehNama: await namaSaya(req) } })
+  return res.json({ success: true })
+})
+export const hapusGaya = wrap(async (req, res) => {
+  const g = await gayaDanAkses(req, res, req.params.id); if (!g) return
+  const gb = await prisma.gayaGambar.findMany({ where: { bagianId: g.id, berkas: { not: null } }, select: { berkas: true } })
+  await prisma.gayaBagian.delete({ where: { id: g.id } })
+  for (const x of gb) await unlink(path.join(kartuKerjaDir, path.basename(x.berkas))).catch(() => {})
+  return res.json({ success: true })
+})
+// POST /api/circle/ws/gaya/:id/gambar (multipart gambar[])
+export const unggahGaya = wrap(async (req, res) => {
+  const files = req.files ?? []
+  const g = await prisma.gayaBagian.findUnique({ where: { id: req.params.id } }); if (!g) { await buangBerkas(files); return gagal(res, 404, 'Bagian tidak ditemukan') }
+  const a = await akses(req, res, g.studioId); if (!a) { await buangBerkas(files); return }
+  if (!a.kelola) { await buangBerkas(files); return gagal(res, 403, 'Hanya admin dan koordinator yang bisa mengubah panduan') }
+  if (!files.length) return gagal(res, 422, 'Pilih gambar dulu')
+  const awal = await prisma.gayaGambar.count({ where: { bagianId: g.id } })
+  await prisma.gayaGambar.createMany({ data: files.map((f, i) => ({ bagianId: g.id, nama: String(f.originalname ?? 'gambar').slice(0, 200), berkas: f.filename, mime: f.mimetype, urutan: awal + i })) })
+  return res.status(201).json({ success: true })
+})
+async function gambarGayaDanAkses(req, res, tulis) {
+  const x = await prisma.gayaGambar.findUnique({ where: { id: req.params.id }, include: { bagian: { select: { studioId: true } } } })
+  if (!x) { gagal(res, 404, 'Gambar tidak ditemukan'); return null }
+  const a = await akses(req, res, x.bagian.studioId); if (!a) return null
+  if (tulis && !a.kelola) { gagal(res, 403, 'Hanya admin dan koordinator'); return null }
+  return x
+}
+export const lihatGambarGaya = wrap(async (req, res) => {
+  const x = await gambarGayaDanAkses(req, res, false); if (!x) return
+  if (!x.berkas) return gagal(res, 404, 'Gambar ini berupa tautan')
+  res.setHeader('Content-Type', x.mime ?? 'application/octet-stream'); res.setHeader('Cache-Control', 'private, max-age=3600'); res.setHeader('X-Content-Type-Options', 'nosniff')
+  return res.sendFile(path.join(kartuKerjaDir, path.basename(x.berkas)))
+})
+export const hapusGambarGaya = wrap(async (req, res) => {
+  const x = await gambarGayaDanAkses(req, res, true); if (!x) return
+  await prisma.gayaGambar.delete({ where: { id: x.id } })
+  if (x.berkas) await unlink(path.join(kartuKerjaDir, path.basename(x.berkas))).catch(() => {})
+  return res.json({ success: true })
+})
+// POST /api/circle/ws/gaya/impor { studioId, bagian: [{ trelloId, judul, isi, lampiran:[{nama,url}] }] } — dari list GUIDELINES Trello
+export const imporGaya = wrap(async (req, res) => {
+  const { studioId } = req.body ?? {}
+  const a = await akses(req, res, studioId); if (!a) return
+  if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator')
+  let baru = 0, urutan = await prisma.gayaBagian.count({ where: { studioId } })
+  for (const b of (Array.isArray(req.body.bagian) ? req.body.bagian : []).slice(0, 50)) {
+    const trelloId = teks(b?.trelloId, 40), judul = teks(b?.judul, 160); if (!trelloId || !judul) continue
+    if (await prisma.gayaBagian.findUnique({ where: { studioId_trelloId: { studioId, trelloId } }, select: { id: true } })) continue
+    await prisma.gayaBagian.create({ data: { studioId, trelloId, judul, isi: teks(b.isi, 8000), urutan: urutan++, olehNama: 'Trello',
+      gambar: { create: (Array.isArray(b.lampiran) ? b.lampiran : []).slice(0, 20).map((l, i) => ({ nama: teks(l?.nama, 200) ?? 'lampiran', url: tautanSah(l?.url), urutan: i })).filter(l => l.url) } } })
+    baru++
+  }
+  return res.json({ success: true, data: { baru } })
 })
