@@ -197,7 +197,7 @@ export const getSaya = async (req, res) => {
   try {
     const studios = await prisma.studio.findMany({
       where: { statusAktif: true },
-      select: { id: true, nama: true, tipe: true, circle: { select: { id: true, nama: true } }, rumahUsaha: { select: { id: true, nama: true } }, induk: { select: { id: true, nama: true } } }, // induk = Korporasi (pengelompokan di menu)
+      select: { id: true, nama: true, tipe: true, fiturWorkspace: true, circle: { select: { id: true, nama: true } }, rumahUsaha: { select: { id: true, nama: true } }, induk: { select: { id: true, nama: true } } }, // induk = Korporasi (pengelompokan di menu)
       orderBy: { nama: 'asc' },
     })
     const hasil = []

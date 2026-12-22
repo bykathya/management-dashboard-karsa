@@ -141,6 +141,7 @@ model Studio {
   id                  String                   @id @default(cuid())
   /// Model bonus Performa (22 Des 2026): null = admin + artist (bawaan), "PRODUCER" = admin + producer, bonus producer cair bila target studio tercapai
   modelBonus          String?
+  fiturWorkspace      Boolean                  @default(false) // Workspace PM & PH (22 Des 2026): khusus studio yang dinyalakan (Sorai dulu)
   biayaStudio         BiayaStudio[]
   penarikanPendapatan PenarikanPendapatan[]
   nama                String
@@ -958,6 +959,7 @@ model OrderProduksi {
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
   assignments    AssignmentProduksi[]
+  kartuKerja     KartuKerja? // Workspace PM & PH (22 Des 2026)
   catatanLembur  CatatanLembur[] // Modul Payroll (Fase 3, 7 Agustus 2026) -- entri lembur yang ngerujuk order ini, opsional
 
   @@index([akunId, status])
@@ -3007,4 +3009,121 @@ model KpiCatatan {
   updatedAt DateTime @updatedAt
 
   @@unique([userId, studioId, tanggal, jenis])
+}
+
+// WORKSPACE PM & PH (22 Des 2026, konsep disetujui pemilik): papan card ala Trello per studio (fiturWorkspace).
+// tahap: TODO | SKETCH | LINEART | BASE | RENDER | TUNGGU (menunggu approval) | REVISI | APPROVED (final di-approve, tinggal Mark as Done) | DONE.
+// tahapKerja = tahap kerja yang sedang dicek/direvisi saat tahap TUNGGU atau REVISI. orderId = order Daily Sheet (progres ikut card).
+model KartuKerja {
+  id             String   @id @default(cuid())
+  studioId       String
+  orderId        String?  @unique
+  order          OrderProduksi? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  judul          String
+  jenis          String?
+  akunNama       String?
+  pelemparNama   String?
+  tahap          String   @default("TODO")
+  tahapKerja     String?
+  illustratorId  String?
+  deadline       DateTime?
+  briefDetail    String?
+  briefSize      String?
+  briefSource    String?
+  driveUrl       String?
+  perluDicek     Boolean  @default(false)
+  briefDiubahPada DateTime?
+  urutan         Int      @default(0)
+  trelloId       String?
+  trelloUrl      String?
+  catatanImpor   String?
+  selesaiPada    DateTime?
+  arsipPada      DateTime?
+  dibuatOleh     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  cek            KartuCek[]
+  notes          KartuNote[]
+  revisi         KartuRevisi[]
+  jadwal         KartuJadwal[]
+  riwayat        KartuRiwayat[]
+  lampiran       KartuLampiran[]
+
+  @@unique([studioId, trelloId])
+  @@index([studioId, tahap])
+  @@index([studioId, arsipPada])
+}
+model KartuCek {
+  id       String  @id @default(cuid())
+  kartuId  String
+  kartu    KartuKerja @relation(fields: [kartuId], references: [id], onDelete: Cascade)
+  tahap    String?
+  teks     String
+  selesai  Boolean @default(false)
+  urutan   Int     @default(0)
+
+  @@index([kartuId])
+}
+model KartuNote {
+  id        String   @id @default(cuid())
+  kartuId   String
+  kartu     KartuKerja @relation(fields: [kartuId], references: [id], onDelete: Cascade)
+  teks      String
+  olehNama  String?
+  createdAt DateTime @default(now())
+
+  @@index([kartuId])
+}
+model KartuRevisi {
+  id          String   @id @default(cuid())
+  kartuId     String
+  kartu       KartuKerja @relation(fields: [kartuId], references: [id], onDelete: Cascade)
+  tahap       String
+  ke          Int
+  notes       String
+  status      String   @default("HARUS") // HARUS | DIKIRIM | SELESAI
+  olehNama    String?
+  createdAt   DateTime @default(now())
+  selesaiPada DateTime?
+
+  @@index([kartuId])
+}
+model KartuJadwal {
+  id       String @id @default(cuid())
+  kartuId  String
+  kartu    KartuKerja @relation(fields: [kartuId], references: [id], onDelete: Cascade)
+  tanggal  String // YYYY-MM-DD (WIB)
+  userId   String
+  target   String?
+
+  @@index([kartuId])
+  @@index([userId, tanggal])
+}
+model KartuRiwayat {
+  id        String   @id @default(cuid())
+  kartuId   String
+  kartu     KartuKerja @relation(fields: [kartuId], references: [id], onDelete: Cascade)
+  teks      String
+  olehNama  String?
+  createdAt DateTime @default(now())
+
+  @@index([kartuId])
+}
+// Lampiran: url = tautan luar (mis. dari Trello), berkas = nama file acak di folder privat server (tahap 2).
+model KartuLampiran {
+  id        String   @id @default(cuid())
+  kartuId   String
+  kartu     KartuKerja @relation(fields: [kartuId], references: [id], onDelete: Cascade)
+  nama      String
+  url       String?
+  berkas    String?
+  jenis     String   @default("LAMPIRAN") // LAMPIRAN | MOODBOARD | REVISI | HASIL
+  catatan   String?
+  cover     Boolean  @default(false)
+  revisiId  String?
+  tahap     String?
+  olehNama  String?
+  createdAt DateTime @default(now())
+
+  @@index([kartuId])
 }
