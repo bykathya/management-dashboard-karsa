@@ -108,16 +108,25 @@ export const detail = wrap(async (req, res) => {
     riwayat: { orderBy: { createdAt: 'desc' }, take: 40 }, lampiran: { orderBy: [{ urutan: 'asc' }, { createdAt: 'desc' }], select: { id: true, nama: true, url: true, jenis: true, catatan: true, cover: true, revisiId: true, tahap: true, olehNama: true, olehId: true, createdAt: true, berkas: true, urutan: true } }, _count: { select: { lampiran: true } } } })
   const tim = await anggotaStudio(k.studioId)
   return res.json({ success: true, data: { ...ringkas(k, tim), kelola: a.kelola, milikSaya: milik(k, req.user.id),
+    hargaPh: a.kelola ? k.hargaPh : null, // uang hanya untuk pengelola unit
     briefDetail: k.briefDetail, briefSize: k.briefSize, briefSource: k.briefSource, briefTalent: k.briefTalent, palet: k.palet ? k.palet.split(',') : [], driveUrl: k.driveUrl, trelloUrl: k.trelloUrl,
     cekDaftar: k.cek, notes: k.notes, revisiDaftar: k.revisi, riwayat: k.riwayat,
     lampiranDaftar: k.lampiran.map(({ berkas, ...l }) => ({ ...l, adaBerkas: !!berkas })) } })
 })
+
+// Harga Rupiah: '1.500.000' / 'Rp1500000' → 1500000; kosong → null; tidak sah → false
+function hargaSah(v) {
+  if (v === null || v === undefined || String(v).trim() === '') return null
+  const n = Number(String(v).replace(/[^\d]/g, ''))
+  return Number.isSafeInteger(n) && n > 0 && n <= 2_000_000_000 ? n : false
+}
 
 function isiKartu(b, lama = {}) {
   const d = {}
   if (b.judul !== undefined) { const v = teks(b.judul, 200); if (!v) return { galat: 'Judul card wajib diisi' }; d.judul = v }
   else if (!lama.id) return { galat: 'Judul card wajib diisi' }
   for (const [k, n] of [['jenis', 80], ['akunNama', 80], ['briefDetail', 6000], ['briefSize', 200], ['briefSource', 300], ['briefTalent', 300]]) if (b[k] !== undefined) d[k] = teks(b[k], n)
+  if (b.hargaPh !== undefined) { const h = hargaSah(b.hargaPh); if (h === false) return { galat: 'Harga harus angka Rupiah yang sah' }; d.hargaPh = h }
   if (b.driveUrl !== undefined) { if (b.driveUrl && !tautanSah(b.driveUrl)) return { galat: 'Link Drive harus diawali http:// atau https://' }; d.driveUrl = tautanSah(b.driveUrl) }
   if (b.deadline !== undefined) { const t = b.deadline ? tanggalSah(b.deadline) : null; if (b.deadline && !t) return { galat: 'Deadline tidak sah' }; d.deadline = t ? new Date(t + 'T00:00:00.000Z') : null }
   return { data: d }
@@ -547,7 +556,7 @@ export const orderPh = wrap(async (req, res) => {
   if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator')
   let st = await prisma.studio.findUnique({ where: { id: studioId }, select: { kodeFormWs: true, nama: true } })
   if (!st.kodeFormWs) st = await prisma.studio.update({ where: { id: studioId }, data: { kodeFormWs: kodeAcak() }, select: { kodeFormWs: true, nama: true } })
-  const kartu = await prisma.kartuKerja.findMany({ where: { studioId, pelemparNama: { not: null }, OR: [{ arsipPada: null }, { arsipPada: { gte: new Date(Date.now() - 30 * 86400000) } }] }, orderBy: { createdAt: 'desc' }, take: 100, select: { id: true, judul: true, pelemparNama: true, pelemparCircle: true, picNama: true, tahap: true, tahapKerja: true, kodePantau: true, perluDicek: true, deadline: true } })
+  const kartu = await prisma.kartuKerja.findMany({ where: { studioId, pelemparNama: { not: null }, OR: [{ arsipPada: null }, { arsipPada: { gte: new Date(Date.now() - 30 * 86400000) } }] }, orderBy: { createdAt: 'desc' }, take: 100, select: { id: true, judul: true, pelemparNama: true, pelemparCircle: true, picNama: true, hargaPh: true, tahap: true, tahapKerja: true, kodePantau: true, perluDicek: true, deadline: true } })
   for (const k of kartu) if (!k.kodePantau) { k.kodePantau = kodeAcak(); await prisma.kartuKerja.update({ where: { id: k.id }, data: { kodePantau: k.kodePantau } }) }
   return res.json({ success: true, data: { studio: st.nama, kodeForm: st.kodeFormWs, kartu } })
 })
@@ -576,11 +585,13 @@ export const kirimFormPublik = wrap(async (req, res) => {
   const b = req.body ?? {}
   const studio = teks(b.studio, 120), pic = teks(b.pic, 120), kontak = teks(b.kontak, 160), brief = teks(b.brief, 6000), jenis = teks(b.jenis, 80)
   if (!studio || !pic || !kontak || !brief) { await buangBerkas(files); return gagal(res, 422, 'Isi nama studio, nama PIC, kontak, dan detail brief') }
+  const hargaPh = hargaSah(b.harga)
+  if (!hargaPh) { await buangBerkas(files); return gagal(res, 422, 'Isi harga order (Rupiah)') }
   const deadline = tanggalSah(b.deadline)
   const linkRef = String(b.linkRef ?? '').split(/\s+/).map(x => tautanSah(x)).filter(Boolean).slice(0, 10)
   const kodePantau = kodeAcak()
   const k = await prisma.kartuKerja.create({ data: {
-    studioId: st.id, judul: `${studio} (PH) - ${jenis ?? 'Order baru'}`.slice(0, 200), jenis, pelemparNama: studio, pelemparCircle: teks(b.circle, 120), picNama: pic, picKontak: kontak,
+    studioId: st.id, judul: `${studio} (PH) - ${jenis ?? 'Order baru'}`.slice(0, 200), jenis, pelemparNama: studio, pelemparCircle: teks(b.circle, 120), picNama: pic, picKontak: kontak, hargaPh,
     briefDetail: brief, briefSize: teks(b.size, 200), deadline: deadline ? new Date(deadline + 'T00:00:00.000Z') : null, perluDicek: true, kodePantau, dibuatOleh: `${pic} (form)`,
     lampiran: { create: [
       ...files.map((f, i) => ({ nama: String(f.originalname ?? 'referensi').slice(0, 200), berkas: f.filename, mime: f.mimetype, ukuran: f.size, jenis: 'MOODBOARD', urutan: i, olehNama: `${pic} (form)` })),
