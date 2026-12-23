@@ -205,7 +205,7 @@ export const ubah = wrap(async (req, res) => {
 export const hapus = wrap(async (req, res) => {
   const [k, a] = await kartuDanAkses(req, res, req.params.id); if (!k) return
   if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa menghapus card')
-  if (k.orderId) return gagal(res, 409, 'Card ini terhubung order Daily Sheet. Batalkan ordernya di Daily Sheet dulu.')
+  // 23 Des 2026 (permintaan admin): card yang terhubung order Daily Sheet boleh dihapus; order di Daily Sheet tetap ada
   await prisma.kartuKerja.delete({ where: { id: k.id } })
   return res.json({ success: true })
 })
