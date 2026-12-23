@@ -605,3 +605,40 @@ export const orderSaya = async (req, res) => {
     return res.json({ success: true, data })
   } catch { return gagal(res, 500, 'Gagal memuat order') }
 }
+
+// POST /api/circle/ws/kartu/:id/daily-sheet (23 Des 2026) — card dari Form PH masuk Daily Sheet sebagai order PH LTK.
+// Card yang sudah ada dipakai (tidak membuat card baru). Syarat: harga PH dan illustrator sudah diisi.
+export const orderDariKartu = async (req, res) => {
+  try {
+    const k = await prisma.kartuKerja.findUnique({ where: { id: req.params.id } })
+    if (!k) return gagal(res, 404, 'Card tidak ditemukan')
+    const p = await akses(req, res, k.studioId, true); if (!p) return
+    if (k.orderId) return gagal(res, 409, 'Card ini sudah ada di Daily Sheet')
+    if (!k.hargaPh) return gagal(res, 422, 'Isi harga PH dulu lewat Edit brief')
+    const anggota = await anggotaStudio(k.studioId)
+    if (!k.illustratorId || !anggota.has(k.illustratorId)) return gagal(res, 422, 'Pilih illustrator yang mengerjakan dulu (Dikerjakan oleh)')
+    const sp = await studioPelempar(k.studioId, k.pelemparNama); if (sp.galat) return gagal(res, 422, sp.galat)
+    const pilihAkun = await akunUntukOrder(k.studioId, 'INTERNAL'); if (pilihAkun.galat) return gagal(res, 422, pilihAkun.galat)
+    const akun = pilihAkun.akun
+    if (p.akunAdmin && !p.akunAdmin.includes(akun.id) && akun.namaAkun !== AKUN_OTOMATIS) return gagal(res, 403, 'Bukan akun yang kamu pegang')
+    const kurs = KURS_BAWAAN, nilai = k.hargaPh, realUsd = r2(nilai / kurs)
+    const progres = k.tahap === 'TODO' ? 'WAITLIST' : k.tahap === 'REVISI' ? 'REVISI' : k.tahap === 'DONE' ? 'DONE' : 'WIP'
+    const { tahap, status } = await tahapProgres(k.studioId, progres)
+    const waktu = new Date(), pelempar = sp.studio
+    const produk = (k.jenis || 'Order PH').slice(0, 250), klien = (k.picNama || pelempar.nama).slice(0, 200)
+    const order = await prisma.orderProduksi.create({ data: {
+      studioId: k.studioId, akunId: akun.id, tipeKlien: pelempar.id ? 'INTERNAL_EKOSISTEM' : 'INTERNAL_JRU_LAIN', klienStudioId: pelempar.id ?? null, pelemparNama: pelempar.nama, klien, judul: produk, kategori: produk,
+      nilaiDisepakati: nilai, nilaiKotor: nilai, nilaiBersih: hitungNilaiBersih(nilai, akun.feePersen),
+      mataUang: 'IDR', kurs, nilaiUsd: realUsd,
+      status, subStatus: tahap?.nama ?? null, tahapId: tahap?.id ?? null, progresSheet: progres,
+      tanggalMasuk: waktu, tanggalSelesai: progres === 'DONE' ? waktu : null, deadline: k.deadline ?? null,
+      statusBayar: 'BELUM_LUNAS', marketerId: anggota.has(req.user.id) ? req.user.id : null,
+      assignments: { create: [{ userId: k.illustratorId }] },
+    } })
+    await prisma.kartuKerja.update({ where: { id: k.id }, data: { orderId: order.id, perluDicek: false } })
+    const nama = (await prisma.user.findUnique({ where: { id: req.user.id }, select: { nama: true } }))?.nama ?? null
+    await prisma.kartuRiwayat.create({ data: { kartuId: k.id, teks: 'Dimasukkan ke Daily Sheet', olehNama: nama, olehId: req.user.id } })
+    await catatAudit(order.id, req.user.id, 'BUAT', [{ field: 'daily-sheet', dari: null, ke: `${produk} · PH LTK dari ${pelempar.nama} · Rp ${nilai} (≈ USD ${realUsd}) · ${progres} · dari Form PH` }])
+    return res.status(201).json({ success: true, data: { orderId: order.id } })
+  } catch (e) { console.error('[ph-daily-sheet]', e?.message); return gagal(res, 500, 'Gagal memasukkan ke Daily Sheet') }
+}
