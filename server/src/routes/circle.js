@@ -379,6 +379,7 @@ router.delete('/ws/gaya-gambar/:id', authenticate, populateRoles, Ws.hapusGambar
 router.get('/push/kunci',           authenticate, Push.kunci)
 router.post('/push/langganan',      authenticate, Push.langganan)
 router.delete('/push/langganan',    authenticate, Push.berhenti)
+router.post('/push/tes',            authenticate, Push.tes)
 router.get('/karier',             authenticate, populateRoles, Karier.lihat)
 router.put('/karier/:userId',     authenticate, populateRoles, Karier.atur)
 router.get('/ws/publik/form/:kode', batasPublik, Ws.formPublik)

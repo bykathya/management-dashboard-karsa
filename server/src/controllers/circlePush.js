@@ -1,6 +1,6 @@
 // Notifikasi HP/laptop (Web Push, 23 Des 2026): browser anggota mendaftar di sini setelah memberi izin notifikasi.
 import prisma from '../prisma.js'
-import { kunciVapid } from '../utils/webPush.js'
+import { kunciVapid, kirimPush } from '../utils/webPush.js'
 
 const gagal = (res, s, message) => res.status(s).json({ success: false, message })
 const wrap = (fn) => async (req, res) => { try { await fn(req, res) } catch (e) { console.error('[push]', e?.message); gagal(res, 500, 'Terjadi kesalahan, coba lagi') } }
@@ -28,4 +28,12 @@ export const langganan = wrap(async (req, res) => {
 export const berhenti = wrap(async (req, res) => {
   await prisma.pushLangganan.deleteMany({ where: { endpoint: String(req.body?.endpoint ?? ''), userId: req.user.id } })
   return res.json({ success: true })
+})
+
+// POST /api/circle/push/tes — kirim notifikasi percobaan ke semua perangkat milik saya
+export const tes = wrap(async (req, res) => {
+  const n = await prisma.pushLangganan.count({ where: { userId: req.user.id } })
+  if (!n) return gagal(res, 404, 'Belum ada perangkat yang menyalakan notifikasi')
+  await kirimPush([req.user.id], { judul: 'Tes notifikasi', isi: 'Notifikasi Karsa Circle sudah menyala di perangkat ini.', url: '/', tag: 'tes' })
+  return res.json({ success: true, data: { perangkat: n } })
 })
