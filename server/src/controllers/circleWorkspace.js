@@ -36,7 +36,7 @@ export const progresDariTahap = (t) => (t === 'DONE' ? 'DONE' : t === 'TODO' ? '
 async function namaSaya(req) { return (await prisma.user.findUnique({ where: { id: req.user.id }, select: { nama: true } }))?.nama ?? null }
 
 // Hak akses: { lihat, kelola }. Studio wajib menyalakan fiturWorkspace.
-async function akses(req, res, studioId) {
+export async function akses(req, res, studioId) {
   if (!studioId) { gagal(res, 422, 'studioId wajib diisi'); return null }
   const st = await prisma.studio.findUnique({ where: { id: studioId }, select: { fiturWorkspace: true } })
   if (!st?.fiturWorkspace) { gagal(res, 404, 'Workspace belum aktif untuk studio ini'); return null }
@@ -612,6 +612,7 @@ export const formPublik = wrap(async (req, res) => {
   return res.json({ success: true, data: { studio: st.nama } })
 })
 // POST /api/circle/ws/publik/form/:kode (multipart: circle, studio, pic, kontak, jenis, brief, size, deadline, linkRef, gambar[])
+const b0 = (req) => req.body ?? {}
 export const kirimFormPublik = wrap(async (req, res) => {
   const gambarForm = req.files?.gambar ?? [], sumberForm = req.files?.sumber ?? [], briefForm = req.files?.briefPdf ?? [], files = [...gambarForm, ...sumberForm, ...briefForm]
   if (gambarForm.some(f => f.size > 5 * 1024 * 1024)) { await buangBerkas(files); return gagal(res, 422, 'Gambar referensi maksimal 5 MB per gambar') }
@@ -624,6 +625,12 @@ export const kirimFormPublik = wrap(async (req, res) => {
   if (!hargaPh) { await buangBerkas(files); return gagal(res, 422, 'Isi harga order (Rupiah)') }
   const deadline = tanggalSah(b.deadline)
   const linkRef = String(b.linkRef ?? '').split(/\s+/).map(x => tautanSah(x)).filter(Boolean).slice(0, 10)
+  // Source file yang sudah diunggah per potongan (23 Des 2026): disatukan setelah semua isian sah
+  let sumberPotong = null
+  if (b0(req).sumberToken) {
+    try { const { ambilSumberForm } = await import('./circlePotong.js'); sumberPotong = await ambilSumberForm(String(b0(req).sumberToken), String(req.params.kode ?? '')) }
+    catch (e) { await buangBerkas(files); return gagal(res, e.status ?? 422, e.message) }
+  }
   const kodePantau = kodeAcak()
   const k = await prisma.kartuKerja.create({ data: {
     studioId: st.id, judul: `${studio} (PH) - ${jenis ?? 'Order baru'}`.slice(0, 200), jenis, pelemparNama: studio, pelemparCircle: teks(b.circle, 120), picNama: pic, picKontak: kontak, hargaPh,
@@ -632,6 +639,7 @@ export const kirimFormPublik = wrap(async (req, res) => {
       ...gambarForm.map((f, i) => ({ nama: String(f.originalname ?? 'referensi').slice(0, 200), berkas: f.filename, mime: f.mimetype, ukuran: f.size, jenis: 'MOODBOARD', urutan: i, olehNama: `${pic} (form)` })),
       ...sumberForm.map(f => ({ nama: String(f.originalname ?? 'source').slice(0, 200), berkas: f.filename, mime: f.mimetype, ukuran: f.size, jenis: 'SUMBER', olehNama: `${pic} (form)` })),
       ...briefForm.map(f => ({ nama: String(f.originalname ?? 'brief.pdf').slice(0, 200), berkas: f.filename, mime: 'application/pdf', ukuran: f.size, jenis: 'BRIEF', olehNama: `${pic} (form)` })),
+      ...(sumberPotong ? [{ nama: sumberPotong.nama, berkas: sumberPotong.berkas, mime: 'application/octet-stream', ukuran: sumberPotong.ukuran, jenis: 'SUMBER', olehNama: `${pic} (form)` }] : []),
       ...linkRef.map(u => ({ nama: u.slice(0, 200), url: u, jenis: 'LAMPIRAN', olehNama: `${pic} (form)` })),
     ] },
   } })

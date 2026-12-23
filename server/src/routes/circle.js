@@ -1,3 +1,5 @@
+import express from 'express'
+import * as Potong from '../controllers/circlePotong.js'
 import * as Push from '../controllers/circlePush.js'
 import * as Karier from '../controllers/circleKarier.js'
 import { Router } from 'express'
@@ -390,6 +392,12 @@ router.get('/ws/publik/pantau/:kode', batasPublik, Ws.pantauPublik)
 router.get('/ws/publik/pantau/:kode/gambar', batasPublik, Ws.pantauGambar)
 router.get('/ws/lampiran/:id/berkas', authenticate, populateRoles, Ws.lihatGambar)
 router.post('/ws/kartu/:id/sumber', authenticate, populateRoles, cekRuangSumber, uploadKartuSumber.single('berkas'), Ws.unggahSumber)
+// Unggah source file per potongan (23 Des 2026)
+const batasPotong = rateLimit({ windowMs: 10 * 60 * 1000, limit: 1500, keyGenerator: (req) => ipKeyGenerator(req.ip), standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Terlalu banyak permintaan, coba lagi nanti' } })
+router.post('/ws/potong/mulai', authenticate, populateRoles, Potong.mulaiKartu)
+router.post('/ws/publik/potong/:kode/mulai', batasPublik, Potong.mulaiForm)
+router.put('/ws/potong/:id/:i', batasPotong, express.raw({ type: () => true, limit: '9mb' }), Potong.kirimPotong)
+router.post('/ws/potong/:id/selesai', authenticate, populateRoles, Potong.selesaiKartu)
 router.post('/ws/kartu/:id/brief-pdf', authenticate, populateRoles, uploadBriefPdf.single('berkas'), Ws.unggahBriefPdf)
 router.post('/ws/lampiran/:id/tautan-unduh', authenticate, populateRoles, Ws.tautanUnduh)
 router.get('/ws/unduh/:id', batasPublik, Ws.unduhSumber)
