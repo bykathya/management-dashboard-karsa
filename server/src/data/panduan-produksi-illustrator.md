@@ -7,7 +7,7 @@ Panduan ini untuk illustrator yang mengerjakan card di web kerja. Semua menu ada
 Workspace adalah papan berisi semua card pekerjaan studio, mirip Trello.
 
 - Setiap kolom adalah tahap: To Do, SK (Sketch), LA (Line Art), BS (Base Color), RD (Rendering), Tunggu approval, Revisi, dan Done.
-- Klik card untuk melihat brief, moodboard, dan riwayat revisinya.
+- Klik card untuk melihat brief, moodboard, source file, dan riwayat revisinya. Source file diunduh lewat tombol **Unduh**.
 - Card yang jadi tugasmu dikerjakan dari menu **Tugas illustrator**.
 - Card bertanda **URGENT** berarti deadline tinggal 2 hari atau card tidak bergerak selama 3 hari.
 
@@ -19,7 +19,7 @@ Card yang jadi giliranmu dan card yang dijadwalkan untukmu hari ini ada di sini.
 2. Kerjakan sesuai tahapnya: SK (Sketch), LA (Line Art), BS (Base Color), atau RD (Rendering).
 3. Centang semua checklist di tahap itu.
 4. Unggah gambar hasil. Format JPG, PNG, atau WebP, maksimal 5 MB per gambar.
-5. Tempel link Google Drive kalau ada file sumber (ZIP, PSD, CLIP). File sumber tidak diunggah ke web.
+5. Unggah file sumber (PSD, CLIP, ZIP, maksimal 500 MB) lewat **Unggah source file**, atau tempel link Google Drive-nya.
 6. Klik **Kirim**. Tombol ini baru aktif kalau semua checklist sudah dicentang dan gambar hasil sudah diunggah.
 
 **Setelah dikirim**

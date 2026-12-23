@@ -237,5 +237,9 @@ if (process.env.PUSH_DEADLINE_MATI !== '1') {
     try { const { pushDeadline } = await import('./utils/pushDeadline.js'); await pushDeadline() } catch (e) { console.error('[push-deadline]', e?.message) }
   }, { timezone: 'Asia/Jakarta' })).catch(() => {})
 }
+// Hapus otomatis source file (PSD dkk) 30 hari setelah card Done — tiap hari 03:10 WIB (23 Des 2026, keputusan Kepala Circle)
+import('node-cron').then(({ default: cron }) => cron.schedule('10 3 * * *', async () => {
+  try { const { bersihkanSumber } = await import('./controllers/circleWorkspace.js'); const n = await bersihkanSumber(); if (n) console.log('[sumber] dihapus', n) } catch (e) { console.error('[sumber]', e?.message) }
+}, { timezone: 'Asia/Jakarta' })).catch(() => {})
 
 // Bot Telegram dijalankan terpisah via bot-standalone.js (pm2: md-bot)

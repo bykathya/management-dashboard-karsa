@@ -10,8 +10,8 @@ import { unlink } from 'fs/promises'
 import path from 'path'
 import fs from 'fs'
 import { fileURLToPath } from 'url'
-import { kartuKerjaDir } from '../middleware/upload.js'
-import { randomBytes } from 'crypto'
+import { kartuKerjaDir, sumberDir } from '../middleware/upload.js'
+import { randomBytes, createHmac, timingSafeEqual } from 'crypto'
 import { kirimPush } from '../utils/webPush.js'
 import { pengelolaStudio } from '../utils/pengingatDb.js'
 
@@ -206,7 +206,9 @@ export const hapus = wrap(async (req, res) => {
   const [k, a] = await kartuDanAkses(req, res, req.params.id); if (!k) return
   if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa menghapus card')
   // 23 Des 2026 (permintaan admin): card yang terhubung order Daily Sheet boleh dihapus; order di Daily Sheet tetap ada
+  const berkas = await prisma.kartuLampiran.findMany({ where: { kartuId: k.id, berkas: { not: null } }, select: { berkas: true, jenis: true } })
   await prisma.kartuKerja.delete({ where: { id: k.id } })
+  for (const l of berkas) await unlink(lokasiBerkas(l)).catch(() => {})
   return res.json({ success: true })
 })
 
@@ -443,6 +445,7 @@ export const unggah = wrap(async (req, res) => {
   await catat(k.id, `${files.length} gambar ${jenis === 'HASIL' ? 'hasil' : jenis === 'MOODBOARD' ? 'moodboard' : jenis === 'REVISI' ? 'coretan revisi' : 'attachment'} diunggah`, nama)
   return res.status(201).json({ success: true, data: { ids: dibuat.map(x => x.id) } })
 })
+const lokasiBerkas = (l) => path.join(l.jenis === 'SUMBER' ? sumberDir : kartuKerjaDir, path.basename(l.berkas))
 async function lampiranDanAkses(req, res) {
   const l = await prisma.kartuLampiran.findUnique({ where: { id: req.params.id }, include: { kartu: { include: { jadwal: true } } } })
   if (!l) { gagal(res, 404, 'Gambar tidak ditemukan'); return [] }
@@ -453,6 +456,7 @@ async function lampiranDanAkses(req, res) {
 export const lihatGambar = wrap(async (req, res) => {
   const [l] = await lampiranDanAkses(req, res); if (!l) return
   if (!l.berkas) return gagal(res, 404, 'Gambar ini berupa tautan')
+  if (l.jenis === 'SUMBER') return gagal(res, 400, 'Source file diunduh lewat tombol Unduh')
   res.setHeader('Content-Type', l.mime ?? 'application/octet-stream'); res.setHeader('Cache-Control', 'private, max-age=3600'); res.setHeader('X-Content-Type-Options', 'nosniff')
   return res.sendFile(path.join(kartuKerjaDir, path.basename(l.berkas)))
 })
@@ -473,9 +477,9 @@ export const ubahGambar = wrap(async (req, res) => {
 // DELETE /api/circle/ws/lampiran/:id — admin, atau illustrator menghapus gambar hasil miliknya sendiri
 export const hapusGambar = wrap(async (req, res) => {
   const [l, a] = await lampiranDanAkses(req, res); if (!l) return
-  if (!a.kelola && !(l.jenis === 'HASIL' && l.olehId === req.user.id)) return gagal(res, 403, 'Kamu tidak bisa menghapus gambar ini')
+  if (!a.kelola && !(['HASIL', 'SUMBER'].includes(l.jenis) && l.olehId === req.user.id)) return gagal(res, 403, 'Kamu tidak bisa menghapus file ini')
   await prisma.kartuLampiran.delete({ where: { id: l.id } })
-  if (l.berkas) await unlink(path.join(kartuKerjaDir, path.basename(l.berkas))).catch(() => {})
+  if (l.berkas) await unlink(lokasiBerkas(l)).catch(() => {})
   return res.json({ success: true })
 })
 
@@ -608,7 +612,8 @@ export const formPublik = wrap(async (req, res) => {
 })
 // POST /api/circle/ws/publik/form/:kode (multipart: circle, studio, pic, kontak, jenis, brief, size, deadline, linkRef, gambar[])
 export const kirimFormPublik = wrap(async (req, res) => {
-  const files = req.files ?? []
+  const gambarForm = req.files?.gambar ?? [], sumberForm = req.files?.sumber ?? [], files = [...gambarForm, ...sumberForm]
+  if (gambarForm.some(f => f.size > 5 * 1024 * 1024)) { await buangBerkas(files); return gagal(res, 422, 'Gambar referensi maksimal 5 MB per gambar') }
   const st = await studioDariKode(req.params.kode); if (!st) { await buangBerkas(files); return gagal(res, 404, 'Link form tidak berlaku. Minta link terbaru ke admin studio.') }
   const b = req.body ?? {}
   const studio = teks(b.studio, 120), pic = teks(b.pic, 120), kontak = teks(b.kontak, 160), brief = teks(b.brief, 6000), jenis = teks(b.jenis, 80)
@@ -622,7 +627,8 @@ export const kirimFormPublik = wrap(async (req, res) => {
     studioId: st.id, judul: `${studio} (PH) - ${jenis ?? 'Order baru'}`.slice(0, 200), jenis, pelemparNama: studio, pelemparCircle: teks(b.circle, 120), picNama: pic, picKontak: kontak, hargaPh,
     briefDetail: brief, briefSize: teks(b.size, 200), deadline: deadline ? new Date(deadline + 'T00:00:00.000Z') : null, perluDicek: true, kodePantau, dibuatOleh: `${pic} (form)`,
     lampiran: { create: [
-      ...files.map((f, i) => ({ nama: String(f.originalname ?? 'referensi').slice(0, 200), berkas: f.filename, mime: f.mimetype, ukuran: f.size, jenis: 'MOODBOARD', urutan: i, olehNama: `${pic} (form)` })),
+      ...gambarForm.map((f, i) => ({ nama: String(f.originalname ?? 'referensi').slice(0, 200), berkas: f.filename, mime: f.mimetype, ukuran: f.size, jenis: 'MOODBOARD', urutan: i, olehNama: `${pic} (form)` })),
+      ...sumberForm.map(f => ({ nama: String(f.originalname ?? 'source').slice(0, 200), berkas: f.filename, mime: f.mimetype, ukuran: f.size, jenis: 'SUMBER', olehNama: `${pic} (form)` })),
       ...linkRef.map(u => ({ nama: u.slice(0, 200), url: u, jenis: 'LAMPIRAN', olehNama: `${pic} (form)` })),
     ] },
   } })
@@ -750,3 +756,48 @@ export const panduan = wrap(async (req, res) => {
   const md = await fs.promises.readFile(path.join(PANDUAN_DIR, `panduan-produksi-${jenis}.md`), 'utf8')
   return res.json({ success: true, data: { jenis, md } })
 })
+
+// ── SOURCE FILE (23 Des 2026): PSD dkk maks 500 MB, diunduh lewat tautan bertanda tangan 10 menit (tanpa memuat file ke memori browser)
+const rahasiaUnduh = () => process.env.JWT_SECRET || 'rahasia'
+const tandaUnduh = (id, exp) => createHmac('sha256', rahasiaUnduh()).update(`sumber:${id}:${exp}`).digest('base64url')
+// POST /api/circle/ws/kartu/:id/sumber (multipart: berkas)
+export const unggahSumber = wrap(async (req, res) => {
+  const f = req.file
+  const k = await prisma.kartuKerja.findUnique({ where: { id: req.params.id }, include: { jadwal: true } })
+  if (!k) { await buangBerkas([f]); return gagal(res, 404, 'Card tidak ditemukan') }
+  const a = await akses(req, res, k.studioId); if (!a) { await buangBerkas([f]); return }
+  if (!f) return gagal(res, 422, 'Pilih file dulu')
+  if (!(a.kelola || (milik(k, req.user.id) && !a.lihatSaja))) { await buangBerkas([f]); return gagal(res, 403, 'Card ini bukan tugasmu') }
+  const nama = await namaSaya(req)
+  const l = await prisma.kartuLampiran.create({ data: { kartuId: k.id, nama: String(f.originalname ?? 'source').slice(0, 200), berkas: f.filename, mime: f.mimetype, ukuran: f.size, jenis: 'SUMBER', tahap: TAHAP_KERJA.includes(k.tahap) ? k.tahap : k.tahapKerja ?? null, olehId: req.user.id, olehNama: nama } })
+  await catat(k.id, `Source file diunggah: ${l.nama}`, nama)
+  return res.status(201).json({ success: true, data: { id: l.id } })
+})
+// POST /api/circle/ws/lampiran/:id/tautan-unduh → { url } berlaku 10 menit
+export const tautanUnduh = wrap(async (req, res) => {
+  const [l] = await lampiranDanAkses(req, res); if (!l) return
+  if (l.jenis !== 'SUMBER' || !l.berkas) return gagal(res, 404, 'Source file tidak ditemukan')
+  const exp = Math.floor(Date.now() / 1000) + 600
+  return res.json({ success: true, data: { url: `/api/circle/ws/unduh/${l.id}?exp=${exp}&t=${tandaUnduh(l.id, exp)}` } })
+})
+// GET /api/circle/ws/unduh/:id?exp&t — tanpa login, cukup tanda tangan yang masih berlaku
+export const unduhSumber = wrap(async (req, res) => {
+  const exp = Number(req.query.exp), t = String(req.query.t ?? '')
+  const benar = Buffer.from(tandaUnduh(req.params.id, exp)), kiriman = Buffer.from(t)
+  if (!(exp > Date.now() / 1000) || benar.length !== kiriman.length || !timingSafeEqual(benar, kiriman)) return gagal(res, 403, 'Tautan unduh sudah kedaluwarsa. Klik Unduh lagi dari card.')
+  const l = await prisma.kartuLampiran.findUnique({ where: { id: req.params.id } })
+  if (!l || l.jenis !== 'SUMBER' || !l.berkas) return gagal(res, 404, 'Source file tidak ditemukan')
+  res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'private, no-store')
+  return res.download(lokasiBerkas(l), l.nama.replace(/[\r\n"]/g, '_'))
+})
+// Hapus otomatis source file 30 hari setelah card Done (dipanggil cron harian di app.js)
+export async function bersihkanSumber() {
+  const batas = new Date(Date.now() - 30 * 86400000)
+  const daftar = await prisma.kartuLampiran.findMany({ where: { jenis: 'SUMBER', berkas: { not: null }, kartu: { tahap: 'DONE', selesaiPada: { lt: batas } } }, select: { id: true, kartuId: true, nama: true, berkas: true, jenis: true } })
+  for (const l of daftar) {
+    await unlink(lokasiBerkas(l)).catch(() => {})
+    await prisma.kartuLampiran.delete({ where: { id: l.id } }).catch(() => {})
+    await catat(l.kartuId, `Source file dihapus otomatis (30 hari setelah Done): ${l.nama}`, 'Sistem')
+  }
+  return daftar.length
+}

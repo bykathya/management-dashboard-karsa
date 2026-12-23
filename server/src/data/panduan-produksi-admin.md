@@ -83,7 +83,7 @@ Order PH dari studio lain masuk lewat satu link form. Link ini bisa diisi siapa 
 - Nama circle dan studio, nama PIC, dan kontak WhatsApp atau Discord.
 - Jenis pekerjaan, deadline, detail brief, dan size artboard.
 - **Harga (Rp)**, wajib diisi. Harga hanya terlihat oleh koordinator dan admin, illustrator tidak bisa melihatnya.
-- Gambar referensi (maksimal 6) dan link referensi tambahan.
+- Gambar referensi (maksimal 6), source file seperti PSD (maksimal 500 MB), dan link referensi tambahan.
 
 Setelah form dikirim, studio pelempar mendapat **link Pantau**. Dari link itu mereka bisa melihat tahap pekerjaan dan gambar terakhir yang sudah di-approve.
 
@@ -104,7 +104,7 @@ Art Style Guidelines berisi panduan gaya gambar studio, misalnya ukuran dan atur
 
 ## Hal yang perlu diingat
 
-- Gambar hasil kerja disimpan di web. File sumber seperti ZIP, PSD, dan CLIP tetap disimpan di Google Drive, lalu link-nya ditempel di card.
+- Source file (PSD, CLIP, ZIP, maksimal 500 MB) bisa diunggah di card lewat **Unggah source file** di bagian File & archive, termasuk PSD dari client yang dikirim lewat WhatsApp. File ini dihapus otomatis 30 hari setelah card Done, jadi simpan file final ke Google Drive.
 - Setelah ada pembaruan web, tekan Cmd + Shift + R (Mac) atau Ctrl + Shift + R (Windows) supaya tampilan terbaru muncul.
 - Notifikasi pekerjaan, seperti hasil dikirim atau minta revisi, muncul di Beranda.
 - Kalau ada yang aneh, kirim screenshot ke koordinator.

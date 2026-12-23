@@ -100,3 +100,42 @@ export const uploadKartuGambar = multer({
   fileFilter: (_req, file, cb) => (EKST_GAMBAR[file.mimetype.toLowerCase()] ? cb(null, true) : cb(tolak('Gambar harus JPG, PNG, WebP, atau GIF.'))),
   limits: { fileSize: 5 * 1024 * 1024, files: 10 },
 })
+
+// Source file kerja (23 Des 2026, keputusan Kepala Circle): PSD dan sejenisnya, maks 500 MB per file, disimpan privat.
+// Dihapus otomatis 30 hari setelah card Done (cron di app.js). Dipilih dari ekstensi karena MIME file desain tidak baku.
+export const EKST_SUMBER = ['.psd', '.psb', '.clip', '.csp', '.sai', '.sai2', '.kra', '.procreate', '.ai', '.tif', '.tiff', '.zip', '.rar', '.7z', '.pdf']
+export const MAKS_SUMBER = 500 * 1024 * 1024
+export const sumberDir = path.join(kartuKerjaDir, 'sumber')
+mkdirSync(sumberDir, { recursive: true })
+const ekstSumber = (nama) => { const e = path.extname(String(nama ?? '')).toLowerCase(); return EKST_SUMBER.includes(e) ? e : null }
+export const uploadKartuSumber = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, sumberDir),
+    filename: (_req, file, cb) => cb(null, `${randomBytes(24).toString('hex')}${ekstSumber(file.originalname) ?? ''}`),
+  }),
+  fileFilter: (_req, file, cb) => (ekstSumber(file.originalname) ? cb(null, true) : cb(tolak(`Source file harus ${EKST_SUMBER.join(', ')}`))),
+  limits: { fileSize: MAKS_SUMBER, files: 1 },
+})
+// Form PH publik: gambar referensi (maks 5 MB, dicek di controller) + 1 source file (maks 500 MB)
+export const uploadFormPh = multer({
+  storage: multer.diskStorage({
+    destination: (_req, file, cb) => cb(null, file.fieldname === 'sumber' ? sumberDir : kartuKerjaDir),
+    filename: (_req, file, cb) => cb(null, `${randomBytes(24).toString('hex')}${file.fieldname === 'sumber' ? (ekstSumber(file.originalname) ?? '') : (EKST_GAMBAR[file.mimetype.toLowerCase()] ?? '')}`),
+  }),
+  fileFilter: (_req, file, cb) => {
+    if (file.fieldname === 'gambar') return EKST_GAMBAR[file.mimetype.toLowerCase()] ? cb(null, true) : cb(tolak('Gambar harus JPG, PNG, WebP, atau GIF.'))
+    if (file.fieldname === 'sumber') return ekstSumber(file.originalname) ? cb(null, true) : cb(tolak(`Source file harus ${EKST_SUMBER.join(', ')}`))
+    return cb(tolak('Berkas tidak dikenal'))
+  },
+  limits: { fileSize: MAKS_SUMBER, files: 7 },
+}).fields([{ name: 'gambar', maxCount: 6 }, { name: 'sumber', maxCount: 1 }])
+// Tolak unggahan besar lebih awal bila ruang disk tinggal sedikit (sisa < 10 GB) atau ukurannya jelas melebihi batas
+export async function cekRuangSumber(req, res, next) {
+  const panjang = Number(req.get('content-length') ?? 0)
+  if (panjang > MAKS_SUMBER + 50 * 1024 * 1024) return res.status(413).json({ success: false, message: 'File terlalu besar. Maksimal 500 MB.' })
+  try {
+    const { statfs } = await import('fs/promises'); const st = await statfs(sumberDir)
+    if (st.bavail * st.bsize - panjang < 10 * 1024 ** 3) return res.status(507).json({ success: false, message: 'Ruang server hampir penuh. Simpan file di Google Drive dulu dan kabari koordinator.' })
+  } catch { /* statfs tidak tersedia: lanjut */ }
+  next()
+}

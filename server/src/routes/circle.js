@@ -38,7 +38,7 @@ import * as Kp from '../controllers/circleKpi.js'
 import { getInfo } from '../controllers/circleInfo.js'
 import * as Ms from '../controllers/manifestSop.js'
 import * as Ws from '../controllers/circleWorkspace.js'
-import { uploadKartuGambar } from '../middleware/upload.js'
+import { uploadKartuGambar, uploadKartuSumber, uploadFormPh, cekRuangSumber } from '../middleware/upload.js'
 import { ipKeyGenerator } from 'express-rate-limit'
 const batasPublik = rateLimit({ windowMs: 10 * 60 * 1000, limit: 120, keyGenerator: (req) => ipKeyGenerator(req.ip), standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Terlalu banyak permintaan, coba lagi nanti' } })
 const batasKirimForm = rateLimit({ windowMs: 60 * 60 * 1000, limit: 8, keyGenerator: (req) => ipKeyGenerator(req.ip), standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Terlalu banyak order dari jaringan ini. Coba lagi 1 jam lagi atau hubungi admin.' } })
@@ -385,10 +385,13 @@ router.post('/push/tes',            authenticate, Push.tes)
 router.get('/karier',             authenticate, populateRoles, Karier.lihat)
 router.put('/karier/:userId',     authenticate, populateRoles, Karier.atur)
 router.get('/ws/publik/form/:kode', batasPublik, Ws.formPublik)
-router.post('/ws/publik/form/:kode', batasKirimForm, uploadKartuGambar.array('gambar', 6), Ws.kirimFormPublik)
+router.post('/ws/publik/form/:kode', batasKirimForm, cekRuangSumber, uploadFormPh, Ws.kirimFormPublik)
 router.get('/ws/publik/pantau/:kode', batasPublik, Ws.pantauPublik)
 router.get('/ws/publik/pantau/:kode/gambar', batasPublik, Ws.pantauGambar)
 router.get('/ws/lampiran/:id/berkas', authenticate, populateRoles, Ws.lihatGambar)
+router.post('/ws/kartu/:id/sumber', authenticate, populateRoles, cekRuangSumber, uploadKartuSumber.single('berkas'), Ws.unggahSumber)
+router.post('/ws/lampiran/:id/tautan-unduh', authenticate, populateRoles, Ws.tautanUnduh)
+router.get('/ws/unduh/:id', batasPublik, Ws.unduhSumber)
 router.put('/ws/lampiran/:id', authenticate, populateRoles, Ws.ubahGambar)
 router.delete('/ws/lampiran/:id', authenticate, populateRoles, Ws.hapusGambar)
 router.get('/sop', authenticate, populateRoles, Ms.sopStudio)
