@@ -104,7 +104,7 @@ Art Style Guidelines berisi panduan gaya gambar studio, misalnya ukuran dan atur
 
 ## Hal yang perlu diingat
 
-- Source file (PSD, CLIP, ZIP, maksimal 500 MB) bisa diunggah di card lewat **Unggah source file** di bagian File & archive, termasuk PSD dari client yang dikirim lewat WhatsApp. File ini dihapus otomatis 30 hari setelah card Done, jadi simpan file final ke Google Drive.
+- Source file (PSD, CLIP, ZIP, maksimal 500 MB) bisa diunggah di card lewat **Unggah source file** di bagian File & archive, termasuk PSD dari client yang dikirim lewat WhatsApp. File ini dihapus otomatis 30 hari setelah card Done.
 - Setelah ada pembaruan web, tekan Cmd + Shift + R (Mac) atau Ctrl + Shift + R (Windows) supaya tampilan terbaru muncul.
 - Notifikasi pekerjaan, seperti hasil dikirim atau minta revisi, muncul di Beranda.
 - Kalau ada yang aneh, kirim screenshot ke koordinator.
