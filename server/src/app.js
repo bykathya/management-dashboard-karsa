@@ -229,4 +229,13 @@ app.listen(PORT, HOST, () => {
   console.log(`Server running on http://${HOST}:${PORT}`)
 })
 
+// Notifikasi HP/laptop deadline card Workspace (23 Des 2026, keputusan Kepala Circle): tiap hari 08:15 WIB, hanya ke yang menyalakan notifikasi.
+// Dijalankan di proses server (bukan bot) karena proses bot tidak selalu jalan; Web Push tidak memakai Telegram, jadi tidak dobel.
+// PUSH_DEADLINE_MATI=1 mematikannya.
+if (process.env.PUSH_DEADLINE_MATI !== '1') {
+  import('node-cron').then(({ default: cron }) => cron.schedule('15 8 * * *', async () => {
+    try { const { pushDeadline } = await import('./utils/pushDeadline.js'); await pushDeadline() } catch (e) { console.error('[push-deadline]', e?.message) }
+  }, { timezone: 'Asia/Jakarta' })).catch(() => {})
+}
+
 // Bot Telegram dijalankan terpisah via bot-standalone.js (pm2: md-bot)
