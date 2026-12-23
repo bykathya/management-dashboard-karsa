@@ -28,6 +28,7 @@ model User {
   posisiKarier            String? // kode posisi Jenjang karier (ap, at, pm, sl, kd, ma, pa, ks, tm, tt, sa, ad, mt); diatur pengelola unit
   posisiKarierDiubah      DateTime?
   posisiKarierOleh        String?
+  pushLangganan           PushLangganan[]
   alamat                  String?
   namaBank                String?
   noRekening              String?
@@ -3176,4 +3177,18 @@ model GayaGambar {
   createdAt DateTime @default(now())
 
   @@index([bagianId])
+}
+
+// Notifikasi HP/laptop (Web Push, 23 Des 2026): satu baris per browser/perangkat yang menyalakan notifikasi.
+model PushLangganan {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  perangkat String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }
