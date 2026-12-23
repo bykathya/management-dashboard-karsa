@@ -1,0 +1,110 @@
+# Panduan Produksi untuk Admin
+
+Panduan ini untuk koordinator dan admin yang mengatur pekerjaan illustrator, dari brief masuk sampai file selesai. Illustrator punya panduan sendiri. Saat ini fitur ini aktif untuk studio Sorai.
+
+## Siapa bisa membuka apa
+
+| Menu | Koordinator dan admin | Illustrator |
+| --- | --- | --- |
+| Workspace | Lihat dan atur semua card | Lihat card, kerjakan card miliknya |
+| Tugas illustrator | Lihat tugas semua illustrator | Lihat tugasnya sendiri |
+| Timeline hari ini | Atur dan kirim ke grup WA | Tidak muncul |
+| Order PH | Lihat order masuk dan salin link form | Tidak muncul |
+| Archive | Lihat card yang sudah selesai | Lihat card yang sudah selesai |
+| Art Style Guidelines | Tambah dan ubah panduan gaya | Lihat saja |
+
+## Workspace
+
+Workspace adalah papan berisi semua card pekerjaan, mirip Trello. Satu card berarti satu pekerjaan.
+
+**Membuat card baru**
+
+1. Klik **Card baru**.
+2. Isi judul dengan nama client, misalnya “Leo - Anime Illustration”.
+3. Pilih akun: Betty Rae, Anaya, atau Midori.
+4. Isi brief, size artboard, source file, deadline, dan illustrator yang mengerjakan.
+5. Simpan. Order yang dibuat di Daily Sheet juga otomatis menjadi card.
+
+**Tahap pengerjaan**
+
+Setiap card berjalan lewat tahap SK (Sketch), LA (Line Art), BS (Base Color), dan RD (Rendering).
+
+1. Illustrator menyelesaikan checklist di tahapnya, mengunggah gambar hasil, lalu klik **Kirim**.
+2. Card pindah ke kolom Tunggu approval.
+3. Admin atau koordinator membuka card, lalu pilih **Approve** untuk lanjut ke tahap berikutnya, atau **Minta revisi** dengan catatan.
+4. Revisi paling banyak 4 kali per tahap. Riwayat revisi tersimpan di card lengkap dengan gambar sebelum dan sesudah.
+5. Setelah Rendering di-approve, klik **Mark as Done**. Card otomatis masuk Archive 24 jam kemudian.
+
+**Isi card untuk admin**
+
+- **Edit brief** untuk mengubah detail, harga PH, link Drive, atau menautkan order Daily Sheet.
+- **Notes tambahan** untuk catatan baru tanpa mengubah brief.
+- **Moodboard** untuk gambar referensi dari client. Warna bisa diambil langsung dari gambar.
+- **Attachments** untuk lampiran. Kalau lebih dari 10, hanya 4 yang tampil dan sisanya dilipat.
+- Card ditandai **URGENT** kalau deadline tinggal 2 hari atau card tidak bergerak selama 3 hari.
+
+## Tugas illustrator
+
+Halaman ini berisi card yang sedang menjadi giliran setiap illustrator. Card yang dijadwalkan untuknya hari ini juga muncul di sini.
+
+- Koordinator dan admin melihat tab per illustrator, misalnya Olla dan Nabila, lengkap dengan jumlah tugasnya.
+- Illustrator hanya melihat tugasnya sendiri.
+- Klik card untuk membuka brief, moodboard, checklist, dan riwayat revisi.
+- Dari card itu illustrator mencentang checklist, mengunggah gambar hasil, menempel link Drive, lalu klik **Kirim**.
+
+## Timeline hari ini
+
+Admin menyusun pembagian kerja harian di sini setiap pagi, lalu mengirimnya ke grup WA.
+
+1. Buka **Timeline hari ini** dan pastikan tanggalnya benar.
+2. Di kolom illustrator, klik **+ Pilih card**. Cari judulnya, centang card yang mau dikerjakan hari ini, lalu klik **Masukkan ke timeline**.
+3. Centang **Tampilkan semua card Workspace** kalau mau mengambil card milik illustrator lain.
+4. Isi target hari ini di setiap card, misalnya “Rev LA 100%”. Tombol cepat SK, LA, BS, RD, dan Rev bisa dipakai.
+5. Klik **Simpan timeline**.
+6. Klik **Salin pesan** atau **Buka WhatsApp**, lalu kirim ke grup.
+
+Besok paginya klik **Salin dari kemarin**. Card yang belum selesai otomatis masuk lagi ke kolom orang yang sama, jadi tinggal ubah targetnya. Kalau kolom illustrator belum muncul, pilih namanya di **Tambah kolom illustrator**.
+
+## Order PH
+
+Order PH dari studio lain masuk lewat satu link form. Link ini bisa diisi siapa saja tanpa login.
+
+**Untuk admin**
+
+1. Buka **Order PH**, lalu klik salin link form.
+2. Kirim link itu ke studio yang mau melempar pekerjaan.
+3. Order yang masuk otomatis menjadi card baru di Workspace dengan tanda **Perlu dicek**.
+4. Cek brief dan harganya. Lengkapi lewat **Edit brief** kalau perlu, lalu tentukan illustratornya.
+5. Kalau order itu juga dicatat di Daily Sheet, tautkan lewat **Edit brief**.
+
+**Yang diisi studio pelempar**
+
+- Nama circle dan studio, nama PIC, dan kontak WhatsApp atau Discord.
+- Jenis pekerjaan, deadline, detail brief, dan size artboard.
+- **Harga (Rp)**, wajib diisi. Harga hanya terlihat oleh koordinator dan admin, illustrator tidak bisa melihatnya.
+- Gambar referensi (maksimal 6) dan link referensi tambahan.
+
+Setelah form dikirim, studio pelempar mendapat **link Pantau**. Dari link itu mereka bisa melihat tahap pekerjaan dan gambar terakhir yang sudah di-approve.
+
+## Archive
+
+Archive menyimpan card yang sudah Done lebih dari 24 jam, termasuk card lama hasil impor dari Trello.
+
+- Cari card berdasarkan judul, atau saring berdasarkan jenis pekerjaan.
+- Klik card untuk melihat brief, gambar hasil, dan riwayat revisinya.
+
+## Art Style Guidelines
+
+Art Style Guidelines berisi panduan gaya gambar studio, misalnya ukuran dan aturan Eye Banner.
+
+- Koordinator dan admin bisa menambah bagian baru, mengubah isinya, dan mengunggah gambar contoh.
+- Illustrator hanya bisa membaca.
+- Panduan dari list GUIDELINES di Trello ikut masuk saat file JSON Trello diimpor ulang.
+
+## Hal yang perlu diingat
+
+- Gambar hasil kerja disimpan di web. File sumber seperti ZIP, PSD, dan CLIP tetap disimpan di Google Drive, lalu link-nya ditempel di card.
+- Setelah ada pembaruan web, tekan Cmd + Shift + R (Mac) atau Ctrl + Shift + R (Windows) supaya tampilan terbaru muncul.
+- Notifikasi pekerjaan, seperti hasil dikirim atau minta revisi, muncul di Beranda.
+- Kalau ada yang aneh, kirim screenshot ke koordinator.
+- Nyalakan notifikasi HP atau laptop lewat **Beranda › Kabar card › Nyalakan notifikasi**. Di iPhone dan iPad, pasang web kerja ke Layar Utama dulu (Bagikan › Tambah ke Layar Utama).

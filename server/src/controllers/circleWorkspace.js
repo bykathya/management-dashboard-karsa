@@ -8,6 +8,8 @@ import { anggotaStudio } from '../utils/penugasanDb.js'
 import { tahapProgres } from './circleDailySheet.js'
 import { unlink } from 'fs/promises'
 import path from 'path'
+import fs from 'fs'
+import { fileURLToPath } from 'url'
 import { kartuKerjaDir } from '../middleware/upload.js'
 import { randomBytes } from 'crypto'
 import { kirimPush } from '../utils/webPush.js'
@@ -737,4 +739,14 @@ export const imporGaya = wrap(async (req, res) => {
     baru++
   }
   return res.json({ success: true, data: { baru } })
+})
+
+// PANDUAN PRODUKSI (23 Des 2026): pengelola mendapat panduan admin, anggota lain panduan illustrator. Isi: src/data/panduan-produksi-*.md
+const PANDUAN_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '../data')
+// GET /api/circle/ws/panduan?studioId
+export const panduan = wrap(async (req, res) => {
+  const a = await akses(req, res, req.query.studioId); if (!a) return
+  const jenis = a.kelola ? 'admin' : 'illustrator'
+  const md = await fs.promises.readFile(path.join(PANDUAN_DIR, `panduan-produksi-${jenis}.md`), 'utf8')
+  return res.json({ success: true, data: { jenis, md } })
 })
