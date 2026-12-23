@@ -74,8 +74,9 @@ Order PH dari studio lain masuk lewat satu link form. Link ini bisa diisi siapa 
 1. Buka **Order PH**, lalu klik salin link form.
 2. Kirim link itu ke studio yang mau melempar pekerjaan.
 3. Order yang masuk otomatis menjadi card baru di Workspace dengan tanda **Perlu dicek**.
-4. Cek brief dan harganya. Lengkapi lewat **Edit brief** kalau perlu, lalu tentukan illustratornya.
-5. Kalau order itu juga dicatat di Daily Sheet, tautkan lewat **Edit brief**.
+4. Buka card-nya. Cek brief dan harga, lengkapi lewat **Edit brief** kalau perlu.
+5. Pilih illustrator di **Dikerjakan oleh**, lalu klik **Sudah dicek**. Order otomatis masuk Daily Sheet sebagai PH LTK.
+6. Kalau order tidak perlu masuk Daily Sheet, klik **Dicek, tanpa Daily Sheet**.
 
 **Yang diisi studio pelempar**
 

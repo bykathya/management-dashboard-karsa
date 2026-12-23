@@ -1,49 +1,51 @@
 # Panduan Produksi untuk Illustrator
 
-Panduan ini untuk illustrator Sorai yang mengerjakan card di web kerja.
+Panduan ini untuk illustrator yang mengerjakan card di web kerja. Semua menu ada di kelompok **Produksi** di menu kiri. Pembagian kerja harian dikirim admin ke grup WA setiap pagi.
 
-## Menu yang kamu pakai
+## Workspace
 
-Semua menu ada di kelompok **Produksi** di menu kiri.
+Workspace adalah papan berisi semua card pekerjaan studio, mirip Trello.
 
-| Menu | Untuk apa |
-| --- | --- |
-| Workspace | Melihat semua card pekerjaan studio |
-| Tugas illustrator | Melihat card yang sedang jadi giliranmu |
-| Archive | Melihat card yang sudah selesai |
-| Art Style Guidelines | Membaca panduan gaya gambar studio |
+- Setiap kolom adalah tahap: To Do, SK (Sketch), LA (Line Art), BS (Base Color), RD (Rendering), Tunggu approval, Revisi, dan Done.
+- Klik card untuk melihat brief, moodboard, dan riwayat revisinya.
+- Card yang jadi tugasmu dikerjakan dari menu **Tugas illustrator**.
+- Card bertanda **URGENT** berarti deadline tinggal 2 hari atau card tidak bergerak selama 3 hari.
 
-Pembagian kerja harian dikirim admin ke grup WA setiap pagi.
+## Tugas illustrator
 
-## Cara mengerjakan card
+Card yang jadi giliranmu dan card yang dijadwalkan untukmu hari ini ada di sini.
 
-1. Buka **Tugas illustrator**. Card yang jadi giliranmu dan card yang dijadwalkan untukmu hari ini ada di sini.
-2. Klik card untuk membuka detailnya. Baca brief, notes tambahan, dan moodboard dari client.
-3. Kerjakan sesuai tahapnya: SK (Sketch), LA (Line Art), BS (Base Color), atau RD (Rendering).
-4. Centang semua checklist di tahap itu.
-5. Unggah gambar hasil. Format JPG, PNG, atau WebP, maksimal 5 MB per gambar.
-6. Tempel link Google Drive kalau ada file sumber (ZIP, PSD, CLIP). File sumber tidak diunggah ke web.
-7. Klik **Kirim**. Tombol ini baru aktif kalau semua checklist sudah dicentang dan gambar hasil sudah diunggah.
+1. Klik card untuk membuka detailnya. Baca brief, notes tambahan, dan moodboard dari client.
+2. Kerjakan sesuai tahapnya: SK (Sketch), LA (Line Art), BS (Base Color), atau RD (Rendering).
+3. Centang semua checklist di tahap itu.
+4. Unggah gambar hasil. Format JPG, PNG, atau WebP, maksimal 5 MB per gambar.
+5. Tempel link Google Drive kalau ada file sumber (ZIP, PSD, CLIP). File sumber tidak diunggah ke web.
+6. Klik **Kirim**. Tombol ini baru aktif kalau semua checklist sudah dicentang dan gambar hasil sudah diunggah.
 
-## Setelah hasil dikirim
+**Setelah dikirim**
 
-Card pindah ke **Tunggu approval** sampai admin memeriksanya.
-
-- **Di-approve:** card lanjut ke tahap berikutnya dan muncul lagi di Tugas illustrator.
-- **Minta revisi:** card kembali ke kamu dengan catatan revisi. Baca catatannya di bagian **Riwayat revisi**, perbaiki, centang checklist revisi, unggah gambar baru, lalu kirim lagi.
-- Revisi paling banyak 4 kali per tahap.
+- Card pindah ke **Tunggu approval** sampai admin memeriksanya.
+- **Di-approve:** card lanjut ke tahap berikutnya dan muncul lagi di sini.
+- **Minta revisi:** baca catatannya di **Riwayat revisi**, perbaiki, centang checklist revisi, unggah gambar baru, lalu kirim lagi. Revisi paling banyak 4 kali per tahap.
 - Setelah Rendering di-approve, admin menandai card sebagai **Done**. Card pindah ke Archive 24 jam kemudian.
+- Kalau brief kurang jelas, tanya admin sebelum mulai.
 
-Kabar terbaru, seperti approve atau minta revisi, muncul di **Beranda**.
+## Archive
 
-## Archive dan Art Style Guidelines
+Archive menyimpan card yang sudah selesai.
 
-- **Archive:** cari card lama untuk melihat brief, hasil, dan riwayat revisinya. Berguna sebagai referensi pekerjaan serupa.
-- **Art Style Guidelines:** baca aturan gaya studio sebelum mulai mengerjakan, misalnya ukuran dan aturan Eye Banner. Isinya diatur admin, kamu hanya membaca.
+- Cari card lama untuk melihat brief, hasil, dan riwayat revisinya.
+- Berguna sebagai referensi saat mengerjakan pekerjaan serupa.
+
+## Art Style Guidelines
+
+Art Style Guidelines berisi aturan gaya gambar studio, misalnya ukuran dan aturan Eye Banner.
+
+- Baca dulu sebelum mulai mengerjakan card baru.
+- Isinya diatur admin. Kamu hanya bisa membaca.
 
 ## Tips
 
 - Setelah ada pembaruan web, tekan Cmd + Shift + R (Mac) atau Ctrl + Shift + R (Windows) supaya tampilan terbaru muncul.
-- Kalau brief kurang jelas, tanya admin sebelum mulai.
 - Kalau ada yang error, kirim screenshot ke admin atau koordinator.
 - Nyalakan notifikasi HP atau laptop lewat **Beranda › Kabar card › Nyalakan notifikasi**. Di iPhone dan iPad, pasang web kerja ke Layar Utama dulu (Bagikan › Tambah ke Layar Utama).
