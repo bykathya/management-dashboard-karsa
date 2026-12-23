@@ -358,7 +358,7 @@ export async function kartuDariOrder(order, { talentIds = [], olehNama = null } 
       akunNama: ph ? null : akun?.namaAkun ?? null, pelemparNama: order.pelemparNama ?? null, tahap, illustratorId: talentIds[0] ?? null,
       deadline: order.deadline ?? null, briefDetail: order.catatan ?? null, dibuatOleh: olehNama, selesaiPada: tahap === 'DONE' ? new Date() : null } })
     await catat(k.id, 'Card dibuat dari Daily Sheet', olehNama, 'BARU', null)
-    pushKartu(k, 'semua', 'Card baru', k.judul)
+    pushKartu(k, 'semua', 'Card baru dari Daily Sheet', k.judul)
   } catch (e) { console.error('[workspace] kartuDariOrder', e?.message) }
 }
 
