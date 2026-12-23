@@ -760,6 +760,8 @@ cron.schedule('55 7 * * 1-6', async () => {
   try { const { tutupPenugasanBasi } = await import('./utils/penugasanDb.js'); const r = await tutupPenugasanBasi(); if (r.selesai || r.ditutup) console.log('[close-stale]', r) } catch (e) { console.error('[close-stale]', e?.message) }
 }, { timezone: 'Asia/Jakarta' })
 cron.schedule('0 8 * * 1-6', () => kirimPengingat('rencana'), { timezone: 'Asia/Jakarta' })
+// Notifikasi HP/laptop deadline card Workspace (23 Des 2026, keputusan Kepala Circle): hanya ke yang menyalakan notifikasi, tiap hari 08:15.
+cron.schedule('15 8 * * *', async () => { try { const { pushDeadline } = await import('./utils/pushDeadline.js'); await pushDeadline() } catch (e) { console.error('[push-deadline]', e?.message) } }, { timezone: 'Asia/Jakarta' })
 cron.schedule('5 8 * * 1-6', () => kirimPengingat('delivery'), { timezone: 'Asia/Jakarta' })
 cron.schedule('10 9 * * 1-6', () => kirimPengingat('biaya'), { timezone: 'Asia/Jakarta' })
 cron.schedule('30 10 * * 1-6', () => kirimPengingat('presensi'), { timezone: 'Asia/Jakarta' })

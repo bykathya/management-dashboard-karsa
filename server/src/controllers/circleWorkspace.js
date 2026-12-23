@@ -10,6 +10,8 @@ import { unlink } from 'fs/promises'
 import path from 'path'
 import { kartuKerjaDir } from '../middleware/upload.js'
 import { randomBytes } from 'crypto'
+import { kirimPush } from '../utils/webPush.js'
+import { pengelolaStudio } from '../utils/pengingatDb.js'
 
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
 const wrap = (fn) => async (req, res) => { try { await fn(req, res) } catch (e) { console.error('[workspace]', e?.message); gagal(res, 500, 'Terjadi kesalahan, coba lagi') } }
@@ -48,6 +50,14 @@ async function kartuDanAkses(req, res, id) {
 // Card milik illustrator: pemegang card, atau dijadwalkan untuknya hari ini / nanti
 const milik = (k, userId, hari = hariIniWib()) => k.illustratorId === userId || (k.jadwal ?? []).some(j => j.userId === userId && j.tanggal >= hari)
 
+// Notifikasi HP/laptop (23 Des 2026). ke = 'pengelola' (Koordinator/Secondline/Admin Market studio) atau daftar userId. Tidak menunggu, tidak melempar.
+function pushKartu(k, ke, judul, isi, kecuali = null) {
+  ;(async () => {
+    const ids = ke === 'pengelola' ? await pengelolaStudio(k.studioId) : ke
+    await kirimPush(ids.filter(x => x && x !== kecuali), { judul, isi, url: `/?kartu=${k.id}`, tag: `kartu-${k.id}` })
+  })().catch(() => {})
+}
+const PUSH_AKSI = { kirim: ['pengelola', 'Hasil dikirim, perlu dicek'], kirimRevisi: ['pengelola', 'Hasil revisi dikirim, perlu dicek'], approve: ['ilus', 'Di-approve'], revisi: ['ilus', 'Perlu revisi'] }
 async function catat(kartuId, teksRiwayat, olehNama, jenis = null, olehId = null) { await prisma.kartuRiwayat.create({ data: { kartuId, teks: teksRiwayat.slice(0, 300), olehNama, jenis, olehId } }) }
 
 // Samakan progres order Daily Sheet dengan tahap card (bila card terhubung order)
@@ -147,6 +157,7 @@ export const tambah = wrap(async (req, res) => {
   const k = await prisma.kartuKerja.create({ data: { ...v.data, studioId, tahap, illustratorId, dibuatOleh: nama,
     cek: { create: cekTeks.map((t, i) => ({ teks: t, tahap: tahapCek, urutan: i })) } } })
   await catat(k.id, 'Card dibuat', nama, 'BARU', req.user.id)
+  if (illustratorId) pushKartu(k, [illustratorId], 'Card baru untukmu', k.judul, req.user.id)
   return res.status(201).json({ success: true, data: { id: k.id } })
 })
 
@@ -177,6 +188,7 @@ export const ubah = wrap(async (req, res) => {
   const briefBerubah = ['briefDetail', 'briefSize', 'briefSource', 'briefTalent', 'deadline'].some(x => d[x] !== undefined && String(d[x] ?? '') !== String(k[x] ?? ''))
   if (briefBerubah) d.briefDiubahPada = new Date()
   await prisma.kartuKerja.update({ where: { id: k.id }, data: d })
+  if (d.illustratorId && d.illustratorId !== k.illustratorId) pushKartu(k, [d.illustratorId], 'Card baru untukmu', d.judul ?? k.judul, req.user.id)
   await catat(k.id, req.body.perluDicek === false ? 'Order dicek admin' : briefBerubah ? 'Brief diubah' : 'Card diubah', await namaSaya(req), briefBerubah ? 'BRIEF' : d.illustratorId !== undefined && d.illustratorId !== k.illustratorId ? 'BARU' : null, req.user.id)
   return res.json({ success: true })
 })
@@ -198,6 +210,8 @@ export const aksi = wrap(async (req, res) => {
   const ubahTahap = async (tahap, tahapKerja, pesan, tambahan = {}, balas = {}) => {
     await prisma.kartuKerja.update({ where: { id: k.id }, data: { tahap, tahapKerja, ...tambahan } })
     await sinkronOrder(k, tahap); await catat(k.id, pesan, nama, JENIS_AKSI[req.body?.aksi] ?? null, req.user.id)
+    const pa = PUSH_AKSI[req.body?.aksi]
+    if (pa) pushKartu(k, pa[0] === 'ilus' ? [k.illustratorId] : 'pengelola', pa[1], `${k.judul}: ${pesan}`, req.user.id)
     return res.json({ success: true, data: { tahap, ...balas } })
   }
   const adaHasil = (where) => prisma.kartuLampiran.count({ where: { kartuId: k.id, jenis: 'HASIL', berkas: { not: null }, ...where } })
@@ -338,6 +352,7 @@ export async function kartuDariOrder(order, { talentIds = [], olehNama = null } 
       akunNama: ph ? null : akun?.namaAkun ?? null, pelemparNama: order.pelemparNama ?? null, tahap, illustratorId: talentIds[0] ?? null,
       deadline: order.deadline ?? null, briefDetail: order.catatan ?? null, dibuatOleh: olehNama, selesaiPada: tahap === 'DONE' ? new Date() : null } })
     await catat(k.id, 'Card dibuat dari Daily Sheet', olehNama, 'BARU', null)
+    if (k.illustratorId) pushKartu(k, [k.illustratorId], 'Card baru untukmu', k.judul)
   } catch (e) { console.error('[workspace] kartuDariOrder', e?.message) }
 }
 
@@ -492,7 +507,13 @@ export const simpanTimeline = wrap(async (req, res) => {
   const nama = await namaSaya(req)
   const kunci = (x) => `${x.kartuId}|${x.userId}|${x.target ?? ''}`
   const lamaSet = new Set(lama.map(kunci))
-  for (const b of baris.filter(x => !lamaSet.has(kunci(x)))) await catat(b.kartuId, `Timeline ${tanggal}: ${tim.get(b.userId)}${b.target ? ` · ${b.target}` : ''}`, nama, 'JADWAL', req.user.id)
+  const barisBaru = baris.filter(x => !lamaSet.has(kunci(x)))
+  if (tanggal >= hariIniWib()) { // kabari illustrator yang dapat jadwal baru
+    const judul = new Map((await prisma.kartuKerja.findMany({ where: { id: { in: barisBaru.map(x => x.kartuId) } }, select: { id: true, judul: true } })).map(x => [x.id, x.judul]))
+    const per = new Map(); for (const b of barisBaru) { if (b.userId === req.user.id) continue; if (!per.has(b.userId)) per.set(b.userId, []); per.get(b.userId).push(b) }
+    for (const [uid, l] of per) kirimPush([uid], { judul: `Jadwal kerja ${tanggal}`, isi: l.map(b => `${judul.get(b.kartuId) ?? 'Card'}${b.target ? ` (${b.target})` : ''}`).join(', ').slice(0, 240), url: '/', tag: `jadwal-${tanggal}` })
+  }
+  for (const b of barisBaru) await catat(b.kartuId, `Timeline ${tanggal}: ${tim.get(b.userId)}${b.target ? ` · ${b.target}` : ''}`, nama, 'JADWAL', req.user.id)
   return res.json({ success: true, data: { jumlah: baris.length } })
 })
 // POST /api/circle/ws/timeline/salin { studioId, tanggal } — salin jadwal kemarin untuk card yang belum selesai
@@ -599,6 +620,7 @@ export const kirimFormPublik = wrap(async (req, res) => {
     ] },
   } })
   await catat(k.id, `Order masuk dari Form PH (${studio}${b.circle ? ' · ' + teks(b.circle, 120) : ''})`, `${pic} (form)`, 'BARU', null)
+  pushKartu(k, 'pengelola', 'Order PH baru', `${studio}: ${jenis ?? 'Order baru'}`)
   return res.status(201).json({ success: true, data: { kodePantau } })
 })
 // GET /api/circle/ws/publik/pantau/:kode — status untuk studio pelempar (tanpa notes internal & revisi)
