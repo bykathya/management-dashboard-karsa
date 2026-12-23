@@ -67,6 +67,12 @@ function pushKartu(k, ke, judul, isi, kecuali = null) {
 const PUSH_AKSI = { kirim: ['pengelola', 'Hasil dikirim, perlu dicek'], kirimRevisi: ['pengelola', 'Hasil revisi dikirim, perlu dicek'], approve: ['ilus', 'Di-approve'], revisi: ['ilus', 'Perlu revisi'] }
 // Geser manual: ke Tunggu approval = kabari pengelola; ke tahap lain = kabari illustrator
 const pushPindah = (t) => t === 'TUNGGU' ? ['pengelola', 'Card menunggu approval'] : t === 'REVISI' ? ['ilus', 'Perlu revisi'] : ['ilus', 'Card dipindah']
+// Cover card (23 Des 2026): cover pilihan admin → gambar hasil terbaru → gambar moodboard pertama
+const LAMPIRAN_COVER = { berkas: { not: null }, OR: [{ cover: true }, { jenis: { in: ['HASIL', 'MOODBOARD'] } }] }
+function pilihCover(l = []) {
+  const ada = l.filter(x => x.berkas)
+  return (ada.find(x => x.cover) ?? ada.find(x => x.jenis === 'HASIL') ?? [...ada].filter(x => x.jenis === 'MOODBOARD').sort((a, b) => (a.urutan ?? 0) - (b.urutan ?? 0))[0])?.id ?? null
+}
 async function catat(kartuId, teksRiwayat, olehNama, jenis = null, olehId = null) { await prisma.kartuRiwayat.create({ data: { kartuId, teks: teksRiwayat.slice(0, 300), olehNama, jenis, olehId } }) }
 
 // Samakan progres order Daily Sheet dengan tahap card (bila card terhubung order)
@@ -95,7 +101,7 @@ const ringkas = (k, tim) => {
     id: k.id, judul: k.judul, jenis: k.jenis, akunNama: k.akunNama, pelemparNama: k.pelemparNama, tahap: k.tahap, tahapKerja: k.tahapKerja,
     illustratorId: k.illustratorId, illustrator: tim.get(k.illustratorId) ?? null, deadline: k.deadline, perluDicek: k.perluDicek, briefDiubahPada: k.briefDiubahPada,
     cek: [dasar.filter(c => c.selesai).length, dasar.length], revisiAktif: revAktif ? { ke: revAktif.ke, tahap: revAktif.tahap } : null,
-    revisiSelesai: k.revisi.filter(r => r.status === 'SELESAI').length, lampiran: k._count?.lampiran ?? 0, cover: (k.lampiran ?? []).find(l => l.cover && l.berkas)?.id ?? null, orderId: k.orderId, catatanImpor: k.catatanImpor,
+    revisiSelesai: k.revisi.filter(r => r.status === 'SELESAI').length, lampiran: k._count?.lampiran ?? 0, cover: pilihCover(k.lampiran), orderId: k.orderId, catatanImpor: k.catatanImpor,
     jadwal: k.jadwal.map(j => ({ tanggal: j.tanggal, userId: j.userId, nama: tim.get(j.userId) ?? null, target: j.target })), selesaiPada: k.selesaiPada, urutan: k.urutan, diubah: k.updatedAt,
   }
 }
@@ -106,7 +112,7 @@ export const papan = wrap(async (req, res) => {
   const a = await akses(req, res, studioId); if (!a) return
   await arsipkan(studioId)
   const [kartu, timMap, akun] = await Promise.all([
-    prisma.kartuKerja.findMany({ where: { studioId, arsipPada: null }, orderBy: [{ urutan: 'asc' }, { createdAt: 'desc' }], include: { cek: true, revisi: true, jadwal: true, lampiran: { where: { cover: true, berkas: { not: null } }, select: { id: true, cover: true, berkas: true } }, _count: { select: { lampiran: true } } } }),
+    prisma.kartuKerja.findMany({ where: { studioId, arsipPada: null }, orderBy: [{ urutan: 'asc' }, { createdAt: 'desc' }], include: { cek: true, revisi: true, jadwal: true, lampiran: { where: LAMPIRAN_COVER, orderBy: { createdAt: 'desc' }, select: { id: true, cover: true, berkas: true, jenis: true, urutan: true } }, _count: { select: { lampiran: true } } } }),
     anggotaStudio(studioId),
     prisma.akunProduksi.findMany({ where: { studioId, NOT: { namaAkun: 'Order Internal' } }, select: { namaAkun: true }, orderBy: { namaAkun: 'asc' } }),
   ])
@@ -574,11 +580,11 @@ export const arsip = wrap(async (req, res) => {
   const halaman = Math.max(1, Number(req.query.halaman) || 1), per = 48
   const [total, kartu, timMap] = await Promise.all([
     prisma.kartuKerja.count({ where }),
-    prisma.kartuKerja.findMany({ where, orderBy: { selesaiPada: 'desc' }, skip: (halaman - 1) * per, take: per, include: { lampiran: { where: { cover: true, berkas: { not: null } }, select: { id: true, cover: true, berkas: true } }, revisi: { select: { id: true } }, _count: { select: { lampiran: true } } } }),
+    prisma.kartuKerja.findMany({ where, orderBy: { selesaiPada: 'desc' }, skip: (halaman - 1) * per, take: per, include: { lampiran: { where: LAMPIRAN_COVER, orderBy: { createdAt: 'desc' }, select: { id: true, cover: true, berkas: true, jenis: true, urutan: true } }, revisi: { select: { id: true } }, _count: { select: { lampiran: true } } } }),
     anggotaStudio(studioId),
   ])
   return res.json({ success: true, data: { total, halaman, per, jenis: kelompok.map(g => ({ jenis: g.jenis, jumlah: g._count._all })).sort((x, y) => y.jumlah - x.jumlah),
-    kartu: kartu.map(k => ({ id: k.id, judul: k.judul, jenis: k.jenis, akunNama: k.akunNama, pelemparNama: k.pelemparNama, illustrator: timMap.get(k.illustratorId) ?? null, selesaiPada: k.selesaiPada, revisi: k.revisi.length, lampiran: k._count.lampiran, cover: k.lampiran[0]?.id ?? null, driveUrl: k.driveUrl, trelloUrl: k.trelloUrl })) } })
+    kartu: kartu.map(k => ({ id: k.id, judul: k.judul, jenis: k.jenis, akunNama: k.akunNama, pelemparNama: k.pelemparNama, illustrator: timMap.get(k.illustratorId) ?? null, selesaiPada: k.selesaiPada, revisi: k.revisi.length, lampiran: k._count.lampiran, cover: pilihCover(k.lampiran), driveUrl: k.driveUrl, trelloUrl: k.trelloUrl })) } })
 })
 
 // FORM ORDER PH (link publik, satu per studio) & PANTAU STATUS
