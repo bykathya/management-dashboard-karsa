@@ -38,6 +38,7 @@ Setiap card berjalan lewat tahap SK (Sketch), LA (Line Art), BS (Base Color), da
 **Isi card untuk admin**
 
 - **Edit brief** untuk mengubah detail, harga PH, link Drive, atau menautkan order Daily Sheet.
+- **⬆ Brief PDF** untuk brief yang dikirim client dalam bentuk PDF. Teksnya otomatis masuk Detail brief dan gambar di dalamnya masuk Moodboard. Cek lagi hasilnya lewat Edit brief.
 - **Notes tambahan** untuk catatan baru tanpa mengubah brief.
 - **Moodboard** untuk gambar referensi dari client. Warna bisa diambil langsung dari gambar.
 - **Attachments** untuk lampiran. Kalau lebih dari 10, hanya 4 yang tampil dan sisanya dilipat.
@@ -81,7 +82,8 @@ Order PH dari studio lain masuk lewat satu link form. Link ini bisa diisi siapa 
 **Yang diisi studio pelempar**
 
 - Nama circle dan studio, nama PIC, dan kontak WhatsApp atau Discord.
-- Jenis pekerjaan, deadline, detail brief, dan size artboard.
+- Jenis pekerjaan, deadline, dan size artboard.
+- Detail brief, atau cukup lampirkan **Brief (PDF)**. Isi PDF otomatis diurai ke Detail brief dan Moodboard.
 - **Harga (Rp)**, wajib diisi. Harga hanya terlihat oleh koordinator dan admin, illustrator tidak bisa melihatnya.
 - Gambar referensi (maksimal 6), source file seperti PSD (maksimal 500 MB), dan link referensi tambahan.
 

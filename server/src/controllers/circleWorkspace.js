@@ -13,6 +13,7 @@ import { fileURLToPath } from 'url'
 import { kartuKerjaDir, sumberDir } from '../middleware/upload.js'
 import { randomBytes, createHmac, timingSafeEqual } from 'crypto'
 import { kirimPush } from '../utils/webPush.js'
+import { uraiPdf } from '../utils/uraiPdf.js'
 import { pengelolaStudio } from '../utils/pengingatDb.js'
 
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
@@ -612,12 +613,13 @@ export const formPublik = wrap(async (req, res) => {
 })
 // POST /api/circle/ws/publik/form/:kode (multipart: circle, studio, pic, kontak, jenis, brief, size, deadline, linkRef, gambar[])
 export const kirimFormPublik = wrap(async (req, res) => {
-  const gambarForm = req.files?.gambar ?? [], sumberForm = req.files?.sumber ?? [], files = [...gambarForm, ...sumberForm]
+  const gambarForm = req.files?.gambar ?? [], sumberForm = req.files?.sumber ?? [], briefForm = req.files?.briefPdf ?? [], files = [...gambarForm, ...sumberForm, ...briefForm]
   if (gambarForm.some(f => f.size > 5 * 1024 * 1024)) { await buangBerkas(files); return gagal(res, 422, 'Gambar referensi maksimal 5 MB per gambar') }
+  if (briefForm.some(f => f.size > 20 * 1024 * 1024)) { await buangBerkas(files); return gagal(res, 422, 'PDF brief maksimal 20 MB') }
   const st = await studioDariKode(req.params.kode); if (!st) { await buangBerkas(files); return gagal(res, 404, 'Link form tidak berlaku. Minta link terbaru ke admin studio.') }
   const b = req.body ?? {}
   const studio = teks(b.studio, 120), pic = teks(b.pic, 120), kontak = teks(b.kontak, 160), brief = teks(b.brief, 6000), jenis = teks(b.jenis, 80)
-  if (!studio || !pic || !kontak || !brief) { await buangBerkas(files); return gagal(res, 422, 'Isi nama studio, nama PIC, kontak, dan detail brief') }
+  if (!studio || !pic || !kontak || (!brief && !briefForm.length)) { await buangBerkas(files); return gagal(res, 422, 'Isi nama studio, nama PIC, kontak, dan detail brief (atau lampirkan PDF brief)') }
   const hargaPh = hargaSah(b.harga)
   if (!hargaPh) { await buangBerkas(files); return gagal(res, 422, 'Isi harga order (Rupiah)') }
   const deadline = tanggalSah(b.deadline)
@@ -629,10 +631,12 @@ export const kirimFormPublik = wrap(async (req, res) => {
     lampiran: { create: [
       ...gambarForm.map((f, i) => ({ nama: String(f.originalname ?? 'referensi').slice(0, 200), berkas: f.filename, mime: f.mimetype, ukuran: f.size, jenis: 'MOODBOARD', urutan: i, olehNama: `${pic} (form)` })),
       ...sumberForm.map(f => ({ nama: String(f.originalname ?? 'source').slice(0, 200), berkas: f.filename, mime: f.mimetype, ukuran: f.size, jenis: 'SUMBER', olehNama: `${pic} (form)` })),
+      ...briefForm.map(f => ({ nama: String(f.originalname ?? 'brief.pdf').slice(0, 200), berkas: f.filename, mime: 'application/pdf', ukuran: f.size, jenis: 'BRIEF', olehNama: `${pic} (form)` })),
       ...linkRef.map(u => ({ nama: u.slice(0, 200), url: u, jenis: 'LAMPIRAN', olehNama: `${pic} (form)` })),
     ] },
   } })
   await catat(k.id, `Order masuk dari Form PH (${studio}${b.circle ? ' · ' + teks(b.circle, 120) : ''})`, `${pic} (form)`, 'BARU', null)
+  if (briefForm[0]) await terapkanPdf(k, briefForm[0].path, `${pic} (PDF brief)`)
   pushKartu(k, 'pengelola', 'Order PH baru', `${studio}: ${jenis ?? 'Order baru'}`)
   return res.status(201).json({ success: true, data: { kodePantau } })
 })
@@ -801,3 +805,34 @@ export async function bersihkanSumber() {
   }
   return daftar.length
 }
+
+// ── BRIEF PDF (23 Des 2026): teks PDF masuk Detail brief, gambar di dalamnya masuk moodboard. PDF asli tetap tersimpan (jenis BRIEF).
+async function terapkanPdf(k, filePdf, olehNama) {
+  const h = await uraiPdf(filePdf, kartuKerjaDir).catch(() => ({ dukung: false, teks: '', size: null, gambar: [] }))
+  const sekarang = await prisma.kartuKerja.findUnique({ where: { id: k.id }, select: { briefDetail: true, briefSize: true } })
+  const d = {}
+  if (h.teks) {
+    const blok = `Isi PDF brief (diambil otomatis, cek lagi):\n${h.teks}`
+    d.briefDetail = (sekarang?.briefDetail ? `${sekarang.briefDetail}\n\n${blok}` : blok).slice(0, 6000)
+    d.briefDiubahPada = new Date()
+  }
+  if (h.size && !sekarang?.briefSize) d.briefSize = h.size
+  if (Object.keys(d).length) await prisma.kartuKerja.update({ where: { id: k.id }, data: d })
+  const awal = await prisma.kartuLampiran.count({ where: { kartuId: k.id, jenis: 'MOODBOARD' } })
+  for (const [i, g] of h.gambar.entries()) await prisma.kartuLampiran.create({ data: { kartuId: k.id, nama: `Referensi dari PDF ${i + 1}`, berkas: g.berkas, mime: 'image/png', ukuran: g.ukuran, jenis: 'MOODBOARD', urutan: awal + i, olehNama } })
+  await catat(k.id, !h.dukung ? 'PDF brief disimpan (server belum bisa mengurai PDF)' : `PDF brief diurai: ${h.teks ? 'teks masuk Detail brief' : 'tanpa teks'}, ${h.gambar.length} gambar masuk moodboard`, olehNama)
+  return h
+}
+// POST /api/circle/ws/kartu/:id/brief-pdf (multipart: berkas) — admin/koordinator
+export const unggahBriefPdf = wrap(async (req, res) => {
+  const f = req.file
+  const k = await prisma.kartuKerja.findUnique({ where: { id: req.params.id }, include: { jadwal: true } })
+  if (!k) { await buangBerkas([f]); return gagal(res, 404, 'Card tidak ditemukan') }
+  const a = await akses(req, res, k.studioId); if (!a) { await buangBerkas([f]); return }
+  if (!a.kelola) { await buangBerkas([f]); return gagal(res, 403, 'Hanya admin dan koordinator yang bisa mengunggah brief') }
+  if (!f) return gagal(res, 422, 'Pilih file PDF dulu')
+  const nama = await namaSaya(req)
+  await prisma.kartuLampiran.create({ data: { kartuId: k.id, nama: String(f.originalname ?? 'brief.pdf').slice(0, 200), berkas: f.filename, mime: 'application/pdf', ukuran: f.size, jenis: 'BRIEF', olehId: req.user.id, olehNama: nama } })
+  const h = await terapkanPdf(k, f.path, nama)
+  return res.status(201).json({ success: true, data: { dukung: h.dukung, adaTeks: !!h.teks, gambar: h.gambar.length } })
+})
