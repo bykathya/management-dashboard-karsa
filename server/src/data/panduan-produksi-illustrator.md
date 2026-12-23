@@ -15,7 +15,7 @@ Workspace adalah papan berisi semua card pekerjaan studio, mirip Trello.
 
 Card yang jadi giliranmu dan card yang dijadwalkan untukmu hari ini ada di sini.
 
-1. Klik card untuk membuka detailnya. Baca brief, notes tambahan, dan moodboard dari client.
+1. Klik card untuk membuka detailnya. Baca brief, notes tambahan, dan moodboard dari client. Kalau ada tombol **📄 Buka brief PDF**, baca juga PDF aslinya.
 2. Kerjakan sesuai tahapnya: SK (Sketch), LA (Line Art), BS (Base Color), atau RD (Rendering).
 3. Centang semua checklist di tahap itu.
 4. Unggah gambar hasil. Format JPG, PNG, atau WebP, maksimal 5 MB per gambar.
