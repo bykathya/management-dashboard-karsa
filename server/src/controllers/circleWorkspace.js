@@ -98,8 +98,13 @@ async function arsipkan(studioId) {
 
 // Approve terakhir dalam 24 jam (untuk kolom Timeline Done di Tugas illustrator)
 const approveTerakhir = (k) => {
+  // Hanya approve atas hasil yang DIKIRIM di hari yang sama (WIB). Approve pagi atas kiriman kemarin tidak dihitung,
+  // supaya card yang baru dijadwalkan hari ini untuk tahap berikutnya tidak langsung masuk Timeline Done.
   const batas = Date.now() - 24 * 3600000
-  const r = (k.riwayat ?? []).filter(x => x.jenis === 'APPROVE' && new Date(x.createdAt).getTime() >= batas).sort((x, y) => new Date(y.createdAt) - new Date(x.createdAt))[0]
+  const tgl = (d) => new Date(new Date(d).getTime() + 7 * 3600000).toISOString().slice(0, 10)
+  const rw = (k.riwayat ?? []).slice().sort((x, y) => new Date(y.createdAt) - new Date(x.createdAt))
+  const r = rw.find(x => x.jenis === 'APPROVE' && new Date(x.createdAt).getTime() >= batas
+    && rw.some(y => y.jenis === 'KIRIM' && new Date(y.createdAt) < new Date(x.createdAt) && tgl(y.createdAt) === tgl(x.createdAt)))
   return r ? r.createdAt : null
 }
 
@@ -123,7 +128,7 @@ export const papan = wrap(async (req, res) => {
   const a = await akses(req, res, studioId); if (!a) return
   await arsipkan(studioId)
   const [kartu, timMap, akun] = await Promise.all([
-    prisma.kartuKerja.findMany({ where: { studioId, arsipPada: null }, orderBy: [{ urutan: 'asc' }, { createdAt: 'desc' }], include: { cek: true, revisi: true, jadwal: true, riwayat: { where: { jenis: 'APPROVE', createdAt: { gte: new Date(Date.now() - 24 * 3600000) } }, select: { jenis: true, createdAt: true } }, lampiran: { where: LAMPIRAN_COVER, orderBy: { createdAt: 'desc' }, select: { id: true, cover: true, berkas: true, jenis: true, urutan: true } }, _count: { select: { lampiran: true } } } }),
+    prisma.kartuKerja.findMany({ where: { studioId, arsipPada: null }, orderBy: [{ urutan: 'asc' }, { createdAt: 'desc' }], include: { cek: true, revisi: true, jadwal: true, riwayat: { where: { jenis: { in: ['APPROVE', 'KIRIM'] }, createdAt: { gte: new Date(Date.now() - 48 * 3600000) } }, select: { jenis: true, createdAt: true } }, lampiran: { where: LAMPIRAN_COVER, orderBy: { createdAt: 'desc' }, select: { id: true, cover: true, berkas: true, jenis: true, urutan: true } }, _count: { select: { lampiran: true } } } }),
     anggotaStudio(studioId),
     prisma.akunProduksi.findMany({ where: { studioId, NOT: { namaAkun: 'Order Internal' } }, select: { namaAkun: true }, orderBy: { namaAkun: 'asc' } }),
   ])
