@@ -449,6 +449,8 @@ export const unggah = wrap(async (req, res) => {
   if (!k) { await buangBerkas(files); return gagal(res, 404, 'Card tidak ditemukan') }
   const a = await akses(req, res, k.studioId); if (!a) { await buangBerkas(files); return }
   if (!files.length) return gagal(res, 422, 'Pilih gambar dulu')
+  // 24 Des 2026: file 0 byte (mis. file iCloud yang belum terunduh di iPad) ditolak supaya tidak jadi gambar rusak
+  if (files.some(f => !f.size)) { await buangBerkas(files); return gagal(res, 422, 'Ada file yang kosong. Kalau file dari iCloud, simpan dulu ke iPad lalu pilih ulang.') }
   const jenis = JENIS_GAMBAR.includes(req.body?.jenis) ? req.body.jenis : 'LAMPIRAN'
   const pemilik = milik(k, req.user.id) && !a.lihatSaja
   if (jenis === 'HASIL' ? !(a.kelola || pemilik) : !a.kelola) { await buangBerkas(files); return gagal(res, 403, jenis === 'HASIL' ? 'Card ini bukan tugasmu' : 'Hanya admin dan koordinator yang bisa mengunggah gambar ini') }
