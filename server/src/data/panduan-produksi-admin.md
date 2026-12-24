@@ -46,7 +46,7 @@ Setiap card berjalan lewat tahap SK (Sketch), LA (Line Art), BS (Base Color), da
 
 ## Tugas illustrator
 
-Halaman ini berisi card yang sedang menjadi giliran setiap illustrator. Card yang dijadwalkan untuknya hari ini juga muncul di sini.
+Halaman ini hanya berisi card dari **Timeline hari ini** untuk tiap illustrator. Semua card lain ada di Workspace. Kalau Timeline hari ini belum diatur, halaman ini kosong.
 
 - Koordinator dan admin melihat tab per illustrator, misalnya Olla dan Nabila, lengkap dengan jumlah tugasnya.
 - Illustrator hanya melihat tugasnya sendiri.
