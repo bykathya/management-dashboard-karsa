@@ -132,8 +132,7 @@ export const papan = wrap(async (req, res) => {
 // GET /api/circle/ws/kartu/:id
 export const detail = wrap(async (req, res) => {
   const [k0, a] = await kartuDanAkses(req, res, req.params.id); if (!k0) return
-  // Card lama tanpa checklist umum mendapat checklist standar (sekali, saat pertama dibuka)
-  if (!k0.arsipPada && !(await prisma.kartuCek.count({ where: { kartuId: k0.id, NOT: { tahap: { startsWith: 'REV:' } } } }))) await prisma.kartuCek.createMany({ data: CEK_STANDAR.map((teks, urutan) => ({ kartuId: k0.id, teks, tahap: null, urutan })) })
+  // Card lama tanpa checklist diisi sekali lewat skrip server/scripts/cek-standar.sql (bukan saat dibuka: bisa dobel karena dibuka beberapa kali bersamaan)
   const k = await prisma.kartuKerja.findUnique({ where: { id: k0.id }, include: {
     cek: { orderBy: [{ urutan: 'asc' }] }, notes: { orderBy: { createdAt: 'desc' } }, revisi: { orderBy: { createdAt: 'desc' } }, jadwal: { orderBy: { tanggal: 'asc' } },
     riwayat: { orderBy: { createdAt: 'desc' }, take: 40 }, lampiran: { orderBy: [{ urutan: 'asc' }, { createdAt: 'desc' }], select: { id: true, nama: true, url: true, jenis: true, catatan: true, cover: true, revisiId: true, tahap: true, olehNama: true, olehId: true, createdAt: true, berkas: true, urutan: true } }, _count: { select: { lampiran: true } } } })
