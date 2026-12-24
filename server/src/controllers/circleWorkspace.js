@@ -74,6 +74,9 @@ function pilihCover(l = []) {
   const ada = l.filter(x => x.berkas)
   return (ada.find(x => x.cover) ?? ada.find(x => x.jenis === 'HASIL') ?? [...ada].filter(x => x.jenis === 'MOODBOARD').sort((a, b) => (a.urutan ?? 0) - (b.urutan ?? 0))[0])?.id ?? null
 }
+// Checklist standar semua card, PH maupun order market (24 Des 2026, keputusan Kepala Circle). Tanpa poin khusus per tahap.
+export const CEK_STANDAR = ['SKETCH', 'REVISION SKETCH', 'FINISHING', 'DELIVERED', 'APPROVE', 'KESESUAIAN BRIEF', 'KERAPIAN SK / LA', 'PEMILIHAN WARNA SESUAI TEMA', 'RENDERING SESUAI ART STYLE']
+const cekStandar = () => ({ create: CEK_STANDAR.map((teks, urutan) => ({ teks, tahap: null, urutan })) })
 async function catat(kartuId, teksRiwayat, olehNama, jenis = null, olehId = null) { await prisma.kartuRiwayat.create({ data: { kartuId, teks: teksRiwayat.slice(0, 300), olehNama, jenis, olehId } }) }
 
 // Samakan progres order Daily Sheet dengan tahap card (bila card terhubung order)
@@ -97,7 +100,7 @@ const ringkas = (k, tim) => {
   const revAktif = k.revisi.find(r => r.status !== 'SELESAI')
   const kunci = k.tahap === 'REVISI' && revAktif ? 'REV:' + revAktif.id : (k.tahapKerja ?? k.tahap)
   const cekTahap = k.cek.filter(c => c.tahap === kunci)
-  const dasar = cekTahap.length || kunci.startsWith('REV:') ? cekTahap : k.cek.filter(c => !String(c.tahap ?? '').startsWith('REV:'))
+  const dasar = kunci.startsWith('REV:') ? cekTahap : k.cek.filter(c => !String(c.tahap ?? '').startsWith('REV:'))
   return {
     id: k.id, judul: k.judul, jenis: k.jenis, akunNama: k.akunNama, pelemparNama: k.pelemparNama, tahap: k.tahap, tahapKerja: k.tahapKerja,
     illustratorId: k.illustratorId, illustratorLain: k.illustratorLain ?? [], illustrator: semuaIlus(k).map(u => tim.get(u)).filter(Boolean).join(' & ') || null, deadline: k.deadline, perluDicek: k.perluDicek, briefDiubahPada: k.briefDiubahPada,
@@ -129,6 +132,8 @@ export const papan = wrap(async (req, res) => {
 // GET /api/circle/ws/kartu/:id
 export const detail = wrap(async (req, res) => {
   const [k0, a] = await kartuDanAkses(req, res, req.params.id); if (!k0) return
+  // Card lama tanpa checklist umum mendapat checklist standar (sekali, saat pertama dibuka)
+  if (!k0.arsipPada && !(await prisma.kartuCek.count({ where: { kartuId: k0.id, NOT: { tahap: { startsWith: 'REV:' } } } }))) await prisma.kartuCek.createMany({ data: CEK_STANDAR.map((teks, urutan) => ({ kartuId: k0.id, teks, tahap: null, urutan })) })
   const k = await prisma.kartuKerja.findUnique({ where: { id: k0.id }, include: {
     cek: { orderBy: [{ urutan: 'asc' }] }, notes: { orderBy: { createdAt: 'desc' } }, revisi: { orderBy: { createdAt: 'desc' } }, jadwal: { orderBy: { tanggal: 'asc' } },
     riwayat: { orderBy: { createdAt: 'desc' }, take: 40 }, lampiran: { orderBy: [{ urutan: 'asc' }, { createdAt: 'desc' }], select: { id: true, nama: true, url: true, jenis: true, catatan: true, cover: true, revisiId: true, tahap: true, olehNama: true, olehId: true, createdAt: true, berkas: true, urutan: true } }, _count: { select: { lampiran: true } } } })
@@ -172,10 +177,9 @@ export const tambah = wrap(async (req, res) => {
   const illustratorId = req.body.illustratorId && tim.has(req.body.illustratorId) ? req.body.illustratorId : null
   const illustratorLain = ilusLain(req.body.illustratorLain, tim, illustratorId)
   const cekTeks = (Array.isArray(req.body.cek) ? req.body.cek : []).map(x => teks(x, 200)).filter(Boolean).slice(0, 40)
-  const tahapCek = tahap === 'TODO' ? 'SKETCH' : tahap
   const nama = await namaSaya(req)
   const k = await prisma.kartuKerja.create({ data: { ...v.data, studioId, tahap, illustratorId, illustratorLain, dibuatOleh: nama,
-    cek: { create: cekTeks.map((t, i) => ({ teks: t, tahap: tahapCek, urutan: i })) } } })
+    cek: cekTeks.length ? { create: cekTeks.map((t, i) => ({ teks: t, tahap: null, urutan: i })) } : cekStandar() } })
   await catat(k.id, 'Card dibuat', nama, 'BARU', req.user.id)
   pushKartu(k, 'semua', 'Card baru', k.judul, req.user.id)
   return res.status(201).json({ success: true, data: { id: k.id } })
@@ -250,9 +254,7 @@ export const aksi = wrap(async (req, res) => {
     case 'kirim': { // illustrator kirim hasil tahap ke admin
       if (!pemilik && !a.kelola) return gagal(res, 403, 'Card ini bukan tugasmu')
       if (!TAHAP_KERJA.includes(k.tahap)) return gagal(res, 409, 'Card tidak sedang di tahap kerja')
-      const cek = await cekTahap(k.tahap)
-      const kurang = cek.filter(c => !c.selesai).length
-      if (kurang) return gagal(res, 422, `Centang ${kurang} poin checklist lagi sebelum kirim`)
+      // 24 Des 2026: checklist standar mencakup seluruh proses, jadi kirim tidak menunggu checklist; cukup gambar hasil
       if (!(await adaHasil({ tahap: k.tahap, revisiId: null }))) return gagal(res, 422, `Unggah minimal 1 gambar hasil ${NAMA_TAHAP[k.tahap]} dulu`)
       const drive = tautanSah(req.body.driveUrl)
       if (req.body.driveUrl && !drive) return gagal(res, 422, 'Link Drive harus diawali http:// atau https://')
@@ -314,7 +316,7 @@ export const tambahCek = wrap(async (req, res) => {
   const [k, a] = await kartuDanAkses(req, res, req.params.id); if (!k) return
   if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa menambah checklist')
   const t = teks(req.body?.teks, 200); if (!t) return gagal(res, 422, 'Isi checklist kosong')
-  const tahap = TAHAP_KERJA.includes(req.body.tahap) ? req.body.tahap : (TAHAP_KERJA.includes(k.tahap) ? k.tahap : 'SKETCH')
+  const tahap = String(req.body.tahap ?? '').startsWith('REV:') ? String(req.body.tahap).slice(0, 60) : null // checklist umum (24 Des 2026)
   const urutan = await prisma.kartuCek.count({ where: { kartuId: k.id, tahap } })
   const c = await prisma.kartuCek.create({ data: { kartuId: k.id, tahap, teks: t, urutan } })
   return res.status(201).json({ success: true, data: { id: c.id } })
@@ -375,7 +377,7 @@ export async function kartuDariOrder(order, { talentIds = [], olehNama = null } 
     const k = await prisma.kartuKerja.create({ data: {
       studioId: order.studioId, orderId: order.id, judul: `${order.klien}${ph ? ' (PH)' : ''} - ${order.kategori ?? order.judul}`.slice(0, 200), jenis: order.kategori ?? null,
       akunNama: ph ? null : akun?.namaAkun ?? null, pelemparNama: order.pelemparNama ?? null, tahap, illustratorId: talentIds[0] ?? null, illustratorLain: talentIds.slice(1, 6),
-      deadline: order.deadline ?? null, briefDetail: order.catatan ?? null, dibuatOleh: olehNama, selesaiPada: tahap === 'DONE' ? new Date() : null } })
+      deadline: order.deadline ?? null, briefDetail: order.catatan ?? null, dibuatOleh: olehNama, selesaiPada: tahap === 'DONE' ? new Date() : null, cek: cekStandar() } })
     await catat(k.id, 'Card dibuat dari Daily Sheet', olehNama, 'BARU', null)
     pushKartu(k, 'semua', 'Card baru dari Daily Sheet', k.judul)
   } catch (e) { console.error('[workspace] kartuDariOrder', e?.message) }
@@ -648,7 +650,7 @@ export const kirimFormPublik = wrap(async (req, res) => {
   const kodePantau = kodeAcak()
   const k = await prisma.kartuKerja.create({ data: {
     studioId: st.id, judul: `${studio} (PH) - ${jenis ?? 'Order baru'}`.slice(0, 200), jenis, pelemparNama: studio, pelemparCircle: teks(b.circle, 120), picNama: pic, picKontak: kontak, hargaPh,
-    briefDetail: brief, briefSize: teks(b.size, 200), deadline: deadline ? new Date(deadline + 'T00:00:00.000Z') : null, perluDicek: true, kodePantau, dibuatOleh: `${pic} (form)`,
+    briefDetail: brief, briefSize: teks(b.size, 200), deadline: deadline ? new Date(deadline + 'T00:00:00.000Z') : null, perluDicek: true, kodePantau, cek: cekStandar(), dibuatOleh: `${pic} (form)`,
     lampiran: { create: [
       ...gambarForm.map((f, i) => ({ nama: String(f.originalname ?? 'referensi').slice(0, 200), berkas: f.filename, mime: f.mimetype, ukuran: f.size, jenis: 'MOODBOARD', urutan: i, olehNama: `${pic} (form)` })),
       ...sumberForm.map(f => ({ nama: String(f.originalname ?? 'source').slice(0, 200), berkas: f.filename, mime: f.mimetype, ukuran: f.size, jenis: 'SUMBER', olehNama: `${pic} (form)` })),

@@ -29,7 +29,7 @@ Workspace adalah papan berisi semua card pekerjaan, mirip Trello. Satu card bera
 
 Setiap card berjalan lewat tahap SK (Sketch), LA (Line Art), BS (Base Color), dan RD (Rendering).
 
-1. Illustrator menyelesaikan checklist di tahapnya, mengunggah gambar hasil, lalu klik **Kirim**.
+1. Illustrator mencentang poin checklist yang sudah dikerjakan, mengunggah gambar hasil, lalu klik **Kirim**. Semua card memakai checklist yang sama: SKETCH, REVISION SKETCH, FINISHING, DELIVERED, APPROVE, KESESUAIAN BRIEF, KERAPIAN SK / LA, PEMILIHAN WARNA SESUAI TEMA, dan RENDERING SESUAI ART STYLE.
 2. Card pindah ke kolom Tunggu approval.
 3. Admin atau koordinator membuka card, lalu pilih **Approve** untuk lanjut ke tahap berikutnya, atau **Minta revisi** dengan catatan.
 4. Revisi paling banyak 4 kali per tahap. Riwayat revisi tersimpan di card lengkap dengan gambar sebelum dan sesudah.
