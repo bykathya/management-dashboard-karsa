@@ -3031,6 +3031,7 @@ model KartuKerja {
   tahap          String   @default("TODO")
   tahapKerja     String?
   illustratorId  String?
+  illustratorLain String[] @default([]) // illustrator tambahan (24 Des 2026); illustratorId = utama
   deadline       DateTime?
   briefDetail    String?
   briefSize      String?

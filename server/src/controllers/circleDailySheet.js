@@ -633,7 +633,7 @@ export const orderDariKartu = async (req, res) => {
       status, subStatus: tahap?.nama ?? null, tahapId: tahap?.id ?? null, progresSheet: progres,
       tanggalMasuk: waktu, tanggalSelesai: progres === 'DONE' ? waktu : null, deadline: k.deadline ?? null,
       statusBayar: 'BELUM_LUNAS', marketerId: anggota.has(req.user.id) ? req.user.id : null,
-      assignments: { create: [{ userId: k.illustratorId }] },
+      assignments: { create: [k.illustratorId, ...(k.illustratorLain ?? [])].filter(u => anggota.has(u)).map(userId => ({ userId })) },
     } })
     await prisma.kartuKerja.update({ where: { id: k.id }, data: { orderId: order.id, perluDicek: false } })
     const nama = (await prisma.user.findUnique({ where: { id: req.user.id }, select: { nama: true } }))?.nama ?? null
