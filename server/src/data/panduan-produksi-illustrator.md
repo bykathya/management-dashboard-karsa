@@ -8,12 +8,12 @@ Workspace adalah papan berisi semua card pekerjaan studio, mirip Trello.
 
 - Setiap kolom adalah tahap: To Do, SK (Sketch), LA (Line Art), BS (Base Color), RD (Rendering), Tunggu approval, Revisi, dan Done.
 - Klik card untuk melihat brief, moodboard, source file, dan riwayat revisinya. Source file diunduh lewat tombol **Unduh**.
-- Card yang jadi tugasmu dikerjakan dari menu **Tugas illustrator**.
+- Card yang dijadwalkan untukmu hari ini muncul di menu **Tugas illustrator**.
 - Card bertanda **URGENT** berarti deadline tinggal 2 hari atau card tidak bergerak selama 3 hari.
 
 ## Tugas illustrator
 
-Card yang jadi giliranmu dan card yang dijadwalkan untukmu hari ini ada di sini.
+Halaman ini hanya berisi card yang dijadwalkan admin untukmu hari ini. Semua card lain bisa dilihat di Workspace.
 
 1. Klik card untuk membuka detailnya. Baca brief, notes tambahan, dan moodboard dari client. Kalau ada tombol **📄 Buka brief PDF**, baca juga PDF aslinya.
 2. Kerjakan sesuai tahapnya: SK (Sketch), LA (Line Art), BS (Base Color), atau RD (Rendering).
