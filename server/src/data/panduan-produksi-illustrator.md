@@ -15,6 +15,8 @@ Workspace adalah papan berisi semua card pekerjaan studio, mirip Trello.
 
 Halaman ini hanya berisi card yang dijadwalkan admin untukmu hari ini. Semua card lain bisa dilihat di Workspace.
 
+Setelah admin approve, card pindah ke kolom **Timeline Done** selama 24 jam, lalu hilang dari halaman ini.
+
 1. Klik card untuk membuka detailnya. Baca brief, notes tambahan, dan moodboard dari client. Kalau ada tombol **📄 Buka brief PDF**, baca juga PDF aslinya.
 2. Kerjakan sesuai tahapnya: SK (Sketch), LA (Line Art), BS (Base Color), atau RD (Rendering).
 3. Centang poin checklist yang sudah kamu kerjakan.
