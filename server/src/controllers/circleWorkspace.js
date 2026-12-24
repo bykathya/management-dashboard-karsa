@@ -96,6 +96,13 @@ async function arsipkan(studioId) {
   await prisma.kartuKerja.updateMany({ where: { studioId, tahap: 'DONE', arsipPada: null, selesaiPada: { lte: batas } }, data: { arsipPada: new Date() } })
 }
 
+// Approve terakhir dalam 24 jam (untuk kolom Timeline Done di Tugas illustrator)
+const approveTerakhir = (k) => {
+  const batas = Date.now() - 24 * 3600000
+  const r = (k.riwayat ?? []).filter(x => x.jenis === 'APPROVE' && new Date(x.createdAt).getTime() >= batas).sort((x, y) => new Date(y.createdAt) - new Date(x.createdAt))[0]
+  return r ? r.createdAt : null
+}
+
 const ringkas = (k, tim) => {
   const revAktif = k.revisi.find(r => r.status !== 'SELESAI')
   const kunci = k.tahap === 'REVISI' && revAktif ? 'REV:' + revAktif.id : (k.tahapKerja ?? k.tahap)
@@ -106,7 +113,7 @@ const ringkas = (k, tim) => {
     illustratorId: k.illustratorId, illustratorLain: k.illustratorLain ?? [], illustrator: semuaIlus(k).map(u => tim.get(u)).filter(Boolean).join(' & ') || null, deadline: k.deadline, perluDicek: k.perluDicek, briefDiubahPada: k.briefDiubahPada,
     cek: [dasar.filter(c => c.selesai).length, dasar.length], revisiAktif: revAktif ? { ke: revAktif.ke, tahap: revAktif.tahap } : null,
     revisiSelesai: k.revisi.filter(r => r.status === 'SELESAI').length, lampiran: k._count?.lampiran ?? 0, cover: pilihCover(k.lampiran), orderId: k.orderId, catatanImpor: k.catatanImpor,
-    jadwal: k.jadwal.map(j => ({ tanggal: j.tanggal, userId: j.userId, nama: tim.get(j.userId) ?? null, target: j.target })), selesaiPada: k.selesaiPada, urutan: k.urutan, diubah: k.updatedAt,
+    jadwal: k.jadwal.map(j => ({ tanggal: j.tanggal, userId: j.userId, nama: tim.get(j.userId) ?? null, target: j.target })), approvePada: approveTerakhir(k), selesaiPada: k.selesaiPada, urutan: k.urutan, diubah: k.updatedAt,
   }
 }
 
@@ -116,7 +123,7 @@ export const papan = wrap(async (req, res) => {
   const a = await akses(req, res, studioId); if (!a) return
   await arsipkan(studioId)
   const [kartu, timMap, akun] = await Promise.all([
-    prisma.kartuKerja.findMany({ where: { studioId, arsipPada: null }, orderBy: [{ urutan: 'asc' }, { createdAt: 'desc' }], include: { cek: true, revisi: true, jadwal: true, lampiran: { where: LAMPIRAN_COVER, orderBy: { createdAt: 'desc' }, select: { id: true, cover: true, berkas: true, jenis: true, urutan: true } }, _count: { select: { lampiran: true } } } }),
+    prisma.kartuKerja.findMany({ where: { studioId, arsipPada: null }, orderBy: [{ urutan: 'asc' }, { createdAt: 'desc' }], include: { cek: true, revisi: true, jadwal: true, riwayat: { where: { jenis: 'APPROVE', createdAt: { gte: new Date(Date.now() - 24 * 3600000) } }, select: { jenis: true, createdAt: true } }, lampiran: { where: LAMPIRAN_COVER, orderBy: { createdAt: 'desc' }, select: { id: true, cover: true, berkas: true, jenis: true, urutan: true } }, _count: { select: { lampiran: true } } } }),
     anggotaStudio(studioId),
     prisma.akunProduksi.findMany({ where: { studioId, NOT: { namaAkun: 'Order Internal' } }, select: { namaAkun: true }, orderBy: { namaAkun: 'asc' } }),
   ])

@@ -48,6 +48,8 @@ Setiap card berjalan lewat tahap SK (Sketch), LA (Line Art), BS (Base Color), da
 
 Halaman ini hanya berisi card dari **Timeline hari ini** untuk tiap illustrator. Semua card lain ada di Workspace. Kalau Timeline hari ini belum diatur, halaman ini kosong.
 
+Card yang sudah kamu approve pindah ke kolom **Timeline Done** selama 24 jam. Dari situ kamu bisa lihat card mana saja yang sudah dikerjakan illustrator. Di Workspace, card langsung ada di tahap berikutnya.
+
 - Koordinator dan admin melihat tab per illustrator, misalnya Olla dan Nabila, lengkap dengan jumlah tugasnya.
 - Illustrator hanya melihat tugasnya sendiri.
 - Klik card untuk membuka brief, moodboard, checklist, dan riwayat revisi.
