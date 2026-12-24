@@ -17,10 +17,10 @@ Card yang jadi giliranmu dan card yang dijadwalkan untukmu hari ini ada di sini.
 
 1. Klik card untuk membuka detailnya. Baca brief, notes tambahan, dan moodboard dari client. Kalau ada tombol **📄 Buka brief PDF**, baca juga PDF aslinya.
 2. Kerjakan sesuai tahapnya: SK (Sketch), LA (Line Art), BS (Base Color), atau RD (Rendering).
-3. Centang semua checklist di tahap itu.
+3. Centang poin checklist yang sudah kamu kerjakan.
 4. Unggah gambar hasil. Format JPG, PNG, atau WebP, maksimal 5 MB per gambar.
 5. Unggah file sumber (PSD, CLIP, ZIP, maksimal 500 MB) lewat **Unggah source file**, atau tempel link Google Drive-nya.
-6. Klik **Kirim**. Tombol ini baru aktif kalau semua checklist sudah dicentang dan gambar hasil sudah diunggah.
+6. Klik **Kirim**. Tombol ini baru aktif kalau gambar hasil sudah diunggah.
 
 **Setelah dikirim**
 
