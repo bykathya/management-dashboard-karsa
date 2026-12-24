@@ -71,7 +71,7 @@ export const muat = wrap(async (req, res) => {
     prisma.studioRekening.findMany({ where: { studioId }, select: { saldo: true, valid: true } }),
     prisma.posKas.findMany({ where: { studioId }, select: { rupiah: true, dolar: true, valid: true } }),
     prisma.weeklyReport.findFirst({ where: { studioId }, orderBy: { periodeAwal: 'desc' }, select: { kurs: true } }),
-    prisma.akunProduksi.findMany({ where: { studioId, namaAkun: { not: 'Order Internal' } }, select: { id: true, namaAkun: true, platform: true }, orderBy: { namaAkun: 'asc' } }),
+    prisma.akunProduksi.findMany({ where: { studioId }, select: { id: true, namaAkun: true, platform: true }, orderBy: { namaAkun: 'asc' } }),
     prisma.orderProduksi.findMany({ where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, tanggalMasuk: { gte: awal, lt: akhir } }, select: { akunId: true, tanggalMasuk: true, nilaiKotor: true, nilaiUsd: true, kurs: true, statusBayar: true, partialUsd: true, tipUsd: true } }),
     prisma.ffKategori.count({ where: { studioId, ...sebelum } }),
   ])
@@ -85,8 +85,10 @@ export const muat = wrap(async (req, res) => {
   const omset = akun.map(a => {
     const w = [0, 0, 0, 0]
     for (const o of orders) if (o.akunId === a.id) w[Math.min(3, Math.floor((tglWib(o.tanggalMasuk) - 1) / 7))] += masuk(o)
-    return { akunId: a.id, nama: a.namaAkun, platform: a.platform, minggu: w.map(x => Math.round(x * 100) / 100), totalUsd: Math.round(w.reduce((s, x) => s + x, 0) * 100) / 100 }
-  })
+    // 24 Des 2026: order PH LTK tercatat di akun 'Order Internal'; ditampilkan sebagai baris "PH LTK"
+    const ph = a.namaAkun === 'Order Internal'
+    return { akunId: a.id, nama: ph ? 'PH LTK' : a.namaAkun, platform: ph ? 'Order PH' : a.platform, ph, minggu: w.map(x => Math.round(x * 100) / 100), totalUsd: Math.round(w.reduce((s, x) => s + x, 0) * 100) / 100 }
+  }).filter(a => !a.ph || a.totalUsd > 0).sort((x, y) => (x.ph - y.ph))
   return res.json({ success: true, data: {
     studio: studio?.nama ?? null, ...p, kurs, adaSebelum: adaSebelum > 0, posOrang: POS_ORANG,
     kategori: kategori.map(k => ({ ...k, item: k.item.map(i => ({ ...i, namaOrang: i.userId ? (namaOrang.get(i.userId) ?? 'Bukan anggota lagi') : null })) })),
