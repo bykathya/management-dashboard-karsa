@@ -40,7 +40,7 @@ export const mulaiKartu = wrap(async (req, res) => {
   if (!k) return gagal(res, 404, 'Card tidak ditemukan')
   const a = await akses(req, res, k.studioId); if (!a) return
   const hari = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)
-  const milik = k.illustratorId === req.user.id || k.jadwal.some(j => j.userId === req.user.id && j.tanggal >= hari)
+  const milik = k.illustratorId === req.user.id || (k.illustratorLain ?? []).includes(req.user.id) || k.jadwal.some(j => j.userId === req.user.id && j.tanggal >= hari)
   if (!(a.kelola || (milik && !a.lihatSaja))) return gagal(res, 403, 'Card ini bukan tugasmu')
   const salah = await cekAwal(nama, ukuran); if (salah) return gagal(res, 422, salah)
   return res.json({ success: true, data: await buatSesi({ jenis: 'kartu', kartuId: k.id, userId: req.user.id, nama: String(nama).slice(0, 200), ukuran }) })

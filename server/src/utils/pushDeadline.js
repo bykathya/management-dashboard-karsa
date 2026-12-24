@@ -7,12 +7,12 @@ import { pengelolaStudio } from './pengingatDb.js'
 export async function pushDeadline() {
   const hari = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)
   const awal = new Date(hari + 'T00:00:00.000Z'), akhir = new Date(awal.getTime() + 2 * 86400000)
-  const kartu = await prisma.kartuKerja.findMany({ where: { arsipPada: null, tahap: { notIn: ['APPROVED', 'DONE'] }, deadline: { gte: awal, lt: akhir }, studioId: { in: (await prisma.studio.findMany({ where: { fiturWorkspace: true }, select: { id: true } })).map(x => x.id) } }, select: { id: true, judul: true, studioId: true, illustratorId: true, deadline: true } })
+  const kartu = await prisma.kartuKerja.findMany({ where: { arsipPada: null, tahap: { notIn: ['APPROVED', 'DONE'] }, deadline: { gte: awal, lt: akhir }, studioId: { in: (await prisma.studio.findMany({ where: { fiturWorkspace: true }, select: { id: true } })).map(x => x.id) } }, select: { id: true, judul: true, studioId: true, illustratorId: true, illustratorLain: true, deadline: true } })
   const per = new Map() // userId → daftar card
   const tambah = (uid, k) => { if (!uid) return; if (!per.has(uid)) per.set(uid, new Map()); per.get(uid).set(k.id, k) }
   const pengelola = new Map()
   for (const k of kartu) {
-    tambah(k.illustratorId, k)
+    tambah(k.illustratorId, k); for (const u of k.illustratorLain ?? []) tambah(u, k)
     if (!pengelola.has(k.studioId)) pengelola.set(k.studioId, await pengelolaStudio(k.studioId))
     for (const uid of pengelola.get(k.studioId)) tambah(uid, k)
   }
