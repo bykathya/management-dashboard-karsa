@@ -233,12 +233,12 @@ export const buatInvoiceOrder = wrap(async (req, res) => {
 })
 
 // INVOICE PH PER STUDIO PELEMPAR (26 Des 2026, keputusan Kepala Circle): satu invoice menggabungkan semua order PH yang card-nya sudah Done
-// dan belum ditagih, untuk satu studio pelempar (berapa pun bulannya). Order yang sudah masuk tagihan (belum batal) tidak ikut lagi.
+// dan belum ditagih, untuk satu studio pelempar (berapa pun bulannya). 26 Des 2026: order yang belum Done juga boleh ditagih (dipilih manual). Order yang sudah masuk tagihan (belum batal) tidak ikut lagi.
 // Admin unit (Admin Market) boleh, termasuk yang dibatasi per akun jualan: order PH selalu tercatat di akun 'Order Internal'.
 async function orderPhSiap(studioId) {
   const [orders, sudah] = await Promise.all([
-    prisma.orderProduksi.findMany({ where: { studioId, pelemparNama: { not: null }, status: { not: 'BATAL' }, statusBayar: { not: 'LUNAS' }, nilaiKotor: { gt: 0 }, kartuKerja: { is: { tahap: 'DONE' } } },
-      select: { id: true, judul: true, klien: true, pelemparNama: true, nilaiKotor: true, tanggalSelesai: true, kartuKerja: { select: { judul: true, selesaiPada: true } } }, orderBy: { tanggalMasuk: 'asc' } }),
+    prisma.orderProduksi.findMany({ where: { studioId, pelemparNama: { not: null }, status: { not: 'BATAL' }, statusBayar: { not: 'LUNAS' }, nilaiKotor: { gt: 0 } },
+      select: { id: true, judul: true, klien: true, pelemparNama: true, nilaiKotor: true, tanggalSelesai: true, kartuKerja: { select: { judul: true, selesaiPada: true, tahap: true } } }, orderBy: { tanggalMasuk: 'asc' } }),
     orderSudahDitagih(studioId),
   ])
   return orders.filter(o => !sudah.has(o.id))
@@ -256,7 +256,7 @@ export const daftarPh = wrap(async (req, res) => {
   const grup = new Map()
   for (const o of siap) {
     const g = grup.get(o.pelemparNama) ?? { pelempar: o.pelemparNama, order: [], total: 0 }
-    g.order.push({ id: o.id, judul: o.kartuKerja?.judul ?? o.judul, nilai: o.nilaiKotor, selesai: o.kartuKerja?.selesaiPada ?? o.tanggalSelesai })
+    g.order.push({ id: o.id, judul: o.kartuKerja?.judul ?? o.judul, nilai: o.nilaiKotor, selesai: o.kartuKerja?.selesaiPada ?? o.tanggalSelesai, tahap: o.kartuKerja?.tahap ?? null })
     g.total += o.nilaiKotor; grup.set(o.pelemparNama, g)
   }
   // Invoice PH lama dicari dari ORDER-nya (bukan nama klien): invoice yang dibuat dari card dulu memakai nama PIC sebagai klien
@@ -274,7 +274,7 @@ export const buatPh = wrap(async (req, res) => {
   if (new Set(orderIds).size !== orderIds.length) return gagal(res, 422, 'Ada order yang dipilih dua kali')
   const peta = new Map((await orderPhSiap(studioId)).filter(o => o.pelemparNama === pelempar).map(o => [o.id, o]))
   const tak = orderIds.filter(id => !peta.has(id))
-  if (tak.length) return gagal(res, 422, `${tak.length} order tidak bisa ditagih (sudah ditagih, belum Done, atau bukan dari studio ini). Muat ulang halaman.`)
+  if (tak.length) return gagal(res, 422, `${tak.length} order tidak bisa ditagih (sudah ditagih, sudah lunas, atau bukan dari studio ini). Muat ulang halaman.`)
   const item = orderIds.map((id, i) => ({ orderId: id, jumlah: peta.get(id).nilaiKotor, urutan: i }))
   let t = null
   for (let i = 0; i < 3 && !t; i++) {
