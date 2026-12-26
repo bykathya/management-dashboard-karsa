@@ -642,3 +642,26 @@ export const orderDariKartu = async (req, res) => {
     return res.status(201).json({ success: true, data: { orderId: order.id } })
   } catch (e) { console.error('[ph-daily-sheet]', e?.message); return gagal(res, 500, 'Gagal memasukkan ke Daily Sheet') }
 }
+
+// ORDER PH DARI INVOICE MANUAL (26 Des 2026, keputusan Kepala Circle): baris invoice manual yang dicentang "Catat juga ke Daily Sheet"
+// jadi order PH LTK (akun 'Order Internal'), tanpa card Workspace, progres DONE, belum lunas. Tanggal order dipilih admin supaya omset
+// masuk ke bulan yang benar (omset dihitung dari tanggal order masuk dan hanya bila sudah dibayar).
+export async function cekPelempar(studioId, nama) { return studioPelempar(studioId, nama) }
+export async function buatOrderPhManual({ studioId, pelemparNama, judul, nilai, tanggal, userId }) {
+  const sp = await studioPelempar(studioId, pelemparNama); if (sp.galat) return { galat: sp.galat }
+  const pilihAkun = await akunUntukOrder(studioId, 'INTERNAL'); if (pilihAkun.galat) return { galat: pilihAkun.galat }
+  const akun = pilihAkun.akun, kurs = KURS_BAWAAN, realUsd = r2(nilai / kurs)
+  const { tahap, status } = await tahapProgres(studioId, 'DONE')
+  const waktu = new Date(tanggal + 'T05:00:00.000Z') // ±12.00 WIB pada tanggal itu
+  const anggota = await anggotaStudio(studioId)
+  const produk = String(judul).slice(0, 250)
+  const order = await prisma.orderProduksi.create({ data: {
+    studioId, akunId: akun.id, tipeKlien: sp.studio.id ? 'INTERNAL_EKOSISTEM' : 'INTERNAL_JRU_LAIN', klienStudioId: sp.studio.id ?? null, pelemparNama: sp.studio.nama,
+    klien: sp.studio.nama.slice(0, 200), judul: produk, kategori: produk,
+    nilaiDisepakati: nilai, nilaiKotor: nilai, nilaiBersih: hitungNilaiBersih(nilai, akun.feePersen), mataUang: 'IDR', kurs, nilaiUsd: realUsd,
+    status, subStatus: tahap?.nama ?? null, tahapId: tahap?.id ?? null, progresSheet: 'DONE',
+    tanggalMasuk: waktu, tanggalSelesai: waktu, statusBayar: 'BELUM_LUNAS', marketerId: anggota.has(userId) ? userId : null,
+  } })
+  await catatAudit(order.id, userId, 'BUAT', [{ field: 'daily-sheet', dari: null, ke: `${produk} · PH LTK dari ${sp.studio.nama} · Rp ${nilai} · dari invoice manual` }])
+  return { order, pelempar: sp.studio.nama }
+}
