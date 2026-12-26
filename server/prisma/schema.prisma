@@ -3032,6 +3032,9 @@ model KartuKerja {
   tahapKerja     String?
   illustratorId  String?
   illustratorLain String[] @default([]) // illustrator tambahan (24 Des 2026); illustratorId = utama
+  /// Freelance yang mengerjakan card ini (26 Des 2026): id TalentEksternal + fee; disalin ke tim order Daily Sheet bila card punya order
+  freelanceId    String?
+  freelanceFee   Float?
   deadline       DateTime?
   briefDetail    String?
   briefSize      String?
