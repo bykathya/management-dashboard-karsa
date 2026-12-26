@@ -10,7 +10,7 @@ import { unlink } from 'fs/promises'
 import path from 'path'
 import fs from 'fs'
 import { fileURLToPath } from 'url'
-import { kartuKerjaDir, sumberDir } from '../middleware/upload.js'
+import { kartuKerjaDir, sumberDir, MAKS_GAMBAR } from '../middleware/upload.js'
 import { randomBytes, createHmac, timingSafeEqual } from 'crypto'
 import { kirimPush } from '../utils/webPush.js'
 import { uraiPdf } from '../utils/uraiPdf.js'
@@ -72,7 +72,7 @@ const pushPindah = (t) => t === 'TUNGGU' ? ['pengelola', 'Card menunggu approval
 // Cover card (23 Des 2026): cover pilihan admin → gambar hasil terbaru → gambar moodboard pertama
 const LAMPIRAN_COVER = { berkas: { not: null }, OR: [{ cover: true }, { jenis: { in: ['HASIL', 'MOODBOARD'] } }] }
 function pilihCover(l = []) {
-  const ada = l.filter(x => x.berkas)
+  const ada = l.filter(x => x.berkas && !String(x.mime ?? '').startsWith('video/'))
   return (ada.find(x => x.cover) ?? ada.find(x => x.jenis === 'HASIL') ?? [...ada].filter(x => x.jenis === 'MOODBOARD').sort((a, b) => (a.urutan ?? 0) - (b.urutan ?? 0))[0])?.id ?? null
 }
 // Checklist standar semua card, PH maupun order market (24 Des 2026, keputusan Kepala Circle). Tanpa poin khusus per tahap.
@@ -129,7 +129,7 @@ export const papan = wrap(async (req, res) => {
   const a = await akses(req, res, studioId); if (!a) return
   await arsipkan(studioId)
   const [kartu, timMap, akun] = await Promise.all([
-    prisma.kartuKerja.findMany({ where: { studioId, arsipPada: null }, orderBy: [{ urutan: 'asc' }, { createdAt: 'desc' }], include: { cek: true, revisi: true, jadwal: true, riwayat: { where: { jenis: { in: ['APPROVE', 'KIRIM'] }, createdAt: { gte: new Date(Date.now() - 48 * 3600000) } }, select: { jenis: true, createdAt: true } }, lampiran: { where: LAMPIRAN_COVER, orderBy: { createdAt: 'desc' }, select: { id: true, cover: true, berkas: true, jenis: true, urutan: true } }, _count: { select: { lampiran: true } } } }),
+    prisma.kartuKerja.findMany({ where: { studioId, arsipPada: null }, orderBy: [{ urutan: 'asc' }, { createdAt: 'desc' }], include: { cek: true, revisi: true, jadwal: true, riwayat: { where: { jenis: { in: ['APPROVE', 'KIRIM'] }, createdAt: { gte: new Date(Date.now() - 48 * 3600000) } }, select: { jenis: true, createdAt: true } }, lampiran: { where: LAMPIRAN_COVER, orderBy: { createdAt: 'desc' }, select: { id: true, cover: true, berkas: true, jenis: true, urutan: true, mime: true } }, _count: { select: { lampiran: true } } } }),
     anggotaStudio(studioId),
     prisma.akunProduksi.findMany({ where: { studioId, NOT: { namaAkun: 'Order Internal' } }, select: { namaAkun: true }, orderBy: { namaAkun: 'asc' } }),
   ])
@@ -609,7 +609,7 @@ export const arsip = wrap(async (req, res) => {
   const halaman = Math.max(1, Number(req.query.halaman) || 1), per = 48
   const [total, kartu, timMap] = await Promise.all([
     prisma.kartuKerja.count({ where }),
-    prisma.kartuKerja.findMany({ where, orderBy: { selesaiPada: 'desc' }, skip: (halaman - 1) * per, take: per, include: { lampiran: { where: LAMPIRAN_COVER, orderBy: { createdAt: 'desc' }, select: { id: true, cover: true, berkas: true, jenis: true, urutan: true } }, revisi: { select: { id: true } }, _count: { select: { lampiran: true } } } }),
+    prisma.kartuKerja.findMany({ where, orderBy: { selesaiPada: 'desc' }, skip: (halaman - 1) * per, take: per, include: { lampiran: { where: LAMPIRAN_COVER, orderBy: { createdAt: 'desc' }, select: { id: true, cover: true, berkas: true, jenis: true, urutan: true, mime: true } }, revisi: { select: { id: true } }, _count: { select: { lampiran: true } } } }),
     anggotaStudio(studioId),
   ])
   return res.json({ success: true, data: { total, halaman, per, jenis: kelompok.map(g => ({ jenis: g.jenis, jumlah: g._count._all })).sort((x, y) => y.jumlah - x.jumlah),
@@ -840,11 +840,11 @@ export const unduhSumber = wrap(async (req, res) => {
 // Hapus otomatis source file 30 hari setelah card Done (dipanggil cron harian di app.js)
 export async function bersihkanSumber() {
   const batas = new Date(Date.now() - 30 * 86400000)
-  const daftar = await prisma.kartuLampiran.findMany({ where: { jenis: 'SUMBER', berkas: { not: null }, kartu: { tahap: 'DONE', selesaiPada: { lt: batas } } }, select: { id: true, kartuId: true, nama: true, berkas: true, jenis: true } })
+  const daftar = await prisma.kartuLampiran.findMany({ where: { OR: [{ jenis: 'SUMBER' }, { jenis: 'HASIL', mime: { startsWith: 'video/' } }], berkas: { not: null }, kartu: { tahap: 'DONE', selesaiPada: { lt: batas } } }, select: { id: true, kartuId: true, nama: true, berkas: true, jenis: true } })
   for (const l of daftar) {
     await unlink(lokasiBerkas(l)).catch(() => {})
     await prisma.kartuLampiran.delete({ where: { id: l.id } }).catch(() => {})
-    await catat(l.kartuId, `Source file dihapus otomatis (30 hari setelah Done): ${l.nama}`, 'Sistem')
+    await catat(l.kartuId, `File dihapus otomatis (30 hari setelah Done): ${l.nama}`, 'Sistem')
   }
   return daftar.length
 }
@@ -944,13 +944,13 @@ export const freelancePublik = wrap(async (req, res) => {
   const ctx = await dariToken(req, res); if (!ctx) return
   const st = await prisma.studio.findUnique({ where: { id: ctx.t.studioId }, select: { nama: true } })
   const kartu = await prisma.kartuKerja.findMany({ where: { studioId: ctx.t.studioId, arsipPada: null, OR: [{ orderId: { in: [...ctx.fee.keys()] } }, { freelanceId: ctx.t.talentEksternalId }] }, orderBy: [{ deadline: 'asc' }, { createdAt: 'asc' }],
-    include: { revisi: { where: { status: 'HARUS' }, orderBy: { createdAt: 'desc' }, take: 1 }, lampiran: { where: { OR: [{ jenis: { in: ['HASIL', 'MOODBOARD'] }, berkas: { not: null } }, { jenis: 'SUMBER', olehNama: { endsWith: '(freelance)' } }] }, orderBy: { createdAt: 'asc' }, select: { id: true, jenis: true, tahap: true, revisiId: true, nama: true, url: true } }, riwayat: { orderBy: { createdAt: 'desc' }, take: 5, select: { teks: true, olehNama: true, createdAt: true } } } })
+    include: { revisi: { where: { status: 'HARUS' }, orderBy: { createdAt: 'desc' }, take: 1 }, lampiran: { where: { OR: [{ jenis: { in: ['HASIL', 'MOODBOARD'] }, berkas: { not: null } }, { jenis: 'SUMBER', olehNama: { endsWith: '(freelance)' } }] }, orderBy: { createdAt: 'asc' }, select: { id: true, jenis: true, tahap: true, revisiId: true, nama: true, url: true, mime: true } }, riwayat: { orderBy: { createdAt: 'desc' }, take: 5, select: { teks: true, olehNama: true, createdAt: true } } } })
   return res.json({ success: true, data: { nama: ctx.nama, studio: st?.nama ?? null, kartu: kartu.map(k => ({
     id: k.id, judul: k.judul, jenis: k.jenis, tahap: k.tahap, tahapKerja: k.tahapKerja, deadline: k.deadline, brief: k.briefDetail, ukuran: k.briefSize, sumber: k.briefSource, driveUrl: k.driveUrl, fee: (k.orderId && ctx.fee.get(k.orderId)) || k.freelanceFee || null,
     sumberFile: k.lampiran.filter(l => l.jenis === 'SUMBER').map(l => ({ id: l.id, nama: l.nama, url: l.url ?? null })),
     revisi: k.revisi[0] ? { id: k.revisi[0].id, tahap: k.revisi[0].tahap, notes: k.revisi[0].notes } : null,
     moodboard: k.lampiran.filter(l => l.jenis === 'MOODBOARD').map(l => l.id),
-    hasil: k.lampiran.filter(l => l.jenis === 'HASIL').map(l => ({ id: l.id, tahap: l.tahap, revisiId: l.revisiId })),
+    hasil: k.lampiran.filter(l => l.jenis === 'HASIL').map(l => ({ id: l.id, tahap: l.tahap, revisiId: l.revisiId, video: String(l.mime ?? '').startsWith('video/') })),
     riwayat: k.riwayat,
   })) } })
 })
@@ -969,12 +969,14 @@ export const freelanceUnggah = wrap(async (req, res) => {
   const k = await kartuMilikFreelance(req, res, ctx); if (!k) { await buangBerkas(files); return }
   if (!files.length) return gagal(res, 422, 'Pilih gambar dulu')
   if (files.some(f => !f.size)) { await buangBerkas(files); return gagal(res, 422, 'Ada file yang kosong. Kalau file dari iCloud, simpan dulu ke perangkat lalu pilih ulang.') }
+  // Gambar biasa maks 5 MB; video MP4 dan GIF animasi maks 50 MB (batas multer)
+  if (files.some(f => !/^(video\/mp4|image\/gif)$/i.test(f.mimetype) && f.size > MAKS_GAMBAR)) { await buangBerkas(files); return gagal(res, 422, 'Gambar maksimal 5 MB. Video MP4 dan GIF maksimal 50 MB.') }
   if (!TAHAP_KERJA.includes(k.tahap) && k.tahap !== 'REVISI') { await buangBerkas(files); return gagal(res, 409, 'Card ini sedang tidak dikerjakan') }
   const rev = k.tahap === 'REVISI' ? await prisma.kartuRevisi.findFirst({ where: { kartuId: k.id, status: 'HARUS' }, orderBy: { createdAt: 'desc' } }) : null
   const tahap = TAHAP_KERJA.includes(k.tahap) ? k.tahap : k.tahapKerja ?? null
   const urutanAwal = await prisma.kartuLampiran.count({ where: { kartuId: k.id, jenis: 'HASIL' } })
   for (const [i, f] of files.entries()) await prisma.kartuLampiran.create({ data: { kartuId: k.id, nama: String(f.originalname ?? 'gambar').slice(0, 200), berkas: f.filename, mime: f.mimetype, ukuran: f.size, jenis: 'HASIL', tahap, revisiId: rev?.id ?? null, urutan: urutanAwal + i } })
-  await catat(k.id, `${files.length} gambar hasil diunggah`, `${ctx.nama} (freelance)`)
+  await catat(k.id, `${files.length} file hasil diunggah`, `${ctx.nama} (freelance)`)
   return res.status(201).json({ success: true, data: { jumlah: files.length } })
 })
 // POST /api/circle/ws/publik/fl/:token/kartu/:id/aksi { aksi: mulai|kirim|kirimRevisi|catatan, teks }

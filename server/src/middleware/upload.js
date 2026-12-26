@@ -101,6 +101,20 @@ export const uploadKartuGambar = multer({
   limits: { fileSize: 5 * 1024 * 1024, files: 10 },
 })
 
+// Hasil dari freelance (26 Des 2026, keputusan Kepala Circle): gambar (maks 5 MB, dicek di controller) atau VIDEO MP4 / GIF animasi
+// maks 50 MB. Video hasil ikut dihapus otomatis 30 hari setelah card Done (bersihkanSumber).
+export const MAKS_GAMBAR = 5 * 1024 * 1024
+export const MAKS_VIDEO = 50 * 1024 * 1024
+const EKST_HASIL = { ...EKST_GAMBAR, 'video/mp4': '.mp4' }
+export const uploadKartuHasil = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, kartuKerjaDir),
+    filename: (_req, file, cb) => cb(null, `${randomBytes(24).toString('hex')}${EKST_HASIL[file.mimetype.toLowerCase()] ?? ''}`),
+  }),
+  fileFilter: (_req, file, cb) => (EKST_HASIL[file.mimetype.toLowerCase()] ? cb(null, true) : cb(tolak('File harus gambar (JPG, PNG, WebP, GIF) atau video MP4.'))),
+  limits: { fileSize: MAKS_VIDEO, files: 10 },
+})
+
 // Source file kerja (23 Des 2026, keputusan Kepala Circle): PSD dan sejenisnya, maks 500 MB per file, disimpan privat.
 // Dihapus otomatis 30 hari setelah card Done (cron di app.js). Dipilih dari ekstensi karena MIME file desain tidak baku.
 export const EKST_SUMBER = ['.psd', '.psb', '.clip', '.csp', '.sai', '.sai2', '.kra', '.procreate', '.ai', '.tif', '.tiff', '.zip', '.rar', '.7z']

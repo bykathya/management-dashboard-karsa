@@ -40,7 +40,7 @@ import * as Kp from '../controllers/circleKpi.js'
 import { getInfo } from '../controllers/circleInfo.js'
 import * as Ms from '../controllers/manifestSop.js'
 import * as Ws from '../controllers/circleWorkspace.js'
-import { uploadKartuGambar, uploadKartuSumber, uploadFormPh, cekRuangSumber, uploadBriefPdf } from '../middleware/upload.js'
+import { uploadKartuGambar, uploadKartuHasil, uploadKartuSumber, uploadFormPh, cekRuangSumber, uploadBriefPdf } from '../middleware/upload.js'
 import { ipKeyGenerator } from 'express-rate-limit'
 const batasPublik = rateLimit({ windowMs: 10 * 60 * 1000, limit: 120, keyGenerator: (req) => ipKeyGenerator(req.ip), standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Terlalu banyak permintaan, coba lagi nanti' } })
 // Gambar di halaman freelance: satu halaman bisa memuat puluhan gambar, jadi batasnya lebih longgar
@@ -394,7 +394,7 @@ router.get('/ws/publik/pantau/:kode', batasPublik, Ws.pantauPublik)
 router.get('/ws/publik/pantau/:kode/gambar', batasPublik, Ws.pantauGambar)
 router.get('/ws/publik/fl/:token', batasPublik, Ws.freelancePublik)
 router.get('/ws/publik/fl/:token/gambar/:lampiranId', batasFlGambar, Ws.freelanceGambar)
-router.post('/ws/publik/fl/:token/kartu/:id/gambar', batasPublik, uploadKartuGambar.array('gambar', 10), Ws.freelanceUnggah)
+router.post('/ws/publik/fl/:token/kartu/:id/gambar', batasPublik, uploadKartuHasil.array('gambar', 10), Ws.freelanceUnggah)
 router.post('/ws/publik/fl/:token/kartu/:id/aksi', batasPublik, Ws.freelanceAksi)
 router.get('/ws/freelance', authenticate, populateRoles, Ws.daftarFreelance)
 router.get('/ws/freelance/db', authenticate, populateRoles, Ws.dbFreelance)
