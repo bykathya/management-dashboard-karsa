@@ -43,6 +43,8 @@ import * as Ws from '../controllers/circleWorkspace.js'
 import { uploadKartuGambar, uploadKartuSumber, uploadFormPh, cekRuangSumber, uploadBriefPdf } from '../middleware/upload.js'
 import { ipKeyGenerator } from 'express-rate-limit'
 const batasPublik = rateLimit({ windowMs: 10 * 60 * 1000, limit: 120, keyGenerator: (req) => ipKeyGenerator(req.ip), standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Terlalu banyak permintaan, coba lagi nanti' } })
+// Gambar di halaman freelance: satu halaman bisa memuat puluhan gambar, jadi batasnya lebih longgar
+const batasFlGambar = rateLimit({ windowMs: 10 * 60 * 1000, limit: 600, keyGenerator: (req) => ipKeyGenerator(req.ip), standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Terlalu banyak permintaan, coba lagi nanti' } })
 const batasKirimForm = rateLimit({ windowMs: 60 * 60 * 1000, limit: 8, keyGenerator: (req) => ipKeyGenerator(req.ip), standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Terlalu banyak order dari jaringan ini. Coba lagi 1 jam lagi atau hubungi admin.' } })
 import { authenticate } from '../middleware/auth.js'
 import rateLimit from 'express-rate-limit'
@@ -390,6 +392,12 @@ router.get('/ws/publik/form/:kode', batasPublik, Ws.formPublik)
 router.post('/ws/publik/form/:kode', batasKirimForm, cekRuangSumber, uploadFormPh, Ws.kirimFormPublik)
 router.get('/ws/publik/pantau/:kode', batasPublik, Ws.pantauPublik)
 router.get('/ws/publik/pantau/:kode/gambar', batasPublik, Ws.pantauGambar)
+router.get('/ws/publik/fl/:token', batasPublik, Ws.freelancePublik)
+router.get('/ws/publik/fl/:token/gambar/:lampiranId', batasFlGambar, Ws.freelanceGambar)
+router.post('/ws/publik/fl/:token/kartu/:id/gambar', batasPublik, uploadKartuGambar.array('gambar', 10), Ws.freelanceUnggah)
+router.post('/ws/publik/fl/:token/kartu/:id/aksi', batasPublik, Ws.freelanceAksi)
+router.get('/ws/freelance', authenticate, populateRoles, Ws.daftarFreelance)
+router.post('/ws/freelance/:talentId/tautan', authenticate, populateRoles, Ws.tautanFreelance)
 router.get('/ws/lampiran/:id/berkas', authenticate, populateRoles, Ws.lihatGambar)
 router.post('/ws/kartu/:id/sumber', authenticate, populateRoles, cekRuangSumber, uploadKartuSumber.single('berkas'), Ws.unggahSumber)
 // Unggah source file per potongan (23 Des 2026)

@@ -133,12 +133,13 @@ export const papan = wrap(async (req, res) => {
     prisma.akunProduksi.findMany({ where: { studioId, NOT: { namaAkun: 'Order Internal' } }, select: { namaAkun: true }, orderBy: { namaAkun: 'asc' } }),
   ])
   const tim = [...timMap].map(([id, nama]) => ({ id, nama })).sort((x, y) => x.nama.localeCompare(y.nama, 'id'))
+  const fl = await freelancePerOrder(kartu.map(k => k.orderId).filter(Boolean))
   // Order Daily Sheet yang belum punya card (untuk menghubungkan card hasil impor Trello / card manual)
   const terhubung = new Set(kartu.map(k => k.orderId).filter(Boolean))
   const orderBebas = a.kelola ? (await prisma.orderProduksi.findMany({ where: { studioId, status: { not: 'BATAL' }, OR: [{ progresSheet: { not: 'DONE' } }, { progresSheet: null, status: { not: 'SELESAI' } }], kartuKerja: { is: null } }, select: { id: true, klien: true, kategori: true, judul: true, tanggalMasuk: true }, orderBy: { tanggalMasuk: 'desc' }, take: 200 }))
     .filter(o => !terhubung.has(o.id)).map(o => ({ id: o.id, label: `${o.klien} - ${o.kategori ?? o.judul}`, tanggal: o.tanggalMasuk })) : []
   return res.json({ success: true, data: { kelola: a.kelola, saya: req.user.id, hariIni: hariIniWib(), tim, orderBebas, akun: [...new Set(akun.map(x => x.namaAkun))], maksRevisi: MAKS_REVISI,
-    kartu: kartu.map(k => ({ ...ringkas(k, timMap), milikSaya: milik(k, req.user.id) })) } })
+    kartu: kartu.map(k => ({ ...ringkas(k, timMap), milikSaya: milik(k, req.user.id), freelance: fl.get(k.orderId) ?? [] })) } })
 })
 
 // GET /api/circle/ws/kartu/:id
@@ -874,4 +875,137 @@ export const unggahBriefPdf = wrap(async (req, res) => {
   await prisma.kartuLampiran.create({ data: { kartuId: k.id, nama: String(f.originalname ?? 'brief.pdf').slice(0, 200), berkas: f.filename, mime: 'application/pdf', ukuran: f.size, jenis: 'BRIEF', olehId: req.user.id, olehNama: nama } })
   const h = await terapkanPdf(k, f.path, nama)
   return res.status(201).json({ success: true, data: { dukung: h.dukung, adaTeks: !!h.teks, gambar: h.gambar.length } })
+})
+
+
+// ===== FREELANCE (26 Des 2026, keputusan Kepala Circle) =====
+// Freelance tidak diberi akun. Tiap freelance (TalentEksternal) per studio dapat LINK PRIBADI berisi token acak: halaman /freelance/:token
+// menampilkan card order yang ia pegang (tim order di Daily Sheet), tempat ia mengunggah gambar hasil, menulis catatan progres, dan
+// mengirim hasil ke admin. Freelance boleh melihat fee-nya sendiri. Approve/revisi tetap oleh admin di Workspace (tab Freelance).
+async function freelancePerOrder(orderIds) {
+  const peta = new Map()
+  if (!orderIds.length) return peta
+  const asg = await prisma.assignmentProduksi.findMany({ where: { orderId: { in: orderIds }, talentEksternalId: { not: null } }, select: { orderId: true, talentEksternalId: true, talentEksternal: { select: { nama: true } }, namaEksternal: true } })
+  for (const x of asg) {
+    const l = peta.get(x.orderId) ?? []
+    if (!l.some(f => f.id === x.talentEksternalId)) l.push({ id: x.talentEksternalId, nama: x.talentEksternal?.nama ?? x.namaEksternal ?? 'Freelance' })
+    peta.set(x.orderId, l)
+  }
+  return peta
+}
+// GET /api/circle/ws/freelance?studioId — daftar freelance yang memegang card aktif + link pribadinya (pengelola)
+export const daftarFreelance = wrap(async (req, res) => {
+  const { studioId } = req.query
+  const a = await akses(req, res, studioId); if (!a) return
+  if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator')
+  const kartu = await prisma.kartuKerja.findMany({ where: { studioId, arsipPada: null, orderId: { not: null } }, select: { orderId: true } })
+  const fl = await freelancePerOrder(kartu.map(k => k.orderId))
+  const hit = new Map()
+  for (const l of fl.values()) for (const f of l) hit.set(f.id, { ...f, kartu: (hit.get(f.id)?.kartu ?? 0) + 1 })
+  const tautan = await prisma.freelanceTautan.findMany({ where: { studioId, talentEksternalId: { in: [...hit.keys()] } }, select: { talentEksternalId: true, token: true } })
+  const tok = new Map(tautan.map(t => [t.talentEksternalId, t.token]))
+  return res.json({ success: true, data: [...hit.values()].map(f => ({ ...f, token: tok.get(f.id) ?? null })).sort((x, y) => x.nama.localeCompare(y.nama, 'id')) })
+})
+// POST /api/circle/ws/freelance/:talentId/tautan { studioId, ganti } — buat (atau ganti) link pribadi freelance
+export const tautanFreelance = wrap(async (req, res) => {
+  const { studioId, ganti } = req.body ?? {}
+  const a = await akses(req, res, studioId); if (!a) return
+  if (!a.kelola || a.lihatSaja) return gagal(res, 403, 'Hanya admin dan koordinator')
+  const talentId = String(req.params.talentId)
+  const ada = await prisma.assignmentProduksi.count({ where: { talentEksternalId: talentId, order: { studioId } } })
+  if (!ada) return gagal(res, 404, 'Freelance ini tidak memegang order di studio ini')
+  const lama = await prisma.freelanceTautan.findUnique({ where: { studioId_talentEksternalId: { studioId, talentEksternalId: talentId } } })
+  if (lama && !ganti) return res.json({ success: true, data: { token: lama.token } })
+  const token = randomBytes(18).toString('base64url')
+  const t = lama ? await prisma.freelanceTautan.update({ where: { id: lama.id }, data: { token } }) : await prisma.freelanceTautan.create({ data: { studioId, talentEksternalId: talentId, token } })
+  return res.json({ success: true, data: { token: t.token } })
+})
+async function dariToken(req, res) {
+  const token = String(req.params.token ?? '')
+  if (!/^[\w-]{16,40}$/.test(token)) { gagal(res, 404, 'Link tidak ditemukan'); return null }
+  const t = await prisma.freelanceTautan.findUnique({ where: { token } })
+  if (!t) { gagal(res, 404, 'Link tidak ditemukan atau sudah diganti. Minta link baru ke admin.'); return null }
+  const asg = await prisma.assignmentProduksi.findMany({ where: { talentEksternalId: t.talentEksternalId, order: { studioId: t.studioId, status: { not: 'BATAL' } } }, select: { orderId: true, feeTalent: true } })
+  const fee = new Map(); for (const x of asg) fee.set(x.orderId, (fee.get(x.orderId) ?? 0) + (x.feeTalent ?? 0))
+  const nama = (await prisma.talentEksternal.findUnique({ where: { id: t.talentEksternalId }, select: { nama: true } }))?.nama ?? 'Freelance'
+  return { t, fee, nama }
+}
+async function kartuMilikFreelance(req, res, ctx) {
+  const k = await prisma.kartuKerja.findUnique({ where: { id: String(req.params.id) } })
+  if (!k || k.studioId !== ctx.t.studioId || !k.orderId || !ctx.fee.has(k.orderId)) { gagal(res, 404, 'Card tidak ditemukan'); return null }
+  return k
+}
+// GET /api/circle/ws/publik/fl/:token
+export const freelancePublik = wrap(async (req, res) => {
+  const ctx = await dariToken(req, res); if (!ctx) return
+  const st = await prisma.studio.findUnique({ where: { id: ctx.t.studioId }, select: { nama: true } })
+  const kartu = await prisma.kartuKerja.findMany({ where: { studioId: ctx.t.studioId, orderId: { in: [...ctx.fee.keys()] }, arsipPada: null }, orderBy: [{ deadline: 'asc' }, { createdAt: 'asc' }],
+    include: { revisi: { where: { status: 'HARUS' }, orderBy: { createdAt: 'desc' }, take: 1 }, lampiran: { where: { jenis: { in: ['HASIL', 'MOODBOARD'] }, berkas: { not: null } }, orderBy: { createdAt: 'asc' }, select: { id: true, jenis: true, tahap: true, revisiId: true } }, riwayat: { orderBy: { createdAt: 'desc' }, take: 5, select: { teks: true, olehNama: true, createdAt: true } } } })
+  return res.json({ success: true, data: { nama: ctx.nama, studio: st?.nama ?? null, kartu: kartu.map(k => ({
+    id: k.id, judul: k.judul, jenis: k.jenis, tahap: k.tahap, tahapKerja: k.tahapKerja, deadline: k.deadline, brief: k.briefDetail, ukuran: k.briefSize, sumber: k.briefSource, driveUrl: k.driveUrl, fee: ctx.fee.get(k.orderId) || null,
+    revisi: k.revisi[0] ? { id: k.revisi[0].id, tahap: k.revisi[0].tahap, notes: k.revisi[0].notes } : null,
+    moodboard: k.lampiran.filter(l => l.jenis === 'MOODBOARD').map(l => l.id),
+    hasil: k.lampiran.filter(l => l.jenis === 'HASIL').map(l => ({ id: l.id, tahap: l.tahap, revisiId: l.revisiId })),
+    riwayat: k.riwayat,
+  })) } })
+})
+// GET /api/circle/ws/publik/fl/:token/gambar/:lampiranId
+export const freelanceGambar = wrap(async (req, res) => {
+  const ctx = await dariToken(req, res); if (!ctx) return
+  const l = await prisma.kartuLampiran.findUnique({ where: { id: String(req.params.lampiranId) }, select: { berkas: true, mime: true, jenis: true, kartu: { select: { studioId: true, orderId: true } } } })
+  if (!l?.berkas || !['HASIL', 'MOODBOARD'].includes(l.jenis) || l.kartu.studioId !== ctx.t.studioId || !ctx.fee.has(l.kartu.orderId)) return gagal(res, 404, 'Tidak ditemukan')
+  res.setHeader('Content-Type', l.mime ?? 'application/octet-stream'); res.setHeader('Cache-Control', 'private, max-age=600'); res.setHeader('X-Content-Type-Options', 'nosniff')
+  return res.sendFile(path.join(kartuKerjaDir, path.basename(l.berkas)))
+})
+// POST /api/circle/ws/publik/fl/:token/kartu/:id/gambar (multipart 'gambar') — gambar hasil dari freelance
+export const freelanceUnggah = wrap(async (req, res) => {
+  const files = req.files ?? []
+  const ctx = await dariToken(req, res); if (!ctx) { await buangBerkas(files); return }
+  const k = await kartuMilikFreelance(req, res, ctx); if (!k) { await buangBerkas(files); return }
+  if (!files.length) return gagal(res, 422, 'Pilih gambar dulu')
+  if (files.some(f => !f.size)) { await buangBerkas(files); return gagal(res, 422, 'Ada file yang kosong. Kalau file dari iCloud, simpan dulu ke perangkat lalu pilih ulang.') }
+  if (!TAHAP_KERJA.includes(k.tahap) && k.tahap !== 'REVISI') { await buangBerkas(files); return gagal(res, 409, 'Card ini sedang tidak dikerjakan') }
+  const rev = k.tahap === 'REVISI' ? await prisma.kartuRevisi.findFirst({ where: { kartuId: k.id, status: 'HARUS' }, orderBy: { createdAt: 'desc' } }) : null
+  const tahap = TAHAP_KERJA.includes(k.tahap) ? k.tahap : k.tahapKerja ?? null
+  const urutanAwal = await prisma.kartuLampiran.count({ where: { kartuId: k.id, jenis: 'HASIL' } })
+  for (const [i, f] of files.entries()) await prisma.kartuLampiran.create({ data: { kartuId: k.id, nama: String(f.originalname ?? 'gambar').slice(0, 200), berkas: f.filename, mime: f.mimetype, ukuran: f.size, jenis: 'HASIL', tahap, revisiId: rev?.id ?? null, urutan: urutanAwal + i } })
+  await catat(k.id, `${files.length} gambar hasil diunggah`, `${ctx.nama} (freelance)`)
+  return res.status(201).json({ success: true, data: { jumlah: files.length } })
+})
+// POST /api/circle/ws/publik/fl/:token/kartu/:id/aksi { aksi: mulai|kirim|kirimRevisi|catatan, teks }
+export const freelanceAksi = wrap(async (req, res) => {
+  const ctx = await dariToken(req, res); if (!ctx) return
+  const k = await kartuMilikFreelance(req, res, ctx); if (!k) return
+  const oleh = `${ctx.nama} (freelance)`, aksiNya = req.body?.aksi
+  const ubahTahap = async (tahap, tahapKerja, pesan) => {
+    await prisma.kartuKerja.update({ where: { id: k.id }, data: { tahap, tahapKerja } })
+    await sinkronOrder(k, tahap); await catat(k.id, pesan, oleh, JENIS_AKSI[aksiNya] ?? null)
+    const pa = PUSH_AKSI[aksiNya]; if (pa) pushKartu(k, pa[0], pa[1], `${k.judul}: ${pesan} (${ctx.nama})`)
+    return res.json({ success: true, data: { tahap } })
+  }
+  const adaHasil = (where) => prisma.kartuLampiran.count({ where: { kartuId: k.id, jenis: 'HASIL', berkas: { not: null }, ...where } })
+  switch (aksiNya) {
+    case 'catatan': {
+      const t = teks(req.body.teks, 280); if (!t) return gagal(res, 422, 'Tulis catatannya dulu')
+      await catat(k.id, `Progres: ${t}`, oleh)
+      return res.json({ success: true, data: { ok: true } })
+    }
+    case 'mulai':
+      if (k.tahap !== 'TODO') return gagal(res, 409, 'Card sudah dimulai')
+      return ubahTahap('SKETCH', null, 'Mulai dikerjakan')
+    case 'kirim':
+      if (!TAHAP_KERJA.includes(k.tahap)) return gagal(res, 409, 'Card tidak sedang di tahap kerja')
+      if (!(await adaHasil({ tahap: k.tahap, revisiId: null }))) return gagal(res, 422, `Unggah minimal 1 gambar hasil ${NAMA_TAHAP[k.tahap]} dulu`)
+      return ubahTahap('TUNGGU', k.tahap, `Hasil ${NAMA_TAHAP[k.tahap]} dikirim untuk approval`)
+    case 'kirimRevisi': {
+      if (k.tahap !== 'REVISI') return gagal(res, 409, 'Card tidak sedang direvisi')
+      const rev = await prisma.kartuRevisi.findFirst({ where: { kartuId: k.id, status: 'HARUS' }, orderBy: { createdAt: 'desc' } })
+      if (rev) {
+        if (!(await adaHasil({ revisiId: rev.id }))) return gagal(res, 422, 'Unggah minimal 1 gambar hasil revisi dulu')
+        await prisma.kartuRevisi.update({ where: { id: rev.id }, data: { status: 'DIKIRIM' } })
+      }
+      return ubahTahap('TUNGGU', k.tahapKerja, `Hasil revisi ${NAMA_TAHAP[k.tahapKerja] ?? ''} dikirim`)
+    }
+    default: return gagal(res, 422, 'Aksi tidak dikenal')
+  }
 })

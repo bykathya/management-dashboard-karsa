@@ -3193,3 +3193,15 @@ model PushLangganan {
 
   @@index([userId])
 }
+
+/// Link pribadi freelance (26 Des 2026): freelance tidak punya akun; satu token acak per freelance per studio untuk halaman
+/// /freelance/:token di web kerja (lihat card order yang ia pegang, unggah hasil, kirim ke admin). Ganti link = token baru.
+model FreelanceTautan {
+  id                String   @id @default(cuid())
+  studioId          String
+  talentEksternalId String
+  token             String   @unique
+  createdAt         DateTime @default(now())
+
+  @@unique([studioId, talentEksternalId])
+}
