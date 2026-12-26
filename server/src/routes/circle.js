@@ -447,6 +447,7 @@ router.put('/tagihan/penerbit', authenticate, populateRoles, Tg.simpanPengaturan
 router.get('/tagihan/layak', authenticate, populateRoles, Tg.getLayak)
 router.get('/tagihan/ph', authenticate, populateRoles, Tg.daftarPh)
 router.post('/tagihan/ph', authenticate, populateRoles, Tg.buatPh)
+router.post('/tagihan/ph/manual', authenticate, populateRoles, Tg.buatPhManual)
 router.get('/tagihan/ph/:id', authenticate, populateRoles, Tg.detailPh)
 router.get('/tagihan', authenticate, populateRoles, Tg.getDaftar)
 router.post('/tagihan', authenticate, populateRoles, Tg.buat)

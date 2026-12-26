@@ -5,6 +5,8 @@ import { kelolaStudio } from '../utils/roles.js'
 import { peranKerja, saringAkun } from './circle.js'
 import { sinkronBayar } from './circleOrder.js'
 import { muatPosisiTagih } from '../utils/posisiTagihDb.js'
+import { randomBytes } from 'crypto'
+import { buatOrderPhManual, cekPelempar } from './circleDailySheet.js'
 
 // TAGIHAN KOMUNITAS web circle (21 Okt 2026) — adaptasi OGS CommunityInvoice, sisi staf. Gabung beberapa order SATU klien → satu tagihan.
 // DRAFT → DITAGIH → LUNAS (lunas = status bayar order ikut LUNAS). Nilai tagihan = nilaiKotor order (Rp). Tanpa portal pihak luar.
@@ -262,7 +264,7 @@ export const daftarPh = wrap(async (req, res) => {
   // Invoice PH lama dicari dari ORDER-nya (bukan nama klien): invoice yang dibuat dari card dulu memakai nama PIC sebagai klien
   const phOrder = await prisma.orderProduksi.findMany({ where: { studioId, pelemparNama: { not: null } }, select: { id: true, pelemparNama: true } })
   const pelemparDari = new Map(phOrder.map(o => [o.id, o.pelemparNama]))
-  const lalu = phOrder.length ? await prisma.tagihanKomunitas.findMany({ where: { studioId, status: { not: 'BATAL' }, item: { some: { orderId: { in: phOrder.map(o => o.id) } } } }, orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, nomor: true, klien: true, total: true, status: true, ditagihPada: true, createdAt: true, item: { select: { orderId: true } } } }) : []
+  const lalu = await prisma.tagihanKomunitas.findMany({ where: { studioId, status: { not: 'BATAL' }, item: { some: { OR: [{ orderId: { in: phOrder.map(o => o.id) } }, { orderId: { startsWith: MANUAL } }] } } }, orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, nomor: true, klien: true, total: true, status: true, ditagihPada: true, createdAt: true, item: { select: { orderId: true } } } })
   return res.json({ success: true, data: { grup: [...grup.values()].sort((a, b) => a.pelempar.localeCompare(b.pelempar, 'id')), invoice: lalu.map(t => ({ id: t.id, nomor: t.nomor, klien: pelemparDari.get(t.item[0]?.orderId) ?? t.klien, total: t.total, status: t.status, tanggal: t.ditagihPada ?? t.createdAt, jumlahOrder: t.item.length })) } })
 })
 // POST /api/circle/tagihan/ph { studioId, pelempar, orderIds } — buat satu invoice untuk studio pelempar itu
@@ -288,7 +290,8 @@ export const detailPh = wrap(async (req, res) => {
   if (!t) return gagal(res, 404, 'Invoice tidak ditemukan')
   if (!(await aksesPh(req, res, t.studioId))) return
   const o = await prisma.orderProduksi.findMany({ where: { id: { in: t.item.map(i => i.orderId) } }, select: { pelemparNama: true } })
-  if (!o.length || o.some(x => !x.pelemparNama)) return gagal(res, 403, 'Ini bukan invoice PH')
+  const manual = t.item.filter(i => i.orderId.startsWith(MANUAL)).length
+  if (o.length + manual !== t.item.length || o.some(x => !x.pelemparNama)) return gagal(res, 403, 'Ini bukan invoice PH')
   return res.json({ success: true, data: { ...(await denganPh(t)), penerbit: await penerbit(t.studioId) } })
 })
 // Judul baris invoice = judul card (lebih jelas untuk studio pelempar daripada kategori order)
@@ -297,5 +300,43 @@ async function denganPh(t) {
   const kartu = new Map((await prisma.kartuKerja.findMany({ where: { orderId: { in: t.item.map(i => i.orderId) } }, select: { orderId: true, judul: true } })).map(k => [k.orderId, k.judul]))
   // "Kepada" di invoice PH = studio pelempar
   const pel = (await prisma.orderProduksi.findFirst({ where: { id: { in: t.item.map(i => i.orderId) }, pelemparNama: { not: null } }, select: { pelemparNama: true } }))?.pelemparNama
-  return { ...d, klien: pel ?? d.klien, item: d.item.map(x => ({ ...x, judul: kartu.get(x.orderId) ?? x.judul })) }
+  return { ...d, klien: pel ?? d.klien, item: d.item.map(x => ({ ...x, judul: x.orderId.startsWith(MANUAL) ? (x.keterangan ?? '—') : (kartu.get(x.orderId) ?? x.judul) })) }
 }
+
+// INVOICE PH MANUAL (26 Des 2026): admin menulis sendiri tujuan, baris pekerjaan & harga. Tanpa centang = dokumen saja (baris disimpan
+// dengan kode MANUAL-…, tidak menyentuh Daily Sheet/omset). Dengan centang "Catat juga ke Daily Sheet" = tiap baris jadi order PH LTK
+// pada tanggal order yang dipilih.
+const MANUAL = 'MANUAL-'
+export const buatPhManual = wrap(async (req, res) => {
+  const { studioId, kepada, baris, catatan, catat, tanggal } = req.body ?? {}
+  if (!(await aksesPh(req, res, studioId))) return
+  const ke = String(kepada ?? '').trim().replace(/\s+/g, ' ').slice(0, 120)
+  if (!ke) return gagal(res, 422, 'Isi nama studio tujuan')
+  if (!Array.isArray(baris) || !baris.length || baris.length > 30) return gagal(res, 422, 'Isi 1 sampai 30 baris pekerjaan')
+  const isi = []
+  for (const b of baris) {
+    const p = String(b?.pekerjaan ?? '').trim().slice(0, 200), h = Number(String(b?.harga ?? '').replace(/[^\d]/g, ''))
+    if (!p || !Number.isSafeInteger(h) || h <= 0 || h > 2_000_000_000) return gagal(res, 422, 'Setiap baris perlu nama pekerjaan dan harga')
+    isi.push({ p, h })
+  }
+  const cat = String(catatan ?? '').trim().slice(0, 500) || null
+  let tujuan = ke, item
+  if (catat) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(tanggal ?? '')) || Number.isNaN(Date.parse(tanggal))) return gagal(res, 422, 'Pilih tanggal order untuk Daily Sheet')
+    const cek = await cekPelempar(studioId, ke); if (cek.galat) return gagal(res, 422, cek.galat)
+    item = []
+    for (const [i, x] of isi.entries()) {
+      const r = await buatOrderPhManual({ studioId, pelemparNama: ke, judul: x.p, nilai: x.h, tanggal, userId: req.user.id })
+      if (r.galat) return gagal(res, 422, r.galat)
+      tujuan = r.pelempar
+      item.push({ orderId: r.order.id, jumlah: x.h, urutan: i })
+    }
+  } else {
+    item = isi.map((x, i) => ({ orderId: MANUAL + randomBytes(9).toString('hex'), keterangan: x.p, jumlah: x.h, urutan: i }))
+  }
+  let t = null
+  for (let i = 0; i < 3 && !t; i++) {
+    try { t = await prisma.tagihanKomunitas.create({ data: { nomor: await nomorBaru(), studioId, klien: tujuan, total: T.hitungTotal(item), catatan: cat, status: 'DITAGIH', ditagihPada: new Date(), dibuatOlehId: req.user.id, item: { create: item } }, include: { item: true } }) } catch (e) { if (e?.code !== 'P2002' || i === 2) throw e }
+  }
+  return res.status(201).json({ success: true, data: { ...(await denganPh(t)), penerbit: await penerbit(studioId) } })
+})
