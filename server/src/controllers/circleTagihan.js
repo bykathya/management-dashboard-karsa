@@ -112,20 +112,23 @@ export const getPengaturanInvoice = wrap(async (req, res) => {
   const p = await akses(req, res, studioId); if (!p) return
   const x = await prisma.pengaturanInvoice.findUnique({ where: { studioId } })
   const pengelola = await kelolaStudio(peranKerja(req), studioId)
+  const bolehUbah = pengelola || (p.manajer && !p.lihatSaja)
   // Rekening Ekosistem (StudioRekening) untuk mengisi invoice — keputusan user 9 Nov 2026: boleh, asal aman. HANYA dikirim ke pengelola unit itu
   // (Koordinator/Secondline ke atas via kelolaStudio), hanya di endpoint ini; talent, marketer, Admin Market, pemilik & unit lain tidak menerimanya.
   const rekeningInternal = pengelola
     ? (await prisma.studioRekening.findMany({ where: { studioId }, orderBy: { createdAt: 'asc' }, select: { namaBank: true, nomorRekening: true, atasNama: true } })).map(r => ({ namaBank: r.namaBank, nomorRekening: r.nomorRekening, atasNama: r.atasNama }))
     : []
   // Siapa yang boleh mengisi (hanya nama): supaya yang tidak punya wewenang tahu harus meminta ke siapa (laporan tim 10 Nov 2026)
-  const yangBoleh = pengelola ? [] : (await prisma.userRole.findMany({ where: { studioId, roleType: { in: ['KOORDINATOR', 'PENDAMPING'] }, user: { statusAktif: true } }, select: { user: { select: { nama: true } } } })).map(r => r.user.nama)
-  return res.json({ success: true, data: { namaPenerbit: x?.namaPenerbit ?? '', rekening: x?.rekening ?? '', catatanKaki: x?.catatanKaki ?? '', bisaUbah: pengelola, yangBoleh: [...new Set(yangBoleh)], rekeningInternal, contoh: await penerbit(studioId) } })
+  const yangBoleh = bolehUbah ? [] : (await prisma.userRole.findMany({ where: { studioId, roleType: { in: ['KOORDINATOR', 'PENDAMPING'] }, user: { statusAktif: true } }, select: { user: { select: { nama: true } } } })).map(r => r.user.nama)
+  return res.json({ success: true, data: { namaPenerbit: x?.namaPenerbit ?? '', rekening: x?.rekening ?? '', catatanKaki: x?.catatanKaki ?? '', bisaUbah: bolehUbah, yangBoleh: [...new Set(yangBoleh)], rekeningInternal, contoh: await penerbit(studioId) } })
 })
 // Hanya pengelola unit (Koordinator = CEO unit); Admin Market & pemilik tidak mengubah data penerima uang
 export const simpanPengaturanInvoice = wrap(async (req, res) => {
   const { studioId } = req.query
-  if (!(await akses(req, res, studioId))) return
-  if (!(await kelolaStudio(peranKerja(req), studioId))) return gagal(res, 403, 'Hanya Koordinator unit yang bisa mengubah data penerbit invoice')
+  const p = await akses(req, res, studioId); if (!p) return
+  // 26 Des 2026 (keputusan Kepala Circle): admin produksi unit yang mengurus invoice PH (Admin Market unit itu) juga boleh mengisi nama & rekening
+  // di invoice. Rekening internal (StudioRekening) tetap hanya untuk pengelola unit.
+  if (!((await kelolaStudio(peranKerja(req), studioId)) || (p.manajer && !p.lihatSaja))) return gagal(res, 403, 'Hanya Koordinator atau admin unit yang bisa mengubah data penerbit invoice')
   const t = (v, maks) => { const s = String(v ?? '').trim(); return s ? s.slice(0, maks) : null }
   const data = { namaPenerbit: t(req.body?.namaPenerbit, 120), rekening: t(req.body?.rekening, 500), catatanKaki: t(req.body?.catatanKaki, 500), diubahOleh: req.user.id }
   await prisma.pengaturanInvoice.upsert({ where: { studioId }, update: data, create: { studioId, ...data } })
@@ -236,6 +239,7 @@ export const dariKartu = wrap(async (req, res) => {
   const k = await prisma.kartuKerja.findUnique({ where: { id: req.params.kartuId }, select: { id: true, studioId: true, orderId: true, pelemparNama: true, tahap: true } })
   if (!k) return gagal(res, 404, 'Card tidak ditemukan')
   const p = await akses(req, res, k.studioId); if (!p) return
+  if (p.lihatSaja) return gagal(res, 403, 'Mode lihat saja tidak bisa membuat invoice')
   if (!k.pelemparNama) return gagal(res, 422, 'Invoice dari card hanya untuk order PH')
   if (!k.orderId) return gagal(res, 422, 'Masukkan card ini ke Daily Sheet dulu')
   if (k.tahap !== 'DONE') return gagal(res, 409, 'Invoice bisa dibuat setelah card Done')
@@ -245,7 +249,7 @@ export const dariKartu = wrap(async (req, res) => {
     const o = await prisma.orderProduksi.findUnique({ where: { id: k.orderId }, select: { klien: true, statusBayar: true } })
     if (!o) return gagal(res, 404, 'Order card ini tidak ditemukan')
     if (o.statusBayar === 'LUNAS') return gagal(res, 409, 'Order ini sudah lunas, tidak perlu invoice')
-    const s = await susunItem(k.studioId, o.klien, [k.orderId], null, p); if (s.galat) return gagal(res, 422, s.galat)
+    const s = await susunItem(k.studioId, o.klien, [k.orderId], null, { ...p, akunAdmin: null }); if (s.galat) return gagal(res, 422, s.galat)
     for (let i = 0; i < 3 && !id; i++) {
       try {
         id = (await prisma.tagihanKomunitas.create({ data: { nomor: await nomorBaru(), studioId: k.studioId, klien: o.klien.trim(), total: T.hitungTotal(s.item), status: 'DITAGIH', ditagihPada: new Date(), dibuatOlehId: req.user.id, item: { create: s.item } } })).id
