@@ -91,6 +91,22 @@ Order PH dari studio lain masuk lewat satu link form. Link ini bisa diisi siapa 
 
 Setelah form dikirim, studio pelempar mendapat **link Pantau**. Dari link itu mereka bisa melihat tahap pekerjaan dan gambar terakhir yang sudah di-approve.
 
+## Freelance
+
+Halaman ini berisi card yang dikerjakan freelance. Freelance tidak punya akun. Mereka bekerja lewat link pribadi yang kamu kirim.
+
+1. **Pilih freelance di card.** Buka card di Workspace, klik **Edit brief**, lalu di kotak Illustrator pilih nama di bagian **Freelance** dan isi fee-nya. Card tetap ada di Workspace dengan label "Freelance · nama", dan muncul di halaman ini.
+2. **Kirim link.** Klik **Buat link** atau **Salin link** di samping nama freelance, lalu kirim lewat WhatsApp. Satu link berlaku untuk semua card freelance itu.
+3. **Freelance mengerjakan.** Dari link itu, freelance melihat brief, moodboard, deadline, dan fee-nya. Mereka mengunggah gambar atau video hasil (MP4 dan GIF maks. 50 MB), menulis catatan progres, mengirim source file (link Drive atau file maks. 500 MB), lalu klik **Kirim ke admin**.
+4. **Kamu cek.** Card yang dikirim pindah ke kolom **Waiting for Approval**. Buka card lalu pilih **Approve** atau **Revisi**. Catatan revisi langsung muncul di halaman freelance.
+5. **Selesai dan bayar.** Kalau card terhubung ke Daily Sheet, nama dan fee freelance ikut tercatat di tim order dan muncul di **Bayar freelance**.
+
+Hal yang perlu diingat:
+- Klik nama freelance di bagian atas untuk melihat card milik orang itu saja.
+- Kalau link bocor atau freelance sudah tidak bekerja sama lagi, klik **Ganti link**. Link lama langsung tidak bisa dipakai.
+- Nama freelance diambil dari menu **Freelancer**. Kalau namanya belum ada, tambahkan dulu di sana.
+- Video hasil dan source file terhapus otomatis 30 hari setelah card Done.
+
 ## Archive
 
 Archive menyimpan card yang sudah Done lebih dari 24 jam, termasuk card lama hasil impor dari Trello.
