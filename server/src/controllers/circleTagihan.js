@@ -259,9 +259,11 @@ export const daftarPh = wrap(async (req, res) => {
     g.order.push({ id: o.id, judul: o.kartuKerja?.judul ?? o.judul, nilai: o.nilaiKotor, selesai: o.kartuKerja?.selesaiPada ?? o.tanggalSelesai })
     g.total += o.nilaiKotor; grup.set(o.pelemparNama, g)
   }
-  const nama = [...new Set((await prisma.orderProduksi.findMany({ where: { studioId, pelemparNama: { not: null } }, select: { pelemparNama: true }, distinct: ['pelemparNama'] })).map(x => x.pelemparNama))]
-  const lalu = nama.length ? await prisma.tagihanKomunitas.findMany({ where: { studioId, klien: { in: nama }, status: { not: 'BATAL' } }, orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, nomor: true, klien: true, total: true, status: true, ditagihPada: true, createdAt: true, _count: { select: { item: true } } } }) : []
-  return res.json({ success: true, data: { grup: [...grup.values()].sort((a, b) => a.pelempar.localeCompare(b.pelempar, 'id')), invoice: lalu.map(t => ({ id: t.id, nomor: t.nomor, klien: t.klien, total: t.total, status: t.status, tanggal: t.ditagihPada ?? t.createdAt, jumlahOrder: t._count.item })) } })
+  // Invoice PH lama dicari dari ORDER-nya (bukan nama klien): invoice yang dibuat dari card dulu memakai nama PIC sebagai klien
+  const phOrder = await prisma.orderProduksi.findMany({ where: { studioId, pelemparNama: { not: null } }, select: { id: true, pelemparNama: true } })
+  const pelemparDari = new Map(phOrder.map(o => [o.id, o.pelemparNama]))
+  const lalu = phOrder.length ? await prisma.tagihanKomunitas.findMany({ where: { studioId, status: { not: 'BATAL' }, item: { some: { orderId: { in: phOrder.map(o => o.id) } } } }, orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, nomor: true, klien: true, total: true, status: true, ditagihPada: true, createdAt: true, item: { select: { orderId: true } } } }) : []
+  return res.json({ success: true, data: { grup: [...grup.values()].sort((a, b) => a.pelempar.localeCompare(b.pelempar, 'id')), invoice: lalu.map(t => ({ id: t.id, nomor: t.nomor, klien: pelemparDari.get(t.item[0]?.orderId) ?? t.klien, total: t.total, status: t.status, tanggal: t.ditagihPada ?? t.createdAt, jumlahOrder: t.item.length })) } })
 })
 // POST /api/circle/tagihan/ph { studioId, pelempar, orderIds } — buat satu invoice untuk studio pelempar itu
 export const buatPh = wrap(async (req, res) => {
@@ -286,7 +288,7 @@ export const detailPh = wrap(async (req, res) => {
   if (!t) return gagal(res, 404, 'Invoice tidak ditemukan')
   if (!(await aksesPh(req, res, t.studioId))) return
   const o = await prisma.orderProduksi.findMany({ where: { id: { in: t.item.map(i => i.orderId) } }, select: { pelemparNama: true } })
-  if (!o.length || o.some(x => x.pelemparNama !== t.klien)) return gagal(res, 403, 'Ini bukan invoice PH')
+  if (!o.length || o.some(x => !x.pelemparNama)) return gagal(res, 403, 'Ini bukan invoice PH')
   return res.json({ success: true, data: { ...(await denganPh(t)), penerbit: await penerbit(t.studioId) } })
 })
 // Judul baris invoice = judul card (lebih jelas untuk studio pelempar daripada kategori order)
