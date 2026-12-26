@@ -228,3 +228,30 @@ export const buatInvoiceOrder = wrap(async (req, res) => {
     } catch (e) { if (e?.code !== 'P2002' || i === 2) throw e }
   }
 })
+
+// INVOICE ORDER PH dari card (26 Des 2026, permintaan Kepala Circle): card PH yang sudah Done → satu klik jadi invoice siap cetak.
+// Memakai tagihan biasa (satu order). Kalau order sudah punya tagihan yang belum batal, tagihan itu yang dibuka lagi (tidak dobel).
+// POST /api/circle/tagihan/dari-kartu/:kartuId
+export const dariKartu = wrap(async (req, res) => {
+  const k = await prisma.kartuKerja.findUnique({ where: { id: req.params.kartuId }, select: { id: true, studioId: true, orderId: true, pelemparNama: true, tahap: true } })
+  if (!k) return gagal(res, 404, 'Card tidak ditemukan')
+  const p = await akses(req, res, k.studioId); if (!p) return
+  if (!k.pelemparNama) return gagal(res, 422, 'Invoice dari card hanya untuk order PH')
+  if (!k.orderId) return gagal(res, 422, 'Masukkan card ini ke Daily Sheet dulu')
+  if (k.tahap !== 'DONE') return gagal(res, 409, 'Invoice bisa dibuat setelah card Done')
+  const ada = await prisma.tagihanKomunitas.findFirst({ where: { studioId: k.studioId, status: { not: 'BATAL' }, item: { some: { orderId: k.orderId } } }, orderBy: { createdAt: 'desc' }, select: { id: true } })
+  let id = ada?.id
+  if (!id) {
+    const o = await prisma.orderProduksi.findUnique({ where: { id: k.orderId }, select: { klien: true, statusBayar: true } })
+    if (!o) return gagal(res, 404, 'Order card ini tidak ditemukan')
+    if (o.statusBayar === 'LUNAS') return gagal(res, 409, 'Order ini sudah lunas, tidak perlu invoice')
+    const s = await susunItem(k.studioId, o.klien, [k.orderId], null, p); if (s.galat) return gagal(res, 422, s.galat)
+    for (let i = 0; i < 3 && !id; i++) {
+      try {
+        id = (await prisma.tagihanKomunitas.create({ data: { nomor: await nomorBaru(), studioId: k.studioId, klien: o.klien.trim(), total: T.hitungTotal(s.item), status: 'DITAGIH', ditagihPada: new Date(), dibuatOlehId: req.user.id, item: { create: s.item } } })).id
+      } catch (e) { if (e?.code !== 'P2002' || i === 2) throw e }
+    }
+  }
+  const t = await prisma.tagihanKomunitas.findUnique({ where: { id }, include: { item: true } })
+  return res.json({ success: true, data: { ...(await dengan(t)), penerbit: await penerbit(k.studioId), baru: !ada } })
+})
