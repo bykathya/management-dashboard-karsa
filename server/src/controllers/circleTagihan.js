@@ -232,30 +232,66 @@ export const buatInvoiceOrder = wrap(async (req, res) => {
   }
 })
 
-// INVOICE ORDER PH dari card (26 Des 2026, permintaan Kepala Circle): card PH yang sudah Done → satu klik jadi invoice siap cetak.
-// Memakai tagihan biasa (satu order). Kalau order sudah punya tagihan yang belum batal, tagihan itu yang dibuka lagi (tidak dobel).
-// POST /api/circle/tagihan/dari-kartu/:kartuId
-export const dariKartu = wrap(async (req, res) => {
-  const k = await prisma.kartuKerja.findUnique({ where: { id: req.params.kartuId }, select: { id: true, studioId: true, orderId: true, pelemparNama: true, tahap: true } })
-  if (!k) return gagal(res, 404, 'Card tidak ditemukan')
-  const p = await akses(req, res, k.studioId); if (!p) return
-  if (p.lihatSaja) return gagal(res, 403, 'Mode lihat saja tidak bisa membuat invoice')
-  if (!k.pelemparNama) return gagal(res, 422, 'Invoice dari card hanya untuk order PH')
-  if (!k.orderId) return gagal(res, 422, 'Masukkan card ini ke Daily Sheet dulu')
-  if (k.tahap !== 'DONE') return gagal(res, 409, 'Invoice bisa dibuat setelah card Done')
-  const ada = await prisma.tagihanKomunitas.findFirst({ where: { studioId: k.studioId, status: { not: 'BATAL' }, item: { some: { orderId: k.orderId } } }, orderBy: { createdAt: 'desc' }, select: { id: true } })
-  let id = ada?.id
-  if (!id) {
-    const o = await prisma.orderProduksi.findUnique({ where: { id: k.orderId }, select: { klien: true, statusBayar: true } })
-    if (!o) return gagal(res, 404, 'Order card ini tidak ditemukan')
-    if (o.statusBayar === 'LUNAS') return gagal(res, 409, 'Order ini sudah lunas, tidak perlu invoice')
-    const s = await susunItem(k.studioId, o.klien, [k.orderId], null, { ...p, akunAdmin: null }); if (s.galat) return gagal(res, 422, s.galat)
-    for (let i = 0; i < 3 && !id; i++) {
-      try {
-        id = (await prisma.tagihanKomunitas.create({ data: { nomor: await nomorBaru(), studioId: k.studioId, klien: o.klien.trim(), total: T.hitungTotal(s.item), status: 'DITAGIH', ditagihPada: new Date(), dibuatOlehId: req.user.id, item: { create: s.item } } })).id
-      } catch (e) { if (e?.code !== 'P2002' || i === 2) throw e }
-    }
+// INVOICE PH PER STUDIO PELEMPAR (26 Des 2026, keputusan Kepala Circle): satu invoice menggabungkan semua order PH yang card-nya sudah Done
+// dan belum ditagih, untuk satu studio pelempar (berapa pun bulannya). Order yang sudah masuk tagihan (belum batal) tidak ikut lagi.
+// Admin unit (Admin Market) boleh, termasuk yang dibatasi per akun jualan: order PH selalu tercatat di akun 'Order Internal'.
+async function orderPhSiap(studioId) {
+  const [orders, sudah] = await Promise.all([
+    prisma.orderProduksi.findMany({ where: { studioId, pelemparNama: { not: null }, status: { not: 'BATAL' }, statusBayar: { not: 'LUNAS' }, nilaiKotor: { gt: 0 }, kartuKerja: { is: { tahap: 'DONE' } } },
+      select: { id: true, judul: true, klien: true, pelemparNama: true, nilaiKotor: true, tanggalSelesai: true, kartuKerja: { select: { judul: true, selesaiPada: true } } }, orderBy: { tanggalMasuk: 'asc' } }),
+    orderSudahDitagih(studioId),
+  ])
+  return orders.filter(o => !sudah.has(o.id))
+}
+async function aksesPh(req, res, studioId) {
+  const p = await akses(req, res, studioId); if (!p) return null
+  if (p.lihatSaja) { gagal(res, 403, 'Mode lihat saja tidak bisa membuat invoice'); return null }
+  return p
+}
+// GET /api/circle/tagihan/ph?studioId — daftar per studio pelempar + invoice PH terakhir
+export const daftarPh = wrap(async (req, res) => {
+  const { studioId } = req.query
+  if (!(await aksesPh(req, res, studioId))) return
+  const siap = await orderPhSiap(studioId)
+  const grup = new Map()
+  for (const o of siap) {
+    const g = grup.get(o.pelemparNama) ?? { pelempar: o.pelemparNama, order: [], total: 0 }
+    g.order.push({ id: o.id, judul: o.kartuKerja?.judul ?? o.judul, nilai: o.nilaiKotor, selesai: o.kartuKerja?.selesaiPada ?? o.tanggalSelesai })
+    g.total += o.nilaiKotor; grup.set(o.pelemparNama, g)
   }
-  const t = await prisma.tagihanKomunitas.findUnique({ where: { id }, include: { item: true } })
-  return res.json({ success: true, data: { ...(await dengan(t)), penerbit: await penerbit(k.studioId), baru: !ada } })
+  const nama = [...new Set((await prisma.orderProduksi.findMany({ where: { studioId, pelemparNama: { not: null } }, select: { pelemparNama: true }, distinct: ['pelemparNama'] })).map(x => x.pelemparNama))]
+  const lalu = nama.length ? await prisma.tagihanKomunitas.findMany({ where: { studioId, klien: { in: nama }, status: { not: 'BATAL' } }, orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, nomor: true, klien: true, total: true, status: true, ditagihPada: true, createdAt: true, _count: { select: { item: true } } } }) : []
+  return res.json({ success: true, data: { grup: [...grup.values()].sort((a, b) => a.pelempar.localeCompare(b.pelempar, 'id')), invoice: lalu.map(t => ({ id: t.id, nomor: t.nomor, klien: t.klien, total: t.total, status: t.status, tanggal: t.ditagihPada ?? t.createdAt, jumlahOrder: t._count.item })) } })
 })
+// POST /api/circle/tagihan/ph { studioId, pelempar, orderIds } — buat satu invoice untuk studio pelempar itu
+export const buatPh = wrap(async (req, res) => {
+  const { studioId, pelempar, orderIds } = req.body ?? {}
+  if (!(await aksesPh(req, res, studioId))) return
+  if (!String(pelempar ?? '').trim()) return gagal(res, 422, 'Pilih studio pelempar')
+  if (!Array.isArray(orderIds) || !orderIds.length) return gagal(res, 422, 'Pilih minimal satu order')
+  if (new Set(orderIds).size !== orderIds.length) return gagal(res, 422, 'Ada order yang dipilih dua kali')
+  const peta = new Map((await orderPhSiap(studioId)).filter(o => o.pelemparNama === pelempar).map(o => [o.id, o]))
+  const tak = orderIds.filter(id => !peta.has(id))
+  if (tak.length) return gagal(res, 422, `${tak.length} order tidak bisa ditagih (sudah ditagih, belum Done, atau bukan dari studio ini). Muat ulang halaman.`)
+  const item = orderIds.map((id, i) => ({ orderId: id, jumlah: peta.get(id).nilaiKotor, urutan: i }))
+  let t = null
+  for (let i = 0; i < 3 && !t; i++) {
+    try { t = await prisma.tagihanKomunitas.create({ data: { nomor: await nomorBaru(), studioId, klien: pelempar, total: T.hitungTotal(item), status: 'DITAGIH', ditagihPada: new Date(), dibuatOlehId: req.user.id, item: { create: item } }, include: { item: true } }) } catch (e) { if (e?.code !== 'P2002' || i === 2) throw e }
+  }
+  return res.status(201).json({ success: true, data: { ...(await denganPh(t)), penerbit: await penerbit(studioId) } })
+})
+// GET /api/circle/tagihan/ph/:id — buka lagi invoice PH (untuk cetak ulang)
+export const detailPh = wrap(async (req, res) => {
+  const t = await prisma.tagihanKomunitas.findUnique({ where: { id: req.params.id }, include: { item: true } })
+  if (!t) return gagal(res, 404, 'Invoice tidak ditemukan')
+  if (!(await aksesPh(req, res, t.studioId))) return
+  const o = await prisma.orderProduksi.findMany({ where: { id: { in: t.item.map(i => i.orderId) } }, select: { pelemparNama: true } })
+  if (!o.length || o.some(x => x.pelemparNama !== t.klien)) return gagal(res, 403, 'Ini bukan invoice PH')
+  return res.json({ success: true, data: { ...(await denganPh(t)), penerbit: await penerbit(t.studioId) } })
+})
+// Judul baris invoice = judul card (lebih jelas untuk studio pelempar daripada kategori order)
+async function denganPh(t) {
+  const d = await dengan(t)
+  const kartu = new Map((await prisma.kartuKerja.findMany({ where: { orderId: { in: t.item.map(i => i.orderId) } }, select: { orderId: true, judul: true } })).map(k => [k.orderId, k.judul]))
+  return { ...d, item: d.item.map(x => ({ ...x, judul: kartu.get(x.orderId) ?? x.judul })) }
+}
