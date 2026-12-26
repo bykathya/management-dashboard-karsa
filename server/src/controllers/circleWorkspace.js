@@ -152,7 +152,8 @@ export const detail = wrap(async (req, res) => {
     cek: { orderBy: [{ urutan: 'asc' }] }, notes: { orderBy: { createdAt: 'desc' } }, revisi: { orderBy: { createdAt: 'desc' } }, jadwal: { orderBy: { tanggal: 'asc' } },
     riwayat: { orderBy: { createdAt: 'desc' }, take: 40 }, lampiran: { orderBy: [{ urutan: 'asc' }, { createdAt: 'desc' }], select: { id: true, nama: true, url: true, jenis: true, catatan: true, cover: true, revisiId: true, tahap: true, olehNama: true, olehId: true, createdAt: true, berkas: true, urutan: true } }, _count: { select: { lampiran: true } } } })
   const tim = await anggotaStudio(k.studioId)
-  return res.json({ success: true, data: { ...ringkas(k, tim), kelola: a.kelola, milikSaya: milik(k, req.user.id),
+  const flDetail = gabungFl((await freelancePerOrder(k.orderId ? [k.orderId] : [])).get(k.orderId), k, await namaFreelance(k.freelanceId ? [k.freelanceId] : []))
+  return res.json({ success: true, data: { ...ringkas(k, tim), freelance: flDetail, kelola: a.kelola, milikSaya: milik(k, req.user.id),
     hargaPh: a.kelola ? k.hargaPh : null, // uang hanya untuk pengelola unit
     briefDetail: k.briefDetail, briefSize: k.briefSize, briefSource: k.briefSource, briefTalent: k.briefTalent, palet: k.palet ? k.palet.split(',') : [], driveUrl: k.driveUrl, trelloUrl: k.trelloUrl,
     cekDaftar: k.cek, notes: k.notes, revisiDaftar: k.revisi, riwayat: k.riwayat,
