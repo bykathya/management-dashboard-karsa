@@ -168,6 +168,8 @@ function isiKartu(b, lama = {}) {
   if (b.judul !== undefined) { const v = teks(b.judul, 200); if (!v) return { galat: 'Judul card wajib diisi' }; d.judul = v }
   else if (!lama.id) return { galat: 'Judul card wajib diisi' }
   for (const [k, n] of [['jenis', 80], ['akunNama', 80], ['briefDetail', 6000], ['briefSize', 200], ['briefSource', 300], ['briefTalent', 300]]) if (b[k] !== undefined) d[k] = teks(b[k], n)
+  // 26 Des 2026: card PH lama (dari Trello) belum punya studio pelempar → admin boleh mengisinya SEKALI (setelah itu tetap, karena dipakai Daily Sheet & invoice)
+  if (b.pelemparNama !== undefined && lama.id && !lama.pelemparNama) { const v = teks(b.pelemparNama, 120); if (v) d.pelemparNama = v }
   if (b.hargaPh !== undefined) { const h = hargaSah(b.hargaPh); if (h === false) return { galat: 'Harga harus angka Rupiah yang sah' }; d.hargaPh = h }
   if (b.driveUrl !== undefined) { if (b.driveUrl && !tautanSah(b.driveUrl)) return { galat: 'Link Drive harus diawali http:// atau https://' }; d.driveUrl = tautanSah(b.driveUrl) }
   if (b.deadline !== undefined) { const t = b.deadline ? tanggalSah(b.deadline) : null; if (b.deadline && !t) return { galat: 'Deadline tidak sah' }; d.deadline = t ? new Date(t + 'T00:00:00.000Z') : null }
