@@ -295,5 +295,7 @@ export const detailPh = wrap(async (req, res) => {
 async function denganPh(t) {
   const d = await dengan(t)
   const kartu = new Map((await prisma.kartuKerja.findMany({ where: { orderId: { in: t.item.map(i => i.orderId) } }, select: { orderId: true, judul: true } })).map(k => [k.orderId, k.judul]))
-  return { ...d, item: d.item.map(x => ({ ...x, judul: kartu.get(x.orderId) ?? x.judul })) }
+  // "Kepada" di invoice PH = studio pelempar
+  const pel = (await prisma.orderProduksi.findFirst({ where: { id: { in: t.item.map(i => i.orderId) }, pelemparNama: { not: null } }, select: { pelemparNama: true } }))?.pelemparNama
+  return { ...d, klien: pel ?? d.klien, item: d.item.map(x => ({ ...x, judul: kartu.get(x.orderId) ?? x.judul })) }
 }
