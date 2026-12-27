@@ -287,7 +287,7 @@ export const buatPh = wrap(async (req, res) => {
   if (!String(pelempar ?? '').trim()) return gagal(res, 422, 'Pilih studio pelempar')
   if (!Array.isArray(orderIds) || !orderIds.length) return gagal(res, 422, 'Pilih minimal satu order')
   if (new Set(orderIds).size !== orderIds.length) return gagal(res, 422, 'Ada order yang dipilih dua kali')
-  const peta = new Map((await orderPhSiap(studioId)).filter(o => o.pelemparNama === pelempar).map(o => [o.id, o]))
+  const peta = new Map((await orderPhSiap(studioId, new Date(Date.now() + 400 * 86400000))).filter(o => o.pelemparNama === pelempar).map(o => [o.id, o])) // aturan sama dengan daftar bulanan
   const tak = orderIds.filter(id => !peta.has(id))
   if (tak.length) return gagal(res, 422, `${tak.length} order tidak bisa ditagih (sudah ditagih, sudah lunas, atau bukan dari studio ini). Muat ulang halaman.`)
   if (orderIds.some(id => (peta.get(id).progresSheet ?? (peta.get(id).status === 'MASUK' ? 'WAITLIST' : '')) === 'WAITLIST')) return gagal(res, 422, 'Order Waitlist belum bisa ditagih')
