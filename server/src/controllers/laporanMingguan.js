@@ -29,9 +29,9 @@ import { KURS_BAWAAN } from '../utils/uang.js'
 import { fotoDariTautan } from '../utils/fotoTautan.js'
 import { ringkasBulanKpi, tanggalWib } from '../utils/kpi.js'
 
-const TIM_UNIT = ['KOORDINATOR', 'PENDAMPING', 'KADER', 'KARYAWAN', 'ADMIN_FUNGSIONAL', 'MAGANG'] // + Admin studio (5 Des 2026)
-const LABEL_POSISI = { KOORDINATOR: 'Koordinator', PENDAMPING: 'Secondline', KADER: 'Kader', KARYAWAN: 'Talent', ADMIN_FUNGSIONAL: 'Admin', MAGANG: 'Magang' }
-const URUT_POSISI = { KOORDINATOR: 0, PENDAMPING: 0, KADER: 1, KARYAWAN: 2, ADMIN_FUNGSIONAL: 2, MAGANG: 3 }
+const TIM_UNIT = ['KOORDINATOR', 'PENDAMPING', 'ART_DIRECTOR', 'KADER', 'KARYAWAN', 'ADMIN_FUNGSIONAL', 'MAGANG'] // + Admin studio (5 Des 2026)
+const LABEL_POSISI = { KOORDINATOR: 'Koordinator', PENDAMPING: 'Secondline', ART_DIRECTOR: 'Art Director', KADER: 'Kader', KARYAWAN: 'Talent', ADMIN_FUNGSIONAL: 'Admin', MAGANG: 'Magang' }
+const URUT_POSISI = { KOORDINATOR: 0, PENDAMPING: 0, ART_DIRECTOR: 1, KADER: 1, KARYAWAN: 2, ADMIN_FUNGSIONAL: 2, MAGANG: 3 }
 const LABEL_RUTIN = { SUPPORT: 'Support System', SUBSCRIPTION: 'Subscription/Langganan', LAINNYA: 'Lainnya' }
 const STATUS_ORDER = { MASUK: 'antre', PROSES: 'proses' }
 const STATUS_LEAD_BERJALAN = ['DISCUSSING', 'FOLLOW_UP', 'NEGO']

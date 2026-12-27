@@ -16,7 +16,7 @@ export const SKOR_FIELDS = [
 // sama dengan filter Ringkasan Performa.
 // + Secondline (3 Des 2026); + Admin studio (ADMIN_FUNGSIONAL ber-studioId, 5 Des 2026 keputusan Kepala Circle Karsa).
 // Semua kueri memakai studioId, jadi admin keuangan tingkat circle (studioId null) tidak ikut.
-export const ROLE_DINILAI = ['KOORDINATOR', 'PENDAMPING', 'KADER', 'KARYAWAN', 'MAGANG', 'ADMIN_FUNGSIONAL']
+export const ROLE_DINILAI = ['KOORDINATOR', 'PENDAMPING', 'ART_DIRECTOR', 'KADER', 'KARYAWAN', 'MAGANG', 'ADMIN_FUNGSIONAL']
 
 export function rataRataSkor(entry) {
   return SKOR_FIELDS.reduce((sum, k) => sum + entry[k], 0) / SKOR_FIELDS.length

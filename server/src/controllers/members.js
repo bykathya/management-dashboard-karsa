@@ -12,7 +12,7 @@ import { terapkanThpFf } from '../utils/thpFf.js'
 // addUserRole: kalau caller punya wewenang KOORDINATOR/PENDAMPING (atau lebih senior) ATAS
 // studio target (lihat canManageStudioRoles), dia boleh assign posisi-posisi ini walau nomor
 // ROLE_LEVEL-nya "lebih senior" dari role caller sendiri.
-const STUDIO_ROLES = ['KOORDINATOR', 'PENDAMPING', 'KARYAWAN', 'MAGANG', 'KADER', 'DIGNITY', 'PENASIHAT']
+const STUDIO_ROLES = ['KOORDINATOR', 'PENDAMPING', 'ART_DIRECTOR', 'KARYAWAN', 'MAGANG', 'KADER', 'DIGNITY', 'PENASIHAT']
 
 
 export const getAll = async (req, res) => {
@@ -554,7 +554,7 @@ export const updateProfile = async (req, res) => {
 // pernah lewat endpoint ini sama sekali walau valid di enum Prisma. Tetap ter-gate ketat oleh
 // canAssignScope() di bawah (scope kosong = HANYA SUPER_ADMIN yang boleh assign, lihat komentar
 // di utils/roles.js) -- menambahkannya ke sini tidak membuka celah privilege escalation baru.
-const VALID_ROLES = ['ADVISOR','KEPALA_EKOSISTEM','KEPALA_CIRCLE','KEPALA_RUMAH_USAHA','ADMIN_FUNGSIONAL','PENDAMPING','KOORDINATOR','KADER','KARYAWAN','MAGANG','DIGNITY','PENASIHAT','PENGELOLA_DANA']
+const VALID_ROLES = ['ADVISOR','KEPALA_EKOSISTEM','KEPALA_CIRCLE','KEPALA_RUMAH_USAHA','ADMIN_FUNGSIONAL','PENDAMPING','KOORDINATOR','ART_DIRECTOR','KADER','KARYAWAN','MAGANG','DIGNITY','PENASIHAT','PENGELOLA_DANA']
 const ROLE_INCLUDE = {
   circle:     { select: { id: true, nama: true, colorHex: true } },
   rumahUsaha: { select: { id: true, nama: true, colorHex: true } },
@@ -691,7 +691,7 @@ export const addUserRole = async (req, res) => {
       return res.status(422).json({ success: false, message: 'roleType tidak valid' })
     }
 
-    const NEEDS_STUDIO      = ['KOORDINATOR','PENDAMPING','KARYAWAN','MAGANG','DIGNITY','PENASIHAT']
+    const NEEDS_STUDIO      = ['KOORDINATOR','PENDAMPING','ART_DIRECTOR','KARYAWAN','MAGANG','DIGNITY','PENASIHAT']
     const NEEDS_CIRCLE      = ['KEPALA_CIRCLE','ADMIN_FUNGSIONAL','KADER']
     const NEEDS_RUMAH_USAHA = ['KEPALA_RUMAH_USAHA']
     if (NEEDS_STUDIO.includes(roleType) && !studioId) {

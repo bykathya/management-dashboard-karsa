@@ -206,7 +206,7 @@ function MemberDrawer({ member, onClose, onNonaktifkan, onRoleUpdated, canManage
     setSavingEko(false)
   }
 
-  const STUDIO_ROLES = ['KOORDINATOR','PENDAMPING','KADER','KARYAWAN','MAGANG','DIGNITY','PENASIHAT','ADMIN_FUNGSIONAL','KEPALA_CIRCLE','KEPALA_RUMAH_USAHA']
+  const STUDIO_ROLES = ['KOORDINATOR','PENDAMPING','ART_DIRECTOR','KADER','KARYAWAN','MAGANG','DIGNITY','PENASIHAT','ADMIN_FUNGSIONAL','KEPALA_CIRCLE','KEPALA_RUMAH_USAHA']
 
   const handleEditRole = async () => {
     setSavingRole(true)

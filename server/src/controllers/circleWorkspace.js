@@ -43,7 +43,7 @@ export async function akses(req, res, studioId) {
   if (!st?.fiturWorkspace) { gagal(res, 404, 'Workspace belum aktif untuk studio ini'); return null }
   if (!(await studioBolehDilihat(req, studioId))) { gagal(res, 403, 'Bukan studio dalam wewenangmu'); return null }
   const p = await peranStudio(req, studioId)
-  return { kelola: p.manajer && !p.lihatSaja, lihatSaja: p.lihatSaja }
+  return { kelola: (p.manajer && !p.lihatSaja) || p.artDirector, lihatSaja: p.lihatSaja, artDirector: p.artDirector }
 }
 async function kartuDanAkses(req, res, id) {
   const k = await prisma.kartuKerja.findUnique({ where: { id }, include: { jadwal: true } })

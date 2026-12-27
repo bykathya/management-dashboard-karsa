@@ -52,7 +52,7 @@ export const overview = async (req, res) => {
       prisma.circle.count(),
       prisma.userRole.groupBy({
         by: ['roleType'], _count: { userId: true },
-        where: { roleType: { in: ['KOORDINATOR','KARYAWAN','MAGANG','DIGNITY'] }, ...PERAN_DIHITUNG },
+        where: { roleType: { in: ['KOORDINATOR','ART_DIRECTOR','KARYAWAN','MAGANG','DIGNITY'] }, ...PERAN_DIHITUNG },
       }),
       prisma.circle.findMany({
         include: {

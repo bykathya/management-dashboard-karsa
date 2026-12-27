@@ -25,7 +25,7 @@ import { STUDIO_DIHITUNG } from '../utils/kolaborasi.js'
 export const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 
 // Tim sebuah unit = yang BEKERJA di unit itu (tanpa pendamping/penasihat/dignity).
-const TIM_UNIT = ['KOORDINATOR', 'PENDAMPING', 'KADER', 'KARYAWAN', 'MAGANG']
+const TIM_UNIT = ['KOORDINATOR', 'PENDAMPING', 'ART_DIRECTOR', 'KADER', 'KARYAWAN', 'MAGANG']
 // Anggota lingkup = tim unit + kepala organisasinya.
 const ROLE_ANGGOTA = [...TIM_UNIT, 'KEPALA_CIRCLE', 'KEPALA_RUMAH_USAHA']
 
