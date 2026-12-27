@@ -241,9 +241,13 @@ export const buatInvoiceOrder = wrap(async (req, res) => {
 // INVOICE PH PER STUDIO PELEMPAR (26 Des 2026, keputusan Kepala Circle): satu invoice menggabungkan semua order PH yang card-nya sudah Done
 // dan belum ditagih, untuk satu studio pelempar (berapa pun bulannya). 26 Des 2026: order yang belum Done juga boleh ditagih (dipilih manual). Order yang sudah masuk tagihan (belum batal) tidak ikut lagi.
 // Admin unit (Admin Market) boleh, termasuk yang dibatasi per akun jualan: order PH selalu tercatat di akun 'Order Internal'.
+const MULAI_PH_BULANAN = new Date('2026-11-30T17:00:00Z') // 1 Des 2026 WIB
 async function orderPhSiap(studioId, sampai = null) {
   const [orders, sudah] = await Promise.all([
-    prisma.orderProduksi.findMany({ where: { studioId, pelemparNama: { not: null }, status: { not: 'BATAL' }, statusBayar: { not: 'LUNAS' }, nilaiKotor: { gt: 0 }, ...(sampai ? { tanggalMasuk: { lt: sampai } } : {}) },
+    // Invoice PH bulanan (27 Des 2026): order PH di Daily Sheet biasanya langsung bertanda Lunas, jadi untuk tampilan per bulan yang dipakai
+    // "belum ditagih", bukan status bayar. Order sebelum Desember 2026 (sebelum fitur ini) yang sudah Lunas tidak ikut terbawa.
+    prisma.orderProduksi.findMany({ where: { studioId, pelemparNama: { not: null }, status: { not: 'BATAL' }, nilaiKotor: { gt: 0 },
+      ...(sampai ? { tanggalMasuk: { lt: sampai }, OR: [{ statusBayar: { not: 'LUNAS' } }, { tanggalMasuk: { gte: MULAI_PH_BULANAN } }] } : { statusBayar: { not: 'LUNAS' } }) },
       select: { id: true, judul: true, klien: true, pelemparNama: true, nilaiKotor: true, tanggalSelesai: true, tanggalMasuk: true, progresSheet: true, status: true, kartuKerja: { select: { judul: true, selesaiPada: true, tahap: true } } }, orderBy: { tanggalMasuk: 'asc' } }),
     orderSudahDitagih(studioId),
   ])
