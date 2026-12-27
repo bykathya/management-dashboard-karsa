@@ -11,6 +11,7 @@ export const ROLE_TYPES = {
   ADMIN_FUNGSIONAL:   'ADMIN_FUNGSIONAL',
   PENDAMPING:         'PENDAMPING',
   KOORDINATOR:        'KOORDINATOR',
+  ART_DIRECTOR:       'ART_DIRECTOR',
   KADER:              'KADER',
   KARYAWAN:           'KARYAWAN',
   MAGANG:             'MAGANG',
@@ -34,6 +35,7 @@ export const ROLE_LEVEL = {
   ADMIN_FUNGSIONAL:   5,
   PENDAMPING:         5,
   KOORDINATOR:        6,
+  ART_DIRECTOR:       6.5, // 27 Des 2026: kelola Produksi, Daily Sheet lihat saja + order PH
   KADER:              7,
   KARYAWAN:           8,
   MAGANG:             9,
@@ -60,6 +62,7 @@ export const ROLE_TIER = {
   ADMIN_FUNGSIONAL:   'tetap',
   PENDAMPING:         'tetap',
   KOORDINATOR:        'tetap',
+  ART_DIRECTOR:       'tetap',
   KADER:              'karyawan',
   KARYAWAN:           'karyawan',
   MAGANG:             'magang',
@@ -171,6 +174,7 @@ export function getRoleLabel(roleType) {
     ADMIN_FUNGSIONAL: 'Admin Fungsional',
     PENDAMPING:       'Secondline',
     KOORDINATOR:      'Koordinator',
+    ART_DIRECTOR:     'Art Director',
     KADER:            'Kader',
     KARYAWAN:         'Talent', // Karsa Circle: di layar disebut Talent (roleType tetap KARYAWAN)
     MAGANG:           'Magang',

@@ -29,7 +29,7 @@ function labelSkor(rataRata) {
 // dari satu role operasional (mis. Koordinator di satu studio, Karyawan di studio lain), yang
 // ditampilkan adalah tier PALING SENIOR-nya.
 // Secondline setara Koordinator (3 Des 2026); Admin studio = Pengurus Inti, sama ROLE_TIER klien (7 Des 2026)
-const TIER_RANK = { KOORDINATOR: 0, PENDAMPING: 0, ADMIN_FUNGSIONAL: 0, KADER: 1, KARYAWAN: 1, MAGANG: 2 }
+const TIER_RANK = { KOORDINATOR: 0, PENDAMPING: 0, ART_DIRECTOR: 0, ADMIN_FUNGSIONAL: 0, KADER: 1, KARYAWAN: 1, MAGANG: 2 }
 const TIER_LABEL_BY_RANK = { 0: 'tetap', 1: 'karyawan', 2: 'magang' }
 function statusTier(roles) {
   const relevant = roles.filter(r => r.roleType in TIER_RANK)
@@ -192,7 +192,7 @@ export async function getSkorRingkasan(req, res) {
         // kena filter studio sama sekali (where cuma { statusAktif: true }), jadi entitas non-kader
         // ikut nongol di ringkasan.
         AND: [
-          { roles: { some: { studioId: { not: null }, roleType: { in: ['KOORDINATOR', 'PENDAMPING', 'KADER', 'KARYAWAN', 'MAGANG', 'ADMIN_FUNGSIONAL'] } } } }, // + Admin studio (5 Des 2026)
+          { roles: { some: { studioId: { not: null }, roleType: { in: ['KOORDINATOR', 'PENDAMPING', 'ART_DIRECTOR', 'KADER', 'KARYAWAN', 'MAGANG', 'ADMIN_FUNGSIONAL'] } } } }, // + Admin studio (5 Des 2026)
           ...(isSuperAdmin ? [] : [{ roles: { some: { OR: scopeOr } } }]),
         ],
       },

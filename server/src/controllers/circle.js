@@ -143,7 +143,10 @@ export async function peranStudio(req, studioId) {
     const internal = await prisma.akunProduksi.findMany({ where: { studioId, namaAkun: 'Order Internal' }, select: { id: true } })
     for (const a of internal) if (!akunAdmin.includes(a.id)) akunAdmin.push(a.id)
   }
-  return { manajer, marketer, lihatSaja, pengelola, adminMarket, pmqc, keuangan, akunAdmin: akunAdmin.length ? akunAdmin : null, mode: manajer ? 'kelola' : marketer ? 'marketing' : 'tugas' }
+  // ART DIRECTOR (27 Des 2026, keputusan Kepala Circle): kelola menu Produksi; Daily Sheet lihat saja (nilai uang terlihat), ubah hanya order PH.
+  // Bukan pengelola unit: keuangan, target, tutup bulan, SDM, dan menambah order tetap tertutup.
+  const artDirector = !manajerAsli && peranKerja(req).some(r => r.roleType === 'ART_DIRECTOR' && r.studioId === studioId)
+  return { manajer, marketer, lihatSaja, pengelola, adminMarket, pmqc, keuangan, artDirector, akunAdmin: akunAdmin.length ? akunAdmin : null, mode: manajer ? 'kelola' : marketer ? 'marketing' : 'tugas' }
 }
 // Saringan prisma untuk DAFTAR order: Admin Market yang dibatasi hanya mendapat order dari akunnya.
 export const saringAkun = (p) => (p?.akunAdmin ? { akunId: { in: p.akunAdmin } } : {})
@@ -203,11 +206,11 @@ export const getSaya = async (req, res) => {
     const hasil = []
     for (const s of studios) {
       if (!(await studioBolehDilihat(req, s.id))) continue
-      const { manajer, marketer, mode, lihatSaja, adminMarket, pmqc, keuangan } = await peranStudio(req, s.id)
+      const { manajer, marketer, mode, lihatSaja, adminMarket, pmqc, keuangan, artDirector } = await peranStudio(req, s.id)
       const fungsi = (await prisma.fungsiAnggota.findMany({ where: { userId: req.user.id, studioId: s.id }, select: { fungsi: true } })).map(f => f.fungsi)
       // KPI Admin (9 Des 2026): menu KPI untuk yang punya KPI di unit ini, atau pengelola unit (rekap & atur)
       const kpi = !!(await prisma.kpiAnggota.findUnique({ where: { userId_studioId: { userId: req.user.id, studioId: s.id } }, select: { id: true } })) || (await kelolaStudio(peranKerja(req), s.id))
-      hasil.push({ ...s, mode, bisaUbah: manajer && !lihatSaja, lihatSaja, adminMarket, marketer, pmqc, keuangan, fungsi, kpi })
+      hasil.push({ ...s, mode, bisaUbah: manajer && !lihatSaja, lihatSaja, adminMarket, marketer, pmqc, keuangan, artDirector, fungsi, kpi })
     }
     const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: { id: true, nama: true } })
     const web = await resolveWeb(req)

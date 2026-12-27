@@ -116,6 +116,7 @@ enum RoleType {
   ADMIN_FUNGSIONAL
   PENDAMPING
   KOORDINATOR
+  ART_DIRECTOR // 27 Des 2026: per studio. Kelola Produksi (card, Timeline, QC, Order PH, Freelance), Daily Sheet lihat saja (dengan nilai uang), hanya order PH yang boleh diubah
   KADER
   KARYAWAN
   MAGANG

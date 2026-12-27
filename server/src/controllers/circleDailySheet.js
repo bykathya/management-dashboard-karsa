@@ -57,14 +57,17 @@ const angkaUsd = (v) => (v === '' || v == null ? null : Number.isFinite(Number(v
 const tanggalSah = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s ?? '')) ? s : null)
 const progresDari = (o) => o.progresSheet ?? (o.status === 'SELESAI' ? 'DONE' : o.status === 'MASUK' ? 'WAITLIST' : 'WIP')
 
+// ubah: 'ph' = boleh untuk Art Director (hanya order PH, dicek pemanggil)
 async function akses(req, res, studioId, ubah = false) {
   if (!studioId) { gagal(res, 422, 'studioId wajib diisi'); return null }
   if (!(await studioBolehDilihat(req, studioId))) { gagal(res, 403, 'Bukan studio dalam wewenangmu'); return null }
   const p = await peranStudio(req, studioId)
-  if (!p.manajer) { gagal(res, 403, 'Daily Sheet hanya untuk Koordinator dan Admin unit'); return null }
+  if (!p.manajer && !p.artDirector) { gagal(res, 403, 'Daily Sheet hanya untuk Koordinator dan Admin unit'); return null }
   if (ubah && p.lihatSaja) { gagal(res, 403, 'Mode lihat saja'); return null }
+  if (ubah && p.artDirector && ubah !== 'ph') { gagal(res, 403, 'Art Director hanya bisa mengubah order PH'); return null }
   return p
 }
+const orderPh = (o) => !!o?.pelemparNama || o?.akun?.namaAkun === AKUN_OTOMATIS
 
 // Tahap templat untuk progres sederhana
 export async function tahapProgres(studioId, progres) {
@@ -147,7 +150,7 @@ export const muat = async (req, res) => {
         progres: PROGRES, jalur: JALUR, statusInbox: STATUS_INBOX, kursBawaan: terakhir?.kurs ?? KURS_BAWAAN,
         studioLain: studioLain.map(x => ({ id: x.id, nama: x.nama.trim() })),
       },
-      bolehUbah: !p.lihatSaja,
+      bolehUbah: !p.lihatSaja && !p.artDirector, artDirector: !!p.artDirector,
       target: { tahun: th, bulan: bl, unitUsd: tUnit?.targetUsd ?? null, akun: Object.fromEntries(tAkun.map(t => [t.akunId, t.targetUsd])), bolehUbah: !!bolehTarget },
     } })
   } catch {
@@ -273,7 +276,8 @@ export const ubahOrder = async (req, res) => {
   try {
     const o = await prisma.orderProduksi.findUnique({ where: { id: req.params.id }, select: { id: true, studioId: true, akunId: true, status: true, progresSheet: true, statusBayar: true, partialUsd: true, klien: true, kategori: true, judul: true, tanggalMasuk: true, nilaiUsd: true, kurs: true, nilaiKotor: true, klienStudioId: true, pelemparNama: true, akun: { select: { feePersen: true, namaAkun: true } }, assignments: { where: { berhentiPada: null }, select: { id: true, userId: true, statusBayar: true, dpAmount: true, feeTalent: true, peran: true } } } })
     if (!o || o.status === 'BATAL') return gagal(res, 404, 'Order tidak ditemukan')
-    const p = await akses(req, res, o.studioId, true); if (!p) return
+    const p = await akses(req, res, o.studioId, 'ph'); if (!p) return
+    if (p.artDirector && !orderPh(o)) return gagal(res, 403, 'Art Director hanya bisa mengubah order PH')
     if (!orderDalamAkun(p, o)) return gagal(res, 403, 'Bukan akun yang kamu pegang')
     const data = {}, jejak = []
     if (req.body.progres !== undefined) {
@@ -492,7 +496,7 @@ export const muatPerforma = async (req, res) => {
     const p = await akses(req, res, studioId); if (!p) return
     const koordinator = !p.lihatSaja && (await kelolaStudio(peranKerja(req), studioId))
     const d = await hitungPerforma(studioId, req.query.bulan)
-    return res.json({ success: true, data: { ...d, bolehUbah: koordinator, bolehCatatLembur: !p.lihatSaja, saya: req.user.id } })
+    return res.json({ success: true, data: { ...d, bolehUbah: koordinator, bolehCatatLembur: !p.lihatSaja && !p.artDirector, saya: req.user.id } })
   } catch { return gagal(res, 500, 'Gagal memuat performa') }
 }
 
@@ -612,7 +616,8 @@ export const orderDariKartu = async (req, res) => {
   try {
     const k = await prisma.kartuKerja.findUnique({ where: { id: req.params.id } })
     if (!k) return gagal(res, 404, 'Card tidak ditemukan')
-    const p = await akses(req, res, k.studioId, true); if (!p) return
+    const p = await akses(req, res, k.studioId, 'ph'); if (!p) return
+    if (p.artDirector && !k.pelemparNama) return gagal(res, 403, 'Art Director hanya bisa memasukkan order PH ke Daily Sheet')
     if (k.orderId) return gagal(res, 409, 'Card ini sudah ada di Daily Sheet')
     if (!k.hargaPh) return gagal(res, 422, 'Isi harga PH dulu lewat Edit brief')
     const anggota = await anggotaStudio(k.studioId)

@@ -19,6 +19,7 @@ export const ROLE_LEVEL = {
   ADMIN_FUNGSIONAL:   5,
   PENDAMPING:         5,
   KOORDINATOR:        6,
+  ART_DIRECTOR:       6.5, // di bawah Koordinator, di atas Kader (27 Des 2026)
   KADER:              7,
   KARYAWAN:           8,
   MAGANG:             9,

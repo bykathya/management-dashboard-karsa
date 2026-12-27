@@ -11,8 +11,8 @@ import { dokumenAnggotaDir } from '../middleware/upload.js'
 
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
 const wrap = (isi) => async (req, res) => { try { return await isi(req, res) } catch { return gagal(res, 500, 'Terjadi kesalahan, coba lagi') } }
-const PERAN = { KOORDINATOR: 'Koordinator', PENDAMPING: 'Secondline', KADER: 'Kader', KARYAWAN: 'Talent', MAGANG: 'Magang', ADMIN_FUNGSIONAL: 'Admin', KEPALA_CIRCLE: 'Kepala Circle' }
-const URUT = ['KEPALA_CIRCLE', 'KOORDINATOR', 'PENDAMPING', 'ADMIN_FUNGSIONAL', 'KADER', 'KARYAWAN', 'MAGANG']
+const PERAN = { KOORDINATOR: 'Koordinator', PENDAMPING: 'Secondline', ART_DIRECTOR: 'Art Director', KADER: 'Kader', KARYAWAN: 'Talent', MAGANG: 'Magang', ADMIN_FUNGSIONAL: 'Admin', KEPALA_CIRCLE: 'Kepala Circle' }
+const URUT = ['KEPALA_CIRCLE', 'KOORDINATOR', 'PENDAMPING', 'ART_DIRECTOR', 'ADMIN_FUNGSIONAL', 'KADER', 'KARYAWAN', 'MAGANG']
 export const STATUS = ['JOMBLO', 'TAKEN', 'RAHASIA']
 export const ZODIAK = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagitarius', 'Capricorn', 'Aquarius', 'Pisces']
 const tautanSah = (s) => /^https?:\/\/[^\s]+$/i.test(s)
