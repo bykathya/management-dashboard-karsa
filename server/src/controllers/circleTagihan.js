@@ -1,5 +1,5 @@
 import prisma from '../prisma.js'
-import { akses as aksesLtk } from './circleLtk.js'
+import { akses as aksesLtk, aksesPhStudio } from './circleLtk.js'
 import * as T from '../utils/tagihan.js'
 import { kelolaStudio } from '../utils/roles.js'
 import { peranKerja, saringAkun } from './circle.js'
@@ -106,15 +106,17 @@ async function penerbit(studioId) {
     prisma.studio.findUnique({ where: { id: studioId }, select: { nama: true, circle: { select: { nama: true } }, rumahUsaha: { select: { nama: true } } } }),
     prisma.pengaturanInvoice.findUnique({ where: { studioId } }),
   ])
-  return { nama: (p?.namaPenerbit || s?.nama || '').trim(), induk: s?.circle?.nama ?? s?.rumahUsaha?.nama ?? null, rekening: p?.rekening ?? null, catatanKaki: p?.catatanKaki ?? null }
+  return { nama: (p?.namaPenerbit || s?.nama || '').trim(), induk: s?.circle?.nama ?? s?.rumahUsaha?.nama ?? null, rekening: p?.rekening ?? null, catatanKaki: p?.catatanKaki ?? null,
+    alamat: p?.alamat ?? null, namaBank: p?.namaBank ?? null, nomorRekening: p?.nomorRekening ?? null, atasNama: p?.atasNama ?? null }
 }
 export const getDetail = wrap(async (req, res) => { const t = await muat(req, res); if (!t) return; return res.json({ success: true, data: { ...(await dengan(t)), penerbit: await penerbit(t.studioId) } }) })
 export const getPengaturanInvoice = wrap(async (req, res) => {
   const { studioId } = req.query
-  const p = await akses(req, res, studioId); if (!p) return
+  const p = await aksesPhStudio(req, res, studioId); if (!p) return
   const x = await prisma.pengaturanInvoice.findUnique({ where: { studioId } })
   const pengelola = await kelolaStudio(peranKerja(req), studioId)
-  const bolehUbah = pengelola || (p.manajer && !p.lihatSaja)
+  // 27 Des 2026 (keputusan Kepala Circle): Art Director juga boleh mengisi info transfer invoice PH
+  const bolehUbah = pengelola || ((p.manajer || p.artDirector) && !p.lihatSaja)
   // Rekening Ekosistem (StudioRekening) untuk mengisi invoice — keputusan user 9 Nov 2026: boleh, asal aman. HANYA dikirim ke pengelola unit itu
   // (Koordinator/Secondline ke atas via kelolaStudio), hanya di endpoint ini; talent, marketer, Admin Market, pemilik & unit lain tidak menerimanya.
   const rekeningInternal = pengelola
@@ -122,17 +124,19 @@ export const getPengaturanInvoice = wrap(async (req, res) => {
     : []
   // Siapa yang boleh mengisi (hanya nama): supaya yang tidak punya wewenang tahu harus meminta ke siapa (laporan tim 10 Nov 2026)
   const yangBoleh = bolehUbah ? [] : (await prisma.userRole.findMany({ where: { studioId, roleType: { in: ['KOORDINATOR', 'PENDAMPING'] }, user: { statusAktif: true } }, select: { user: { select: { nama: true } } } })).map(r => r.user.nama)
-  return res.json({ success: true, data: { namaPenerbit: x?.namaPenerbit ?? '', rekening: x?.rekening ?? '', catatanKaki: x?.catatanKaki ?? '', bisaUbah: bolehUbah, yangBoleh: [...new Set(yangBoleh)], rekeningInternal, contoh: await penerbit(studioId) } })
+  return res.json({ success: true, data: { namaPenerbit: x?.namaPenerbit ?? '', rekening: x?.rekening ?? '', catatanKaki: x?.catatanKaki ?? '', alamat: x?.alamat ?? '', namaBank: x?.namaBank ?? '', nomorRekening: x?.nomorRekening ?? '', atasNama: x?.atasNama ?? '', bisaUbah: bolehUbah, yangBoleh: [...new Set(yangBoleh)], rekeningInternal, contoh: await penerbit(studioId) } })
 })
 // Hanya pengelola unit (Koordinator = CEO unit); Admin Market & pemilik tidak mengubah data penerima uang
 export const simpanPengaturanInvoice = wrap(async (req, res) => {
   const { studioId } = req.query
-  const p = await akses(req, res, studioId); if (!p) return
+  const p = await aksesPhStudio(req, res, studioId); if (!p) return
   // 26 Des 2026 (keputusan Kepala Circle): admin produksi unit yang mengurus invoice PH (Admin Market unit itu) juga boleh mengisi nama & rekening
   // di invoice. Rekening internal (StudioRekening) tetap hanya untuk pengelola unit.
-  if (!((await kelolaStudio(peranKerja(req), studioId)) || (p.manajer && !p.lihatSaja))) return gagal(res, 403, 'Hanya Koordinator atau admin unit yang bisa mengubah data penerbit invoice')
+  if (!((await kelolaStudio(peranKerja(req), studioId)) || ((p.manajer || p.artDirector) && !p.lihatSaja))) return gagal(res, 403, 'Hanya Koordinator atau admin unit yang bisa mengubah data penerbit invoice')
   const t = (v, maks) => { const s = String(v ?? '').trim(); return s ? s.slice(0, maks) : null }
-  const data = { namaPenerbit: t(req.body?.namaPenerbit, 120), rekening: t(req.body?.rekening, 500), catatanKaki: t(req.body?.catatanKaki, 500), diubahOleh: req.user.id }
+  // Hanya field yang dikirim yang diubah (form Invoice PH mengirim info transfer saja)
+  const data = { diubahOleh: req.user.id }
+  for (const [k, n] of [['namaPenerbit', 120], ['rekening', 500], ['catatanKaki', 500], ['alamat', 500], ['namaBank', 60], ['nomorRekening', 40], ['atasNama', 120]]) if (req.body?.[k] !== undefined) data[k] = t(req.body[k], n)
   await prisma.pengaturanInvoice.upsert({ where: { studioId }, update: data, create: { studioId, ...data } })
   return res.json({ success: true, message: 'Penerbit invoice disimpan' })
 })
@@ -237,16 +241,16 @@ export const buatInvoiceOrder = wrap(async (req, res) => {
 // INVOICE PH PER STUDIO PELEMPAR (26 Des 2026, keputusan Kepala Circle): satu invoice menggabungkan semua order PH yang card-nya sudah Done
 // dan belum ditagih, untuk satu studio pelempar (berapa pun bulannya). 26 Des 2026: order yang belum Done juga boleh ditagih (dipilih manual). Order yang sudah masuk tagihan (belum batal) tidak ikut lagi.
 // Admin unit (Admin Market) boleh, termasuk yang dibatasi per akun jualan: order PH selalu tercatat di akun 'Order Internal'.
-async function orderPhSiap(studioId) {
+async function orderPhSiap(studioId, sampai = null) {
   const [orders, sudah] = await Promise.all([
-    prisma.orderProduksi.findMany({ where: { studioId, pelemparNama: { not: null }, status: { not: 'BATAL' }, statusBayar: { not: 'LUNAS' }, nilaiKotor: { gt: 0 } },
-      select: { id: true, judul: true, klien: true, pelemparNama: true, nilaiKotor: true, tanggalSelesai: true, kartuKerja: { select: { judul: true, selesaiPada: true, tahap: true } } }, orderBy: { tanggalMasuk: 'asc' } }),
+    prisma.orderProduksi.findMany({ where: { studioId, pelemparNama: { not: null }, status: { not: 'BATAL' }, statusBayar: { not: 'LUNAS' }, nilaiKotor: { gt: 0 }, ...(sampai ? { tanggalMasuk: { lt: sampai } } : {}) },
+      select: { id: true, judul: true, klien: true, pelemparNama: true, nilaiKotor: true, tanggalSelesai: true, tanggalMasuk: true, progresSheet: true, status: true, kartuKerja: { select: { judul: true, selesaiPada: true, tahap: true } } }, orderBy: { tanggalMasuk: 'asc' } }),
     orderSudahDitagih(studioId),
   ])
   return orders.filter(o => !sudah.has(o.id))
 }
 async function aksesPh(req, res, studioId) {
-  const p = await akses(req, res, studioId); if (!p) return null
+  const p = await aksesPhStudio(req, res, studioId); if (!p) return null
   if (p.lihatSaja) { gagal(res, 403, 'Mode lihat saja tidak bisa membuat invoice'); return null }
   return p
 }
@@ -254,11 +258,16 @@ async function aksesPh(req, res, studioId) {
 export const daftarPh = wrap(async (req, res) => {
   const { studioId } = req.query
   if (!(await aksesPh(req, res, studioId))) return
-  const siap = await orderPhSiap(studioId)
+  // 27 Des 2026: ?bulan=YYYY-MM → order PH yang masuk sampai akhir bulan itu (WIB) dan belum ditagih; yang belum ditagih dari bulan lalu ikut terbawa
+  const bulan = /^\d{4}-\d{2}$/.test(String(req.query.bulan ?? '')) ? req.query.bulan : null
+  const sampai = bulan ? (() => { const [y, m] = bulan.split('-').map(Number); return new Date(Date.UTC(y, m, 1) - 7 * 3600000) })() : null
+  const awal = bulan ? (() => { const [y, m] = bulan.split('-').map(Number); return new Date(Date.UTC(y, m - 1, 1) - 7 * 3600000) })() : null
+  const siap = await orderPhSiap(studioId, sampai)
   const grup = new Map()
   for (const o of siap) {
     const g = grup.get(o.pelemparNama) ?? { pelempar: o.pelemparNama, order: [], total: 0 }
-    g.order.push({ id: o.id, judul: o.kartuKerja?.judul ?? o.judul, nilai: o.nilaiKotor, selesai: o.kartuKerja?.selesaiPada ?? o.tanggalSelesai, tahap: o.kartuKerja?.tahap ?? null })
+    const progres = o.progresSheet ?? (o.status === 'SELESAI' ? 'DONE' : o.status === 'MASUK' ? 'WAITLIST' : 'WIP')
+    g.order.push({ id: o.id, judul: o.kartuKerja?.judul ?? o.judul, nilai: o.nilaiKotor, selesai: o.kartuKerja?.selesaiPada ?? o.tanggalSelesai, tahap: o.kartuKerja?.tahap ?? null, tanggalMasuk: o.tanggalMasuk, progres, bulanLalu: !!(awal && o.tanggalMasuk < awal) })
     g.total += o.nilaiKotor; grup.set(o.pelemparNama, g)
   }
   // Invoice PH lama dicari dari ORDER-nya (bukan nama klien): invoice yang dibuat dari card dulu memakai nama PIC sebagai klien
@@ -277,6 +286,7 @@ export const buatPh = wrap(async (req, res) => {
   const peta = new Map((await orderPhSiap(studioId)).filter(o => o.pelemparNama === pelempar).map(o => [o.id, o]))
   const tak = orderIds.filter(id => !peta.has(id))
   if (tak.length) return gagal(res, 422, `${tak.length} order tidak bisa ditagih (sudah ditagih, sudah lunas, atau bukan dari studio ini). Muat ulang halaman.`)
+  if (orderIds.some(id => (peta.get(id).progresSheet ?? (peta.get(id).status === 'MASUK' ? 'WAITLIST' : '')) === 'WAITLIST')) return gagal(res, 422, 'Order Waitlist belum bisa ditagih')
   const item = orderIds.map((id, i) => ({ orderId: id, jumlah: peta.get(id).nilaiKotor, urutan: i }))
   let t = null
   for (let i = 0; i < 3 && !t; i++) {
@@ -298,9 +308,10 @@ export const detailPh = wrap(async (req, res) => {
 async function denganPh(t) {
   const d = await dengan(t)
   const kartu = new Map((await prisma.kartuKerja.findMany({ where: { orderId: { in: t.item.map(i => i.orderId) } }, select: { orderId: true, judul: true } })).map(k => [k.orderId, k.judul]))
+  const masuk = new Map((await prisma.orderProduksi.findMany({ where: { id: { in: t.item.map(i => i.orderId) } }, select: { id: true, tanggalMasuk: true } })).map(o => [o.id, o.tanggalMasuk]))
   // "Kepada" di invoice PH = studio pelempar
   const pel = (await prisma.orderProduksi.findFirst({ where: { id: { in: t.item.map(i => i.orderId) }, pelemparNama: { not: null } }, select: { pelemparNama: true } }))?.pelemparNama
-  return { ...d, klien: pel ?? d.klien, item: d.item.map(x => ({ ...x, judul: x.orderId.startsWith(MANUAL) ? (x.keterangan ?? '—') : (kartu.get(x.orderId) ?? x.judul) })) }
+  return { ...d, klien: pel ?? d.klien, item: d.item.map(x => ({ ...x, tanggalMasuk: masuk.get(x.orderId) ?? null, judul: x.orderId.startsWith(MANUAL) ? (x.keterangan ?? '—') : (kartu.get(x.orderId) ?? x.judul) })) }
 }
 
 // INVOICE PH MANUAL (26 Des 2026): admin menulis sendiri tujuan, baris pekerjaan & harga. Tanpa centang = dokumen saja (baris disimpan

@@ -2419,6 +2419,11 @@ model PengaturanInvoice {
   namaPenerbit String?  // kosong = nama studio
   rekening    String?  // teks bebas, mis. "BCA 1234567890 a.n. Studio X"
   catatanKaki String?
+  /// Invoice PH bulanan (27 Des 2026): kop & info transfer terstruktur; kosong = pakai teks rekening lama
+  alamat        String?
+  namaBank      String?
+  nomorRekening String?
+  atasNama      String?
   diubahOleh  String?
   updatedAt   DateTime @updatedAt
 }

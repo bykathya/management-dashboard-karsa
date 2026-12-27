@@ -23,6 +23,14 @@ async function sesi(req, res) {
   if (req.user?.aud === 'circle' && req.user.cs !== web.lingkup.slug) { gagal(res, 403, 'Token bukan untuk alamat ini'); return null }
   return web
 }
+// Invoice PH (27 Des 2026): pengelola/Admin unit dan Art Director
+export async function aksesPhStudio(req, res, studioId) {
+  if (!(await sesi(req, res))) return null
+  if (!studioId || !(await studioBolehDilihat(req, studioId))) { gagal(res, 403, 'Bukan unit dalam wewenangmu'); return null }
+  const p = await peranStudio(req, studioId)
+  if (!(p.manajer || p.artDirector)) { gagal(res, 403, 'Invoice PH hanya untuk Koordinator, Admin, dan Art Director unit ini'); return null }
+  return p
+}
 export async function akses(req, res, studioId) {
   if (!(await sesi(req, res))) return null
   if (!studioId || !(await studioBolehDilihat(req, studioId))) { gagal(res, 403, 'Bukan unit dalam wewenangmu'); return null }
