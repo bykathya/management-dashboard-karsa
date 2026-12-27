@@ -53,6 +53,36 @@ async function kartuDanAkses(req, res, id) {
 }
 // Card milik illustrator: pemegang card, atau dijadwalkan untuknya hari ini / nanti
 const semuaIlus = (k) => [k.illustratorId, ...(k.illustratorLain ?? [])].filter(Boolean)
+// KOLOM SENDIRI (27 Des 2026, Karsa): studio boleh punya kolom persis Trello. Tiap kolom menunjuk satu tahap bawaan
+// (TODO/…/DONE) supaya Daily Sheet, Archive, dan Timeline tetap jalan. Card menyimpan nama kolomnya di KartuKerja.kolom.
+const kolomDari = (t) => (t === 'APPROVED' ? 'DONE' : t)
+export function kolomSah(v) {
+  if (!Array.isArray(v)) return null
+  const lihat = new Set(), hasil = []
+  for (const x of v.slice(0, 30)) {
+    const nama = teks(x?.nama, 40); if (!nama || lihat.has(nama.toUpperCase())) continue
+    lihat.add(nama.toUpperCase()); hasil.push({ nama, tahap: TAHAP.includes(x?.tahap) && x.tahap !== 'APPROVED' ? x.tahap : 'TODO' })
+  }
+  return hasil.length ? hasil : null
+}
+function templateSah(v) {
+  if (!Array.isArray(v)) return null
+  const hasil = v.slice(0, 30).map(x => ({ judul: teks(x?.judul, 200), jenis: teks(x?.jenis, 80), brief: teks(x?.brief, 6000) })).filter(x => x.judul)
+  return hasil.length ? hasil : null
+}
+async function kolomStudio(studioId) {
+  const st = await prisma.studio.findUnique({ where: { id: studioId }, select: { kolomWs: true, templateWs: true } })
+  return { kolom: kolomSah(st?.kolomWs), template: templateSah(st?.templateWs) ?? [] }
+}
+// Kolom tempat card tampil: kolom tersimpan bila masih ada, kalau tidak kolom pertama yang tahapnya sama
+export function kolomKartu(daftar, k) {
+  if (!daftar) return null
+  if (k.kolom && daftar.some(c => c.nama === k.kolom)) return k.kolom
+  const t = kolomDari(k.tahap)
+  const sama = daftar.filter(c => c.tahap === t)
+  // card order PH (dari Form PH / Daily Sheet) masuk kolom yang namanya memuat "PH" bila ada
+  return ((k.pelemparNama ? sama.find(c => /\bPH\b/i.test(c.nama)) : null) ?? sama.find(c => !/\bPH\b/i.test(c.nama)) ?? sama[0] ?? daftar.find(c => c.tahap !== 'DONE' && t !== 'DONE') ?? daftar[0]).nama
+}
 const milik = (k, userId, hari = hariIniWib()) => semuaIlus(k).includes(userId) || (k.jadwal ?? []).some(j => j.userId === userId && j.tanggal >= hari)
 
 // Notifikasi HP/laptop (23 Des 2026). ke = 'pengelola' (Koordinator/Secondline/Admin Market studio) atau daftar userId. Tidak menunggu, tidak melempar.
@@ -115,7 +145,7 @@ const ringkas = (k, tim) => {
   const cekTahap = k.cek.filter(c => c.tahap === kunci)
   const dasar = kunci.startsWith('REV:') ? cekTahap : k.cek.filter(c => !String(c.tahap ?? '').startsWith('REV:'))
   return {
-    id: k.id, judul: k.judul, jenis: k.jenis, akunNama: k.akunNama, pelemparNama: k.pelemparNama, tahap: k.tahap, tahapKerja: k.tahapKerja,
+    id: k.id, judul: k.judul, jenis: k.jenis, akunNama: k.akunNama, pelemparNama: k.pelemparNama, tahap: k.tahap, tahapKerja: k.tahapKerja, kolom: k.kolom ?? null,
     illustratorId: k.illustratorId, illustratorLain: k.illustratorLain ?? [], freelanceId: k.freelanceId ?? null, freelanceFee: k.freelanceFee ?? null, illustrator: semuaIlus(k).map(u => tim.get(u)).filter(Boolean).join(' & ') || null, deadline: k.deadline, perluDicek: k.perluDicek, briefDiubahPada: k.briefDiubahPada,
     cek: [dasar.filter(c => c.selesai).length, dasar.length], revisiAktif: revAktif ? { ke: revAktif.ke, tahap: revAktif.tahap } : null,
     revisiSelesai: k.revisi.filter(r => r.status === 'SELESAI').length, lampiran: k._count?.lampiran ?? 0, cover: pilihCover(k.lampiran), orderId: k.orderId, catatanImpor: k.catatanImpor,
@@ -134,14 +164,15 @@ export const papan = wrap(async (req, res) => {
     prisma.akunProduksi.findMany({ where: { studioId, NOT: { namaAkun: 'Order Internal' } }, select: { namaAkun: true }, orderBy: { namaAkun: 'asc' } }),
   ])
   const tim = [...timMap].map(([id, nama]) => ({ id, nama })).sort((x, y) => x.nama.localeCompare(y.nama, 'id'))
+  const ks = await kolomStudio(studioId)
   const fl = await freelancePerOrder(kartu.map(k => k.orderId).filter(Boolean))
   const flNama = await namaFreelance(kartu.map(k => k.freelanceId).filter(Boolean))
   // Order Daily Sheet yang belum punya card (untuk menghubungkan card hasil impor Trello / card manual)
   const terhubung = new Set(kartu.map(k => k.orderId).filter(Boolean))
   const orderBebas = a.kelola ? (await prisma.orderProduksi.findMany({ where: { studioId, status: { not: 'BATAL' }, OR: [{ progresSheet: { not: 'DONE' } }, { progresSheet: null, status: { not: 'SELESAI' } }], kartuKerja: { is: null } }, select: { id: true, klien: true, kategori: true, judul: true, tanggalMasuk: true }, orderBy: { tanggalMasuk: 'desc' }, take: 200 }))
     .filter(o => !terhubung.has(o.id)).map(o => ({ id: o.id, label: `${o.klien} - ${o.kategori ?? o.judul}`, tanggal: o.tanggalMasuk })) : []
-  return res.json({ success: true, data: { kelola: a.kelola, saya: req.user.id, hariIni: hariIniWib(), tim, orderBebas, akun: [...new Set(akun.map(x => x.namaAkun))], maksRevisi: MAKS_REVISI,
-    kartu: kartu.map(k => ({ ...ringkas(k, timMap), milikSaya: milik(k, req.user.id), freelance: gabungFl(fl.get(k.orderId), k, flNama) })) } })
+  return res.json({ success: true, data: { kelola: a.kelola, saya: req.user.id, hariIni: hariIniWib(), tim, orderBebas, akun: [...new Set(akun.map(x => x.namaAkun))], maksRevisi: MAKS_REVISI, kolomWs: ks.kolom, templateWs: a.kelola ? ks.template : [],
+    kartu: kartu.map(k => ({ ...ringkas(k, timMap), kolom: kolomKartu(ks.kolom, k), milikSaya: milik(k, req.user.id), freelance: gabungFl(fl.get(k.orderId), k, flNama) })) } })
 })
 
 // GET /api/circle/ws/kartu/:id
@@ -153,7 +184,8 @@ export const detail = wrap(async (req, res) => {
     riwayat: { orderBy: { createdAt: 'desc' }, take: 40 }, lampiran: { orderBy: [{ urutan: 'asc' }, { createdAt: 'desc' }], select: { id: true, nama: true, url: true, jenis: true, catatan: true, cover: true, revisiId: true, tahap: true, olehNama: true, olehId: true, createdAt: true, berkas: true, urutan: true } }, _count: { select: { lampiran: true } } } })
   const tim = await anggotaStudio(k.studioId)
   const flDetail = gabungFl((await freelancePerOrder(k.orderId ? [k.orderId] : [])).get(k.orderId), k, await namaFreelance(k.freelanceId ? [k.freelanceId] : []))
-  return res.json({ success: true, data: { ...ringkas(k, tim), freelance: flDetail, kelola: a.kelola, milikSaya: milik(k, req.user.id),
+  const ks = await kolomStudio(k.studioId)
+  return res.json({ success: true, data: { ...ringkas(k, tim), kolom: kolomKartu(ks.kolom, k), kolomWs: ks.kolom, freelance: flDetail, kelola: a.kelola, milikSaya: milik(k, req.user.id),
     hargaPh: a.kelola ? k.hargaPh : null, // uang hanya untuk pengelola unit
     briefDetail: k.briefDetail, briefSize: k.briefSize, briefSource: k.briefSource, briefTalent: k.briefTalent, palet: k.palet ? k.palet.split(',') : [], driveUrl: k.driveUrl, trelloUrl: k.trelloUrl,
     cekDaftar: k.cek, notes: k.notes, revisiDaftar: k.revisi, riwayat: k.riwayat,
@@ -189,13 +221,15 @@ export const tambah = wrap(async (req, res) => {
   const a = await akses(req, res, studioId); if (!a) return
   if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa membuat card')
   const v = isiKartu(req.body); if (v.galat) return gagal(res, 422, v.galat)
-  const tahap = TAHAP.slice(0, 5).includes(req.body.tahap) ? req.body.tahap : 'TODO'
+  let tahap = TAHAP.slice(0, 5).includes(req.body.tahap) ? req.body.tahap : 'TODO', kolom = null
+  const ks = await kolomStudio(studioId)
+  if (ks.kolom && req.body.kolom) { const c = ks.kolom.find(x => x.nama === req.body.kolom); if (!c) return gagal(res, 422, 'Kolom tidak dikenal'); kolom = c.nama; tahap = c.tahap }
   const tim = await anggotaStudio(studioId)
   const illustratorId = req.body.illustratorId && tim.has(req.body.illustratorId) ? req.body.illustratorId : null
   const illustratorLain = ilusLain(req.body.illustratorLain, tim, illustratorId)
   const cekTeks = (Array.isArray(req.body.cek) ? req.body.cek : []).map(x => teks(x, 200)).filter(Boolean).slice(0, 40)
   const nama = await namaSaya(req)
-  const k = await prisma.kartuKerja.create({ data: { ...v.data, studioId, tahap, illustratorId, illustratorLain, dibuatOleh: nama,
+  const k = await prisma.kartuKerja.create({ data: { ...v.data, studioId, tahap, kolom, selesaiPada: tahap === 'DONE' ? new Date() : null, illustratorId, illustratorLain, dibuatOleh: nama,
     cek: cekTeks.length ? { create: cekTeks.map((t, i) => ({ teks: t, tahap: null, urutan: i })) } : cekStandar() } })
   await catat(k.id, 'Card dibuat', nama, 'BARU', req.user.id)
   pushKartu(k, 'semua', 'Card baru', k.judul, req.user.id)
@@ -254,7 +288,7 @@ export const aksi = wrap(async (req, res) => {
   const pemilik = milik(k, req.user.id) && !a.lihatSaja
   const nama = await namaSaya(req)
   const ubahTahap = async (tahap, tahapKerja, pesan, tambahan = {}, balas = {}) => {
-    await prisma.kartuKerja.update({ where: { id: k.id }, data: { tahap, tahapKerja, ...tambahan } })
+    await prisma.kartuKerja.update({ where: { id: k.id }, data: { tahap, tahapKerja, kolom: null, ...tambahan } })
     await sinkronOrder(k, tahap); await catat(k.id, pesan, nama, JENIS_AKSI[req.body?.aksi] ?? null, req.user.id)
     const pa = req.body?.aksi === 'pindah' ? pushPindah(tahap) : PUSH_AKSI[req.body?.aksi]
     if (pa) pushKartu(k, pa[0], pa[1], `${k.judul}: ${pesan}`, req.user.id)
@@ -317,6 +351,20 @@ export const aksi = wrap(async (req, res) => {
       return ubahTahap('DONE', null, 'Mark as Done', { selesaiPada: new Date() })
     }
     case 'pindah': { // admin geser manual
+      if (req.body.kolom !== undefined) { // studio dengan kolom sendiri: seperti Trello, pengelola dan pemegang card boleh menggeser
+        const ks = await kolomStudio(k.studioId)
+        const c = ks.kolom?.find(x => x.nama === req.body.kolom); if (!c) return gagal(res, 422, 'Kolom tidak dikenal')
+        if (!a.kelola && !pemilik) return gagal(res, 403, 'Card ini bukan tugasmu')
+        if (kolomKartu(ks.kolom, k) === c.nama) return res.json({ success: true, data: { tahap: k.tahap } })
+        const tk = c.tahap === 'TUNGGU' || c.tahap === 'REVISI' ? (k.tahapKerja ?? 'RENDER') : null
+        const selesaiPada = c.tahap === 'DONE' ? (k.tahap === 'DONE' ? k.selesaiPada : new Date()) : null
+        if (c.tahap === k.tahap) { // tahap sama (mis. QUEUE HENDRI → QUEUE SANDI): cukup ganti kolom
+          await prisma.kartuKerja.update({ where: { id: k.id }, data: { kolom: c.nama } })
+          await catat(k.id, `Dipindah ke ${c.nama}`, nama, 'PINDAH', req.user.id)
+          return res.json({ success: true, data: { tahap: k.tahap } })
+        }
+        return ubahTahap(c.tahap, tk, `Dipindah ke ${c.nama}`, { kolom: c.nama, selesaiPada })
+      }
       if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa memindah card')
       const t = req.body.tahap; if (!TAHAP.includes(t)) return gagal(res, 422, 'Tahap tidak dikenal')
       if (t === k.tahap) return res.json({ success: true, data: { tahap: t } })
@@ -408,7 +456,16 @@ export const impor = wrap(async (req, res) => {
   const a = await akses(req, res, studioId); if (!a) return
   if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa mengimpor')
   const daftar = Array.isArray(req.body.kartu) ? req.body.kartu.slice(0, 150) : []
+  // 27 Des 2026 (Karsa): "samakan" = kolom & posisi card persis Trello. Kolom dan template disimpan ke studio.
+  const samakan = req.body.samakan === true
+  if (samakan && req.body.kolomWs !== undefined) {
+    const kol = kolomSah(req.body.kolomWs); if (!kol) return gagal(res, 422, 'Daftar kolom Trello kosong')
+    await prisma.studio.update({ where: { id: studioId }, data: { kolomWs: kol, ...(req.body.templateWs !== undefined ? { templateWs: templateSah(req.body.templateWs) ?? [] } : {}) } })
+  }
+  const kolomWs = samakan ? (await kolomStudio(studioId)).kolom : null
+  if (samakan && !kolomWs) return gagal(res, 422, 'Kolom Trello belum tersimpan')
   const tim = await anggotaStudio(studioId)
+  const orangSah = (v) => (v && tim.has(String(v)) ? String(v) : null)
   const cariOrang = (n) => { const q = String(n ?? '').toLowerCase().trim(); if (!q) return null; for (const [id, nama] of tim) if (nama.toLowerCase().split(/\s+/).includes(q) || nama.toLowerCase().startsWith(q)) return id; return null }
   const sudah = new Set((await prisma.kartuKerja.findMany({ where: { studioId, trelloId: { in: daftar.map(x => String(x?.trelloId ?? '')).filter(Boolean) } }, select: { trelloId: true } })).map(x => x.trelloId))
   const nama = await namaSaya(req)
@@ -416,6 +473,21 @@ export const impor = wrap(async (req, res) => {
   for (const x of daftar) {
     const trelloId = teks(x?.trelloId, 40); const judul = teks(x?.judul, 200)
     if (!trelloId || !judul) { lewat++; continue }
+    const kol = kolomWs ? kolomWs.find(c => c.nama === x.kolom) : null
+    if (samakan && !kol) { lewat++; continue }
+    if (samakan && sudah.has(trelloId)) { // samakan dengan Trello: nama, kolom, urutan, jenis; producer diisi bila card belum punya
+      const lama = await prisma.kartuKerja.findUnique({ where: { studioId_trelloId: { studioId, trelloId } }, select: { id: true, tahap: true, selesaiPada: true, illustratorId: true } })
+      if (!lama) { lewat++; continue }
+      const tglS = x.selesaiPada ? new Date(x.selesaiPada) : null
+      const ilus = orangSah(x.illustratorId)
+      await prisma.kartuKerja.update({ where: { id: lama.id }, data: {
+        judul, jenis: teks(x.jenis, 80), kolom: kol.nama, tahap: kol.tahap, tahapKerja: kol.tahap === 'TUNGGU' || kol.tahap === 'REVISI' ? 'RENDER' : null, urutan: Number.isInteger(x.urutan) ? x.urutan : 0,
+        selesaiPada: kol.tahap === 'DONE' ? (lama.tahap === 'DONE' && lama.selesaiPada ? lama.selesaiPada : tglS && !isNaN(tglS) ? tglS : new Date()) : null,
+        arsipPada: kol.tahap === 'DONE' ? undefined : null, catatanImpor: null,
+        ...(!lama.illustratorId && ilus ? { illustratorId: ilus, illustratorLain: (Array.isArray(x.illustratorLain) ? x.illustratorLain : []).map(orangSah).filter(u => u && u !== ilus).slice(0, 5) } : {}),
+      } })
+      diperbarui++; continue
+    }
     if (sudah.has(trelloId)) { // impor ulang: rapikan brief & checklist card yang belum diubah sejak diimpor
       const lama = await prisma.kartuKerja.findUnique({ where: { studioId_trelloId: { studioId, trelloId } }, select: { id: true, briefDetail: true, briefSize: true, cek: { select: { tahap: true } } } })
       if (lama && x.briefMentah && lama.briefDetail === teks(x.briefMentah, 6000) && !lama.briefSize) {
@@ -428,12 +500,13 @@ export const impor = wrap(async (req, res) => {
       } else lewat++
       continue
     }
-    const tahap = TAHAP.includes(x.tahap) ? x.tahap : 'TODO'
+    const tahap = kol ? kol.tahap : TAHAP.includes(x.tahap) ? x.tahap : 'TODO'
     const tgl = (v) => { const d = v ? new Date(v) : null; return d && !isNaN(d) ? d : null }
     const selesai = tahap === 'DONE' ? (tgl(x.selesaiPada) ?? new Date()) : null
     await prisma.kartuKerja.create({ data: {
-      studioId, trelloId, trelloUrl: tautanSah(x.trelloUrl), judul, jenis: teks(x.jenis, 80), akunNama: teks(x.akunNama, 80), tahap,
-      tahapKerja: TAHAP_KERJA.includes(x.tahapKerja) ? x.tahapKerja : null, illustratorId: cariOrang(x.illustrator), deadline: tgl(x.deadline),
+      studioId, trelloId, trelloUrl: tautanSah(x.trelloUrl), judul, jenis: teks(x.jenis, 80), akunNama: teks(x.akunNama, 80), tahap, kolom: kol?.nama ?? null, urutan: kol && Number.isInteger(x.urutan) ? x.urutan : 0,
+      tahapKerja: kol ? (tahap === 'TUNGGU' || tahap === 'REVISI' ? 'RENDER' : null) : TAHAP_KERJA.includes(x.tahapKerja) ? x.tahapKerja : null,
+      illustratorId: kol ? orangSah(x.illustratorId) : cariOrang(x.illustrator), illustratorLain: kol ? (Array.isArray(x.illustratorLain) ? x.illustratorLain : []).map(orangSah).filter(u => u && u !== orangSah(x.illustratorId)).slice(0, 5) : [], deadline: tgl(x.deadline),
       briefDetail: teks(x.brief, 6000), briefSize: teks(x.size, 200), briefSource: teks(x.source, 300), briefTalent: teks(x.talent, 300), catatanImpor: teks(x.catatan, 200), selesaiPada: selesai, arsipPada: x.arsip ? (selesai ?? new Date()) : null, dibuatOleh: nama,
       cek: { create: (Array.isArray(x.cek) ? x.cek : []).slice(0, 60).map((c, i) => ({ teks: teks(c?.teks, 200) ?? '-', selesai: !!c?.selesai, tahap: TAHAP_KERJA.includes(c?.tahap) ? c.tahap : null, urutan: i })) },
       lampiran: { create: (Array.isArray(x.lampiran) ? x.lampiran : []).slice(0, 200).map(l => ({ nama: teks(l?.nama, 200) ?? 'lampiran', url: tautanSah(l?.url), olehNama: 'Trello' })).filter(l => l.url) },

@@ -147,6 +147,10 @@ model Studio {
   modelBonus          String?
   kodeFormWs          String?                  @unique // Workspace: kode link Form Order PH publik
   fiturWorkspace      Boolean                  @default(false) // Workspace PM & PH (22 Des 2026): khusus studio yang dinyalakan (Sorai dulu)
+  /// Kolom Workspace sendiri (27 Des 2026, Karsa: kolom persis Trello): [{ nama, tahap }]; kosong = kolom bawaan ilustrasi
+  kolomWs             Json?
+  /// Template card (list TEMPLATE di Trello): [{ judul, jenis, brief }]
+  templateWs          Json?
   biayaStudio         BiayaStudio[]
   penarikanPendapatan PenarikanPendapatan[]
   nama                String
@@ -3030,6 +3034,8 @@ model KartuKerja {
   pelemparNama   String?
   tahap          String   @default("TODO")
   tahapKerja     String?
+  /// Nama kolom (studio dengan kolomWs); null = ikut tahap
+  kolom          String?
   illustratorId  String?
   illustratorLain String[] @default([]) // illustrator tambahan (24 Des 2026); illustratorId = utama
   /// Freelance yang mengerjakan card ini (26 Des 2026): id TalentEksternal + fee; disalin ke tim order Daily Sheet bila card punya order
