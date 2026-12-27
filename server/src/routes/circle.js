@@ -40,7 +40,7 @@ import * as Kp from '../controllers/circleKpi.js'
 import { getInfo } from '../controllers/circleInfo.js'
 import * as Ms from '../controllers/manifestSop.js'
 import * as Ws from '../controllers/circleWorkspace.js'
-import { uploadKartuGambar, uploadKartuHasil, uploadKartuSumber, uploadFormPh, cekRuangSumber, uploadBriefPdf } from '../middleware/upload.js'
+import { uploadKartuGambar, uploadKartuHasil, uploadKartuMusik, uploadKartuSumber, uploadFormPh, cekRuangSumber, uploadBriefPdf } from '../middleware/upload.js'
 import { ipKeyGenerator } from 'express-rate-limit'
 const batasPublik = rateLimit({ windowMs: 10 * 60 * 1000, limit: 120, keyGenerator: (req) => ipKeyGenerator(req.ip), standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Terlalu banyak permintaan, coba lagi nanti' } })
 // Gambar di halaman freelance: satu halaman bisa memuat puluhan gambar, jadi batasnya lebih longgar
@@ -363,7 +363,8 @@ router.post('/ws/kartu/:id/notes', authenticate, populateRoles, Ws.tambahNotes)
 router.put('/ws/kartu/:id/jadwal', authenticate, populateRoles, Ws.aturJadwal)
 router.put('/ws/cek/:id', authenticate, populateRoles, Ws.centang)
 router.delete('/ws/cek/:id', authenticate, populateRoles, Ws.hapusCek)
-router.post('/ws/kartu/:id/lampiran', authenticate, populateRoles, uploadKartuGambar.array('gambar', 10), Ws.unggah)
+router.post('/ws/kartu/:id/lampiran', authenticate, populateRoles, uploadKartuMusik.array('gambar', 10), Ws.unggah) // audio hanya diterima untuk studio musik (dicek di controller)
+router.put('/ws/jenis', authenticate, populateRoles, Ws.aturJenis)
 router.get('/ws/timeline', authenticate, populateRoles, Ws.timeline)
 router.put('/ws/timeline', authenticate, populateRoles, Ws.simpanTimeline)
 router.post('/ws/timeline/salin', authenticate, populateRoles, Ws.salinTimeline)

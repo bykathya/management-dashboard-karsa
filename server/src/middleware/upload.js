@@ -115,6 +115,20 @@ export const uploadKartuHasil = multer({
   limits: { fileSize: MAKS_VIDEO, files: 10 },
 })
 
+// Studio musik (27 Des 2026, keputusan Kepala Circle untuk Karsa): hasil kerja producer berupa audio MP3/WAV maks 50 MB,
+// disimpan privat seperti gambar card. Audio TIDAK dihapus otomatis (dipakai lagi untuk konten).
+const EKST_AUDIO = { 'audio/mpeg': '.mp3', 'audio/mp3': '.mp3', 'audio/wav': '.wav', 'audio/x-wav': '.wav', 'audio/wave': '.wav', 'audio/vnd.wave': '.wav' }
+export const adalahAudio = (mime) => !!EKST_AUDIO[String(mime ?? '').toLowerCase()]
+const EKST_MUSIK = { ...EKST_GAMBAR, ...EKST_AUDIO }
+export const uploadKartuMusik = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, kartuKerjaDir),
+    filename: (_req, file, cb) => cb(null, `${randomBytes(24).toString('hex')}${EKST_MUSIK[file.mimetype.toLowerCase()] ?? ''}`),
+  }),
+  fileFilter: (_req, file, cb) => (EKST_MUSIK[file.mimetype.toLowerCase()] ? cb(null, true) : cb(tolak('File harus gambar (JPG, PNG, WebP, GIF) atau audio MP3/WAV.'))),
+  limits: { fileSize: MAKS_VIDEO, files: 10 },
+})
+
 // Source file kerja (23 Des 2026, keputusan Kepala Circle): PSD dan sejenisnya, maks 500 MB per file, disimpan privat.
 // Dihapus otomatis 30 hari setelah card Done (cron di app.js). Dipilih dari ekstensi karena MIME file desain tidak baku.
 export const EKST_SUMBER = ['.psd', '.psb', '.clip', '.csp', '.sai', '.sai2', '.kra', '.procreate', '.ai', '.tif', '.tiff', '.zip', '.rar', '.7z']
