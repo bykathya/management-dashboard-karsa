@@ -5,7 +5,7 @@ import { kelolaStudio } from '../utils/roles.js'
 import { ORDER_KLIEN } from '../utils/produksi.js'
 import { KURS_BAWAAN } from '../utils/uang.js'
 import { getCpmMapForStudiosBulan } from '../utils/cpm.js'
-import { uangMasukUsd, nilaiUsd, indeksMinggu, progresOrder, rentangBulanWib, r2 } from '../utils/dailySheet.js'
+import { earnUsd, nilaiUsd, indeksMinggu, progresOrder, rentangBulanWib, r2 } from '../utils/dailySheet.js'
 
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
 const wrap = (fn) => async (req, res) => { try { await fn(req, res) } catch { gagal(res, 500, 'Terjadi kesalahan, coba lagi') } }
@@ -30,7 +30,7 @@ async function omsetBulanan(studioId, bulan, tahun, kurs, n = 4) {
   for (let i = n - 1; i >= 0; i--) {
     const p = geser(bulan, tahun, -i)
     const o = await prisma.orderProduksi.findMany({ where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, tanggalMasuk: rentangBulanWib(p.bulan, p.tahun) }, select: pilihOrder })
-    hasil.push({ label: `${BULAN[p.bulan - 1]}`, ...p, usd: r2(o.reduce((s, x) => s + uangMasukUsd(x, kurs), 0)) })
+    hasil.push({ label: `${BULAN[p.bulan - 1]}`, ...p, usd: r2(o.reduce((s, x) => s + earnUsd(x, kurs), 0)) })
   }
   return hasil
 }
@@ -51,7 +51,7 @@ export const mingguan = wrap(async (req, res) => {
   const semua = [...bulanIni, ...terbuka]
   const perAkun = c.akun.map(a => {
     const o = semua.filter(x => x.akunId === a.id), ob = bulanIni.filter(x => x.akunId === a.id)
-    const w = [0, 0, 0, 0]; for (const x of ob) w[indeksMinggu(x.tanggalMasuk)] += uangMasukUsd(x, c.kurs)
+    const w = [0, 0, 0, 0]; for (const x of ob) w[indeksMinggu(x.tanggalMasuk)] += earnUsd(x, c.kurs)
     const hitung = (p) => o.filter(x => progresOrder(x) === p).length
     const aktif = o.filter(x => progresOrder(x) !== 'DONE')
     return {
@@ -99,12 +99,12 @@ export const bulanan = wrap(async (req, res) => {
     prisma.targetOmsetAkun.findMany({ where: { akunId: { in: c.akun.map(a => a.id) }, tahun: c.tahun, bulan: c.bulan }, select: { targetUsd: true } }),
   ])
   const targetUsd = r2(tUnit?.targetUsd ?? tAkun.reduce((s, t) => s + t.targetUsd, 0))
-  const total = r2(orders.reduce((s, x) => s + uangMasukUsd(x, c.kurs), 0))
+  const total = r2(orders.reduce((s, x) => s + earnUsd(x, c.kurs), 0))
   const lalu = tren.length > 1 ? tren[tren.length - 2].usd : 0
   const cpm = cpmMap[c.studioId]?.totalCpm ?? 0
   const akun = c.akun.map(a => {
     const o = orders.filter(x => x.akunId === a.id), w = [0, 0, 0, 0]
-    for (const x of o) w[indeksMinggu(x.tanggalMasuk)] += uangMasukUsd(x, c.kurs)
+    for (const x of o) w[indeksMinggu(x.tanggalMasuk)] += earnUsd(x, c.kurs)
     const usd = r2(w.reduce((s, x) => s + x, 0)), fee = a.feePersen ?? 0
     return { akunId: a.id, nama: a.namaAkun, platform: a.platform, usd, persen: total ? Math.round((usd / total) * 100) : 0, minggu: w.map(r2), feePersen: Math.round(fee * 1000) / 10, bersihRp: Math.round(usd * (1 - fee) * c.kurs) }
   })

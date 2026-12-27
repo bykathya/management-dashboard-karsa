@@ -24,7 +24,7 @@ import { getMonthAttributionRange, isReportInMonth, getReportingPeriod } from '.
 import { rataRataSkor } from '../utils/penilaianKader.js'
 import { ambilLogo } from './logoLaporan.js'
 import { NAMA_BULAN, MARKET, geserBulan, omsetDariLaporan, organisasiDari } from './laporanProgres.js'
-import { uangMasukUsd, indeksMinggu as mingguSheetKe, rentangBulanWib, r2 } from '../utils/dailySheet.js'
+import { earnUsd, indeksMinggu as mingguSheetKe, rentangBulanWib, r2 } from '../utils/dailySheet.js'
 import { KURS_BAWAAN } from '../utils/uang.js'
 import { fotoDariTautan } from '../utils/fotoTautan.js'
 import { ringkasBulanKpi, tanggalWib } from '../utils/kpi.js'
@@ -242,7 +242,7 @@ export const getLaporanMingguan = async (req, res) => {
       const perAkun = new Map()
       const mingguSheet = [0, 0, 0, 0]
       for (const o of orderBulan) {
-        const u = uangMasukUsd(o, kursSheet)
+        const u = earnUsd(o, kursSheet)
         const nama = o.akun?.namaAkun === 'Order Internal' ? 'PH LTK' : (o.akun?.namaAkun ?? 'Tanpa akun') // PH LTK, 15 Des 2026
         const k = `${o.akun?.platform ?? ''}|${nama.toLowerCase()}`
         const b = perAkun.get(k) ?? { kunci: k, market: o.akun?.platform ?? null, marketLabel: o.akun?.platform ?? 'Lainnya', akun: nama, label: o.akun?.platform ? `${o.akun.platform} · ${nama}` : nama, perMinggu: [0, 0, 0, 0], totalUsd: 0, totalIdr: 0 }
@@ -260,7 +260,7 @@ export const getLaporanMingguan = async (req, res) => {
         totalUsd: omsetBulan.usd, totalIdr: omsetBulan.idr, jumlahLaporan: 0, sumber: 'daily-sheet', jumlahOrder: orderBulan.length,
         riwayat: omset.riwayat.map(m => {
           if (m.laporan > 0) return m
-          const usdM = r2(orderRiwayat.filter(o => masukBulan(o, m.bulan, m.tahun)).reduce((a, o) => a + uangMasukUsd(o, kursSheet), 0))
+          const usdM = r2(orderRiwayat.filter(o => masukBulan(o, m.bulan, m.tahun)).reduce((a, o) => a + earnUsd(o, kursSheet), 0))
           return { ...m, usd: usdM, idr: bulat(usdM * kursSheet) }
         }),
       }

@@ -2,7 +2,7 @@
 // Minggu mengikuti Daily Sheet: W1 = tgl 1–7, W2 = 8–14, W3 = 15–21, W4 = 22–akhir bulan. Tanggal berupa teks 'YYYY-MM-DD' (WIB).
 // Indikator otomatis dibaca dari order Daily Sheet (uang masuk, sama dengan Progres Omset) pada akun jualan yang dipegang orang itu
 // (PenugasanAkunMarketer); kalau ia belum memegang akun di studio itu, dipakai semua akun studio.
-import { uangMasukUsd } from './dailySheet.js'
+import { earnUsd } from './dailySheet.js'
 import { ORDER_KLIEN } from './produksi.js'
 
 export const FREKUENSI = ['HARIAN', 'MINGGUAN']
@@ -75,7 +75,7 @@ export async function hitungKpi(prisma, { studioId, userId, daftar, bulan, mingg
     ])
     for (const o of order) {
       const t = keTeks(new Date(new Date(o.tanggalMasuk).getTime() + 7 * 3600000))
-      uangPerHari.set(t, (uangPerHari.get(t) ?? 0) + uangMasukUsd(o))
+      uangPerHari.set(t, (uangPerHari.get(t) ?? 0) + earnUsd(o))
     }
     uangMinggu = [...uangPerHari.values()].reduce((a, b) => a + b, 0)
     telat = lewat.filter((o) => (o.status !== 'SELESAI' ? true : o.tanggalSelesai && new Date(o.tanggalSelesai) > new Date(o.deadline))).length
