@@ -11,7 +11,7 @@ import { STUDIO_DIHITUNG, LAPORAN_DIHITUNG } from '../utils/kolaborasi.js'
 import { lingkupKeuangan, filterStudioId, infoLingkup } from '../utils/lingkup.js'
 import { ORDER_KLIEN } from '../utils/produksi.js'
 import { KOLOM } from '../utils/omsetBayangan.js'
-import { omsetBulananPerStudio, kunciOmset, uangMasukUsd } from '../utils/dailySheet.js'
+import { omsetBulananPerStudio, kunciOmset, earnUsd } from '../utils/dailySheet.js'
 import { kursRata, KURS_BAWAAN } from '../utils/uang.js'
 
 const r2 = (n) => Math.round((n ?? 0) * 100) / 100
@@ -80,7 +80,7 @@ export const getLeaderboard = async (req, res) => {
       .filter(a => String(a.platform).toLowerCase() !== 'internal')
       .map(a => {
         // Uang masuk (lunas, DP, tip) seperti Weekly Report, supaya jumlah per akun = Global Revenue (30 Nov 2026)
-        const usd = a.orders.reduce((s, o) => s + uangMasukUsd(o, kurs), 0)
+        const usd = a.orders.reduce((s, o) => s + earnUsd(o, kurs), 0)
         return { akunId: a.id, platform: a.platform, namaAkun: a.namaAkun, studioId: a.studioId, studio: a.studio?.nama ?? null, jumlahOrder: a.orders.length, usd: r2(usd) }
       })
       .sort((a, b) => b.usd - a.usd || b.jumlahOrder - a.jumlahOrder || a.namaAkun.localeCompare(b.namaAkun))

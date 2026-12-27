@@ -5,6 +5,9 @@ import { KURS_BAWAAN } from './uang.js'
 export const nilaiUsd = (o, kursCadangan = KURS_BAWAAN) => (o.nilaiUsd != null ? o.nilaiUsd : o.nilaiKotor / (o.kurs > 0 ? o.kurs : kursCadangan))
 /** Uang masuk: lunas = nilai order, belum lunas = DP; ditambah tip. */
 export const uangMasukUsd = (o, kursCadangan) => (o.statusBayar === 'LUNAS' ? nilaiUsd(o, kursCadangan) : (o.partialUsd ?? 0)) + (o.tipUsd ?? 0)
+/** Earn (27 Des 2026, Kepala Circle): SEMUA order bulan itu, sudah dibayar maupun belum, ditambah tip. Dipakai untuk omset,
+ *  target, KPI, dan laporan. uangMasukUsd tetap untuk uang yang benar-benar sudah masuk (buku besar, Payment Rail). */
+export const earnUsd = (o, kursCadangan) => nilaiUsd(o, kursCadangan) + (o.tipUsd ?? 0)
 /** Tanggal (1–31) WIB. */
 export const tanggalWib = (d) => Number(new Date(new Date(d).getTime() + 7 * 3600000).toISOString().slice(8, 10))
 /** Minggu ke dalam bulan: 0 = W1 (tgl 1–7), 1 = W2 (8–14), 2 = W3 (15–21), 3 = W4 (22–akhir). */
@@ -32,7 +35,7 @@ export async function omsetBulananPerStudio(prisma, studioIds, kurs = KURS_BAWAA
   for (const o of order) {
     const t = new Date(new Date(o.tanggalMasuk).getTime() + 7 * 3600000)
     const k = `${o.studioId}|${t.getUTCFullYear()}-${t.getUTCMonth() + 1}`
-    hasil.set(k, r2((hasil.get(k) ?? 0) + uangMasukUsd(o, kurs)))
+    hasil.set(k, r2((hasil.get(k) ?? 0) + earnUsd(o, kurs)))
   }
   return hasil
 }

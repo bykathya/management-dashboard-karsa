@@ -387,7 +387,7 @@ export const ubahOrder = async (req, res) => {
 }
 
 // ── PERFORMA, BONUS & LEMBUR (Karsa Circle, 27 Nov 2026) ─────────────────────────────────────────────
-// Pendapatan = uang masuk order bulan ini (lunas: nilai order; belum lunas: DP) + tip — sama dengan kotak "Total" di tab Inbox & Order.
+// Pendapatan = earn order bulan ini (nilai SEMUA order, sudah dibayar maupun belum) + tip, sama dengan Milestone Total di Daily Sheet (27 Des 2026).
 //   Admin: order dari akun yang dipegangnya. Artist: order yang ia kerjakan (dibagi rata bila ada Talent 2).
 // Bonus  = bila target > 0 dan pendapatan ≥ target → dana bonus × persentase; selain itu "SEMANGAT" (0).
 // Komisi = bila target > 0 dan pendapatan > target → (pendapatan − target) × komisi% × kurs; selain itu "KEJAR BONUS DULU YA!" (0).
@@ -414,7 +414,8 @@ export function hitungBonusProducer({ produksiUsd, targetUsd, pool, persen, stud
     komisi: cair ? kelipatan * aturan.bonusKelipatan : null, // disimpan sebagai "komisi" supaya ikut ke slip gaji
   }
 }
-const uangMasukUsd = (o) => (o.statusBayar === 'LUNAS' ? usdOrder(o) : (o.partialUsd ?? 0)) + (o.tipUsd ?? 0)
+// Earn = semua order bulan ini (dibayar atau belum) + tip (27 Des 2026)
+const uangMasukUsd = (o) => usdOrder(o) + (o.tipUsd ?? 0)
 const kunciPeriode = (bulan) => { const [t, b] = bulan.split('-').map(Number); return { tahun: t, bulan: b } }
 
 async function hitungPerforma(studioId, bulanKunci) {
