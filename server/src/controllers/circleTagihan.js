@@ -271,7 +271,7 @@ export const daftarPh = wrap(async (req, res) => {
   for (const o of siap) {
     const g = grup.get(o.pelemparNama) ?? { pelempar: o.pelemparNama, order: [], total: 0 }
     const progres = o.progresSheet ?? (o.status === 'SELESAI' ? 'DONE' : o.status === 'MASUK' ? 'WAITLIST' : 'WIP')
-    g.order.push({ id: o.id, judul: o.kartuKerja?.judul ?? o.judul, nilai: o.nilaiKotor, selesai: o.kartuKerja?.selesaiPada ?? o.tanggalSelesai, tahap: o.kartuKerja?.tahap ?? null, tanggalMasuk: o.tanggalMasuk, progres, bulanLalu: !!(awal && o.tanggalMasuk < awal) })
+    g.order.push({ id: o.id, judul: o.kartuKerja?.judul ?? `${o.klien} - ${o.judul}`, nilai: o.nilaiKotor, selesai: o.kartuKerja?.selesaiPada ?? o.tanggalSelesai, tahap: o.kartuKerja?.tahap ?? null, tanggalMasuk: o.tanggalMasuk, progres, bulanLalu: !!(awal && o.tanggalMasuk < awal) })
     g.total += o.nilaiKotor; grup.set(o.pelemparNama, g)
   }
   // Invoice PH lama dicari dari ORDER-nya (bukan nama klien): invoice yang dibuat dari card dulu memakai nama PIC sebagai klien
@@ -312,7 +312,10 @@ export const detailPh = wrap(async (req, res) => {
 async function denganPh(t) {
   const d = await dengan(t)
   const kartu = new Map((await prisma.kartuKerja.findMany({ where: { orderId: { in: t.item.map(i => i.orderId) } }, select: { orderId: true, judul: true } })).map(k => [k.orderId, k.judul]))
-  const masuk = new Map((await prisma.orderProduksi.findMany({ where: { id: { in: t.item.map(i => i.orderId) } }, select: { id: true, tanggalMasuk: true } })).map(o => [o.id, o.tanggalMasuk]))
+  const oo = await prisma.orderProduksi.findMany({ where: { id: { in: t.item.map(i => i.orderId) } }, select: { id: true, tanggalMasuk: true, klien: true, judul: true } })
+  const masuk = new Map(oo.map(o => [o.id, o.tanggalMasuk]))
+  // Tanpa card: deskripsi = "klien - pekerjaan" (seperti contoh invoice PH dari Kepala Circle)
+  for (const o of oo) if (!kartu.has(o.id)) kartu.set(o.id, `${o.klien} - ${o.judul}`)
   // "Kepada" di invoice PH = studio pelempar
   const pel = (await prisma.orderProduksi.findFirst({ where: { id: { in: t.item.map(i => i.orderId) }, pelemparNama: { not: null } }, select: { pelemparNama: true } }))?.pelemparNama
   return { ...d, klien: pel ?? d.klien, item: d.item.map(x => ({ ...x, tanggalMasuk: masuk.get(x.orderId) ?? null, judul: x.orderId.startsWith(MANUAL) ? (x.keterangan ?? '—') : (kartu.get(x.orderId) ?? x.judul) })) }
