@@ -891,6 +891,7 @@ model AkunProduksi {
   platform  String
   namaAkun  String
   feePersen Float           @default(0.2)
+  earnLunas Boolean         @default(false) // 28 Des 2026: earn/omset/target hanya dari order LUNAS (mis. akun Fiverr)
   createdAt DateTime        @default(now())
   orders    OrderProduksi[]
 

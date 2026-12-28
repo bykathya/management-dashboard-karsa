@@ -70,7 +70,7 @@ export async function hitungKpi(prisma, { studioId, userId, daftar, bulan, mingg
     const sampai = wib(besok(akhir < kini ? akhir : kini))
     const [order, lewat] = await Promise.all([
       // PH LTK (akun sistem "Order Internal") tetap earning studio, tapi TIDAK dihitung ke target admin (15 Des 2026)
-      prisma.orderProduksi.findMany({ where: { ...dasar, akun: { namaAkun: { not: 'Order Internal' } }, tanggalMasuk: { gte: wib(awal), lt: wib(besok(akhir)) } }, select: { tanggalMasuk: true, nilaiKotor: true, nilaiUsd: true, kurs: true, statusBayar: true, partialUsd: true, tipUsd: true } }),
+      prisma.orderProduksi.findMany({ where: { ...dasar, akun: { namaAkun: { not: 'Order Internal' } }, tanggalMasuk: { gte: wib(awal), lt: wib(besok(akhir)) } }, select: { tanggalMasuk: true, nilaiKotor: true, nilaiUsd: true, kurs: true, statusBayar: true, partialUsd: true, tipUsd: true, akun: { select: { earnLunas: true } } } }),
       prisma.orderProduksi.findMany({ where: { ...dasar, deadline: { gte: wib(awal), lt: sampai < new Date() ? sampai : new Date() } }, select: { deadline: true, status: true, tanggalSelesai: true } }),
     ])
     for (const o of order) {

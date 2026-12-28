@@ -21,13 +21,15 @@ async function manajer(req, res, studioId, { tulis = 'tidak' } = {}) {
   if (tulis === 'pengelola' && !p.pengelola) { gagal(res, 403, 'Menambah/menghapus akun jualan oleh Koordinator unit'); return false }
   return p
 }
-const rapi = (a) => ({ id: a.id, platform: a.platform, namaAkun: a.namaAkun, feePersen: Math.round(a.feePersen * 1000) / 10 })
+const rapi = (a) => ({ id: a.id, platform: a.platform, namaAkun: a.namaAkun, feePersen: Math.round(a.feePersen * 1000) / 10, earnLunas: !!a.earnLunas })
 
 function bersihkan(b, { baru }) {
   const out = {}
   if (baru || b.platform !== undefined) { if (!PLATFORM.includes(b.platform)) return { galat: `Platform harus salah satu: ${PLATFORM.join(', ')}` }; out.platform = b.platform }
   if (baru || b.namaAkun !== undefined) { const n = String(b.namaAkun ?? '').trim(); if (!n || n.length > 80) return { galat: 'Nama akun wajib diisi (maks 80 huruf)' }; if (n === AKUN_OTOMATIS) return { galat: 'Nama itu dipakai sistem' }; out.namaAkun = n }
   if (b.feePersen !== undefined && b.feePersen !== '') { const f = Number(b.feePersen); if (isNaN(f) || f < 0 || f > 100) return { galat: 'Fee harus 0–100%' }; out.feePersen = f / 100 }
+  // Earn hanya dari order lunas (28 Des 2026, permintaan Kepala Circle untuk akun Fiverr): mengubah hitungan omset & target → Koordinator unit
+  if (b.earnLunas !== undefined) out.earnLunas = !!b.earnLunas
   return { data: out }
 }
 
@@ -95,13 +97,14 @@ const lewatAkun = (isi, tulis) => async (req, res) => {
     if (!a || a.namaAkun === AKUN_OTOMATIS) return gagal(res, 404, 'Akun tidak ditemukan')
     const p = await manajer(req, res, a.studioId, { tulis }); if (!p) return
     if (p.akunAdmin && !p.akunAdmin.includes(a.id)) return gagal(res, 403, 'Akun ini bukan akun yang kamu pegang')
-    return await isi(req, res, a)
+    return await isi(req, res, a, p)
   } catch { return gagal(res, 500, 'Terjadi kesalahan, coba lagi') }
 }
 
-export const ubahAkunJualan = lewatAkun(async (req, res, a) => {
+export const ubahAkunJualan = lewatAkun(async (req, res, a, p) => {
   const { galat, data } = bersihkan(req.body, { baru: false })
   if (galat) return gagal(res, 422, galat)
+  if (data.earnLunas !== undefined && !p.pengelola) return gagal(res, 403, 'Aturan earn akun diatur Koordinator unit')
   if (data.namaAkun && data.namaAkun !== a.namaAkun && await prisma.akunProduksi.findUnique({ where: { studioId_namaAkun: { studioId: a.studioId, namaAkun: data.namaAkun } } })) return gagal(res, 409, 'Akun dengan nama itu sudah ada di studio ini')
   return res.json({ success: true, data: rapi(await prisma.akunProduksi.update({ where: { id: a.id }, data })) })
 }, 'ubah')
