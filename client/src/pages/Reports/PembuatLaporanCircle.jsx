@@ -24,7 +24,7 @@ const HALAMAN = [
   { id: 'studio', label: 'Studio Report (kas, Financial Forecasting, laba, Notes Update)' },
   { id: 'tim', label: 'Tim Kerja & Monthly Revenue Growth' },
 ]
-const GRUP_TIM = ['Koordinator', 'Admin Marketing', 'Talent Produksi']
+const GRUP_TIM = ['Koordinator', 'Art Director', 'Admin Marketing', 'Talent Produksi'] // Art Director (28 Des 2026): hanya tampil di studio yang punya
 
 const baca = (k, awal) => { try { const v = JSON.parse(localStorage.getItem(k) ?? 'null'); return v ?? awal } catch { return awal } }
 const simpan = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)) } catch { /* penyimpanan penuh / mode privat */ } }
@@ -43,6 +43,7 @@ function timBawaan(r, ps) {
   const sisa = (r?.tim ?? []).filter(o => !sudah.has(o.userId))
   return {
     'Koordinator': [...new Set([...koor, ...sisa.filter(o => o.label === 'Koordinator' || o.label === 'Secondline').map(o => o.nama)])].join('\n'),
+    'Art Director': sisa.filter(o => o.label === 'Art Director').map(o => o.nama).join('\n'),
     'Admin Marketing': sisa.filter(o => o.label === 'Admin').map(o => o.nama).join('\n'),
     'Talent Produksi': sisa.filter(o => ['Kader', 'Talent', 'Magang'].includes(o.label)).map(o => (o.label === 'Magang' ? `${o.nama} (Magang)` : o.nama)).join('\n'),
   }
@@ -271,7 +272,7 @@ export default function PembuatLaporanCircle() {
                           <textarea className="form-input" rows={4} maxLength={1200} value={catatan[u.id] ?? ''} onChange={e => ubahCatatan(u.id, e.target.value)}
                             placeholder="Contoh: Lifi fokus mengembalikan cashflow akun Kaya di sisa bulan ini" />
                         </label>
-                        {GRUP_TIM.map(g => (
+                        {GRUP_TIM.filter(g => g !== 'Art Director' || (t[g] ?? '').trim() || (timBawaan(hasil[u.id]?.r, perStudio?.[u.id])[g] ?? '').trim()).map(g => (
                           <label key={g} style={{ display: 'grid', gap: 4 }}>
                             <span className="pl-catatan">{`Tim Kerja · ${g}`}</span>
                             <textarea className="form-input" rows={2} maxLength={400} value={t[g] ?? ''} onChange={e => ubahTim(u.id, g, e.target.value)} placeholder="Nama (akun atau peran), satu per baris" />
