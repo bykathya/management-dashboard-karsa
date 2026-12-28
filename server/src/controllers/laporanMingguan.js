@@ -230,7 +230,7 @@ export const getLaporanMingguan = async (req, res) => {
       const bulanIniWib = rentangBulanWib(bulan, tahun)
       const orderRiwayat = await prisma.orderProduksi.findMany({
         where: { ...ORDER_KLIEN, studioId: s.id, status: { not: 'BATAL' }, tanggalMasuk: { gte: rentangBulanWib(deret[0].bulan, deret[0].tahun).gte, lt: bulanIniWib.lt } },
-        select: { tanggalMasuk: true, nilaiUsd: true, nilaiKotor: true, kurs: true, statusBayar: true, partialUsd: true, tipUsd: true, akun: { select: { namaAkun: true, platform: true, earnLunas: true } } },
+        select: { tanggalMasuk: true, nilaiUsd: true, nilaiKotor: true, kurs: true, statusBayar: true, partialUsd: true, tipUsd: true, akun: { select: { namaAkun: true, platform: true, earnLunas: true, feePersen: true } } },
       })
       const masukBulan = (o, b, t) => { const r = rentangBulanWib(b, t); return o.tanggalMasuk >= r.gte && o.tanggalMasuk < r.lt }
       const orderBulan = orderRiwayat.filter(o => masukBulan(o, bulan, tahun))
