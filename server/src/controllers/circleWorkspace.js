@@ -156,7 +156,7 @@ const ringkas = (k, tim) => {
     id: k.id, judul: k.judul, jenis: k.jenis, jenisKerja: k.jenisKerja ?? null, akunNama: k.akunNama, pelemparNama: k.pelemparNama, tahap: k.tahap, tahapKerja: k.tahapKerja, kolom: k.kolom ?? null,
     illustratorId: k.illustratorId, illustratorLain: k.illustratorLain ?? [], freelanceId: k.freelanceId ?? null, freelanceFee: k.freelanceFee ?? null, illustrator: semuaIlus(k).map(u => tim.get(u)).filter(Boolean).join(' & ') || null, deadline: k.deadline, perluDicek: k.perluDicek, briefDiubahPada: k.briefDiubahPada,
     cek: [dasar.filter(c => c.selesai).length, dasar.length], langkah: langkah.length ? { selesai: langkah.filter(c => c.selesai).length, jumlah: langkah.length, berikut: langkah.find(c => !c.selesai)?.teks ?? null } : null, revisiAktif: revAktif ? { ke: revAktif.ke, tahap: revAktif.tahap } : null,
-    revisiSelesai: k.revisi.filter(r => r.status === 'SELESAI').length, lampiran: k._count?.lampiran ?? 0, cover: pilihCover(k.lampiran), orderId: k.orderId, catatanImpor: k.catatanImpor,
+    revisiSelesai: k.revisi.filter(r => r.status === 'SELESAI').length, jmlRevisi: k.revisi.length, lampiran: k._count?.lampiran ?? 0, cover: pilihCover(k.lampiran), orderId: k.orderId, catatanImpor: k.catatanImpor,
     jadwal: k.jadwal.map(j => ({ tanggal: j.tanggal, userId: j.userId, nama: tim.get(j.userId) ?? null, target: j.target, step: j.step ?? null })), approvePada: approveTerakhir(k), pindahPada: [...(k.riwayat ?? [])].filter(r => r.jenis === 'PINDAH').map(r => r.createdAt).sort((x, y) => new Date(y) - new Date(x))[0] ?? null, selesaiPada: k.selesaiPada, urutan: k.urutan, diubah: k.updatedAt,
   }
 }
@@ -384,6 +384,18 @@ export const aksi = wrap(async (req, res) => {
           await catat(k.id, `Dipindah ke ${c.nama}`, nama, 'PINDAH', req.user.id)
           return res.json({ success: true, data: { tahap: k.tahap } })
         }
+        // 29 Des 2026 (Kepala Circle, studio kolom bebas): admin memindah ke kolom REVISI wajib menulis catatan → tercatat di Riwayat revisi
+        if (c.tahap === 'REVISI' && a.kelola) {
+          const notes = teks(req.body.notes, 3000); if (!notes) return gagal(res, 422, 'Tulis catatan revisinya dulu')
+          await prisma.kartuRevisi.updateMany({ where: { kartuId: k.id, status: 'HARUS' }, data: { status: 'DIKIRIM' } })
+          const ke = (await prisma.kartuRevisi.count({ where: { kartuId: k.id } })) + 1
+          const rev = await prisma.kartuRevisi.create({ data: { kartuId: k.id, tahap: tk, ke, notes, olehNama: nama } })
+          const cekRev = (Array.isArray(req.body.cek) ? req.body.cek : []).map(x => teks(x, 200)).filter(Boolean).slice(0, 20)
+          if (cekRev.length) await prisma.kartuCek.createMany({ data: cekRev.map((t, j) => ({ kartuId: k.id, tahap: 'REV:' + rev.id, teks: t, urutan: j })) })
+          return ubahTahap('REVISI', tk, `Revisi ke-${ke}: dipindah ke ${c.nama}`, { kolom: c.nama, selesaiPada: null }, { revisiId: rev.id })
+        }
+        if (k.tahap === 'REVISI') await prisma.kartuRevisi.updateMany({ where: { kartuId: k.id, status: 'HARUS' }, data: c.tahap === 'DONE' ? { status: 'SELESAI', selesaiPada: new Date() } : { status: 'DIKIRIM' } })
+        if (c.tahap === 'DONE') await prisma.kartuRevisi.updateMany({ where: { kartuId: k.id, status: { not: 'SELESAI' } }, data: { status: 'SELESAI', selesaiPada: new Date() } })
         return ubahTahap(c.tahap, tk, `Dipindah ke ${c.nama}`, { kolom: c.nama, selesaiPada })
       }
       if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa memindah card')
