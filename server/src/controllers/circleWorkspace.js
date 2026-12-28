@@ -631,13 +631,16 @@ export const timeline = wrap(async (req, res) => {
   const a = await akses(req, res, studioId); if (!a) return
   const tanggal = tanggalSah(req.query.tanggal) ?? hariIniWib()
   const [kartu, timMap] = await Promise.all([
-    prisma.kartuKerja.findMany({ where: { studioId, arsipPada: null, tahap: { notIn: ['DONE'] } }, select: { id: true, judul: true, tahap: true, tahapKerja: true, illustratorId: true, illustratorLain: true, deadline: true, jenis: true, jenisKerja: true, jadwal: { where: { tanggal: { in: [kemarin(tanggal), tanggal, besokTgl(tanggal)] } }, select: { tanggal: true, userId: true, target: true, step: true, urutan: true } } }, orderBy: [{ deadline: 'asc' }, { createdAt: 'asc' }] }),
+    prisma.kartuKerja.findMany({ where: { studioId, OR: [{ arsipPada: null, tahap: { notIn: ['DONE'] } }, { jadwal: { some: { tanggal } } }] }, select: { id: true, judul: true, tahap: true, tahapKerja: true, illustratorId: true, illustratorLain: true, deadline: true, jenis: true, jenisKerja: true,
+      cek: { where: { tahap: TANDA_LANGKAH }, select: { teks: true, selesai: true } }, riwayat: { where: { jenis: { in: ['KIRIM', 'APPROVE', 'PINDAH'] }, createdAt: { gte: new Date(`${tanggal}T00:00:00+07:00`), lt: new Date(`${besokTgl(tanggal)}T00:00:00+07:00`) } }, select: { jenis: true } }, jadwal: { where: { tanggal: { in: [kemarin(tanggal), tanggal, besokTgl(tanggal)] } }, select: { tanggal: true, userId: true, target: true, step: true, urutan: true } } }, orderBy: [{ deadline: 'asc' }, { createdAt: 'asc' }] }),
     anggotaStudio(studioId),
   ])
   const tim = [...timMap].map(([id, nama]) => ({ id, nama })).sort((x, y) => x.nama.localeCompare(y.nama, 'id'))
   const ks = await kolomStudio(studioId)
   return res.json({ success: true, data: { kelola: a.kelola, tanggal, tim, musik: ks.musik, kartu: kartu.map(k => ({ id: k.id, judul: k.judul, tahap: k.tahap, tahapKerja: k.tahapKerja, kolom: kolomKartu(ks.kolom, k), illustratorId: k.illustratorId, illustratorLain: k.illustratorLain, deadline: k.deadline,
-    jadwal: k.jadwal.filter(j => j.tanggal === tanggal), // step (28 Des 2026, studio musik): tahap yang dikerjakan hari itu
+    // step (28 Des 2026, studio musik): tahap yang dikerjakan hari itu. selesai = terlaksana (untuk laporan sore di pesan WA):
+    // step dicentang di Tahapan produksi, atau card dikirim/di-approve/selesai di hari itu
+    jadwal: k.jadwal.filter(j => j.tanggal === tanggal).map(j => ({ ...j, selesai: !!(j.step && k.cek.some(c => c.selesai && c.teks === j.step)) || ['APPROVED', 'DONE'].includes(k.tahap) || k.riwayat.some(r => r.jenis === 'KIRIM' || r.jenis === 'APPROVE') || (ks.musik && k.tahap === 'TUNGGU' && k.riwayat.some(r => r.jenis === 'PINDAH')) })),
     ...(ks.musik ? { langkah: langkahKartu(k), lain: k.jadwal.filter(j => j.tanggal !== tanggal).map(j => ({ tanggal: j.tanggal, nama: timMap.get(j.userId) ?? null, step: j.step, target: j.target })) } : {}) })) } })
 })
 // PUT /api/circle/ws/timeline { studioId, tanggal, baris: [{ kartuId, userId, target, urutan }] } — ganti semua jadwal tanggal itu
