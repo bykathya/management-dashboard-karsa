@@ -552,11 +552,11 @@ export const unggah = wrap(async (req, res) => {
   // 24 Des 2026: file 0 byte (mis. file iCloud yang belum terunduh di iPad) ditolak supaya tidak jadi gambar rusak
   if (files.some(f => !f.size)) { await buangBerkas(files); return gagal(res, 422, 'Ada file yang kosong. Kalau file dari iCloud, simpan dulu ke iPad lalu pilih ulang.') }
   const jenis = JENIS_GAMBAR.includes(req.body?.jenis) ? req.body.jenis : 'LAMPIRAN'
-  // 27 Des 2026: audio (MP3/WAV) hanya untuk studio musik, sebagai hasil kerja atau attachment; gambar tetap maks 5 MB
+  // 27 Des 2026: audio (MP3/WAV) hanya untuk studio musik, sebagai hasil kerja atau attachment; gambar maks 20 MB (28 Des)
   if (files.some(f => adalahAudio(f.mimetype))) {
     if (!(await kolomStudio(k.studioId)).musik || !['HASIL', 'LAMPIRAN'].includes(jenis)) { await buangBerkas(files); return gagal(res, 422, 'Audio hanya bisa diunggah di studio musik') }
   }
-  if (files.some(f => !adalahAudio(f.mimetype) && f.size > MAKS_GAMBAR)) { await buangBerkas(files); return gagal(res, 413, 'Gambar maksimal 5 MB') }
+  if (files.some(f => !adalahAudio(f.mimetype) && f.size > MAKS_GAMBAR)) { await buangBerkas(files); return gagal(res, 413, 'Gambar maksimal 20 MB') }
   const pemilik = milik(k, req.user.id) && !a.lihatSaja
   if (jenis === 'HASIL' ? !(a.kelola || pemilik) : !a.kelola) { await buangBerkas(files); return gagal(res, 403, jenis === 'HASIL' ? 'Card ini bukan tugasmu' : 'Hanya admin dan koordinator yang bisa mengunggah gambar ini') }
   let revisiId = null
@@ -758,7 +758,7 @@ export const formPublik = wrap(async (req, res) => {
 const b0 = (req) => req.body ?? {}
 export const kirimFormPublik = wrap(async (req, res) => {
   const gambarForm = req.files?.gambar ?? [], sumberForm = req.files?.sumber ?? [], briefForm = req.files?.briefPdf ?? [], files = [...gambarForm, ...sumberForm, ...briefForm]
-  if (gambarForm.some(f => f.size > 5 * 1024 * 1024)) { await buangBerkas(files); return gagal(res, 422, 'Gambar referensi maksimal 5 MB per gambar') }
+  if (gambarForm.some(f => f.size > MAKS_GAMBAR)) { await buangBerkas(files); return gagal(res, 422, 'Gambar referensi maksimal 20 MB per gambar') }
   if (briefForm.some(f => f.size > 20 * 1024 * 1024)) { await buangBerkas(files); return gagal(res, 422, 'PDF brief maksimal 20 MB') }
   const st = await studioDariKode(req.params.kode); if (!st) { await buangBerkas(files); return gagal(res, 404, 'Link form tidak berlaku. Minta link terbaru ke admin studio.') }
   const b = req.body ?? {}
@@ -1088,8 +1088,8 @@ export const freelanceUnggah = wrap(async (req, res) => {
   const k = await kartuMilikFreelance(req, res, ctx); if (!k) { await buangBerkas(files); return }
   if (!files.length) return gagal(res, 422, 'Pilih gambar dulu')
   if (files.some(f => !f.size)) { await buangBerkas(files); return gagal(res, 422, 'Ada file yang kosong. Kalau file dari iCloud, simpan dulu ke perangkat lalu pilih ulang.') }
-  // Gambar biasa maks 5 MB; video MP4 dan GIF animasi maks 50 MB (batas multer)
-  if (files.some(f => !/^(video\/mp4|image\/gif)$/i.test(f.mimetype) && f.size > MAKS_GAMBAR)) { await buangBerkas(files); return gagal(res, 422, 'Gambar maksimal 5 MB. Video MP4 dan GIF maksimal 50 MB.') }
+  // Gambar biasa maks 20 MB; video MP4 dan GIF animasi maks 50 MB (batas multer)
+  if (files.some(f => !/^(video\/mp4|image\/gif)$/i.test(f.mimetype) && f.size > MAKS_GAMBAR)) { await buangBerkas(files); return gagal(res, 422, 'Gambar maksimal 20 MB. Video MP4 dan GIF maksimal 50 MB.') }
   if (!TAHAP_KERJA.includes(k.tahap) && k.tahap !== 'REVISI') { await buangBerkas(files); return gagal(res, 409, 'Card ini sedang tidak dikerjakan') }
   const rev = k.tahap === 'REVISI' ? await prisma.kartuRevisi.findFirst({ where: { kartuId: k.id, status: 'HARUS' }, orderBy: { createdAt: 'desc' } }) : null
   const tahap = TAHAP_KERJA.includes(k.tahap) ? k.tahap : k.tahapKerja ?? null

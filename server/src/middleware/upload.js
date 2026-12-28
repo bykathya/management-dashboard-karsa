@@ -98,12 +98,12 @@ export const uploadKartuGambar = multer({
     filename: (_req, file, cb) => cb(null, `${randomBytes(24).toString('hex')}${EKST_GAMBAR[file.mimetype.toLowerCase()] ?? ''}`),
   }),
   fileFilter: (_req, file, cb) => (EKST_GAMBAR[file.mimetype.toLowerCase()] ? cb(null, true) : cb(tolak('Gambar harus JPG, PNG, WebP, atau GIF.'))),
-  limits: { fileSize: 5 * 1024 * 1024, files: 10 },
+  limits: { fileSize: 20 * 1024 * 1024 /* 28 Des 2026: dari 5 MB */, files: 10 },
 })
 
-// Hasil dari freelance (26 Des 2026, keputusan Kepala Circle): gambar (maks 5 MB, dicek di controller) atau VIDEO MP4 / GIF animasi
+// Hasil dari freelance (26 Des 2026, keputusan Kepala Circle): gambar (maks 20 MB, dicek di controller) atau VIDEO MP4 / GIF animasi
 // maks 50 MB. Video hasil ikut dihapus otomatis 30 hari setelah card Done (bersihkanSumber).
-export const MAKS_GAMBAR = 5 * 1024 * 1024
+export const MAKS_GAMBAR = 20 * 1024 * 1024 // 28 Des 2026 (Kepala Circle): dari 5 MB
 export const MAKS_VIDEO = 50 * 1024 * 1024
 const EKST_HASIL = { ...EKST_GAMBAR, 'video/mp4': '.mp4' }
 export const uploadKartuHasil = multer({
