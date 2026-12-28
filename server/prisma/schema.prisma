@@ -3033,6 +3033,7 @@ model KpiCatatan {
 // tahap: TODO | SKETCH | LINEART | BASE | RENDER | TUNGGU (menunggu approval) | REVISI | APPROVED (final di-approve, tinggal Mark as Done) | DONE.
 // tahapKerja = tahap kerja yang sedang dicek/direvisi saat tahap TUNGGU atau REVISI. orderId = order Daily Sheet (progres ikut card).
 model KartuKerja {
+  jenisKerja String? // 28 Des 2026: MUSIK | ILUSTRASI (dipilih saat melempar ke freelance di studio musik); null = ikut jenis order
   id             String   @id @default(cuid())
   studioId       String
   orderId        String?  @unique
