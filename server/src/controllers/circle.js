@@ -209,8 +209,11 @@ export const getSaya = async (req, res) => {
       const { manajer, marketer, mode, lihatSaja, adminMarket, pmqc, keuangan, artDirector } = await peranStudio(req, s.id)
       const fungsi = (await prisma.fungsiAnggota.findMany({ where: { userId: req.user.id, studioId: s.id }, select: { fungsi: true } })).map(f => f.fungsi)
       // KPI Admin (9 Des 2026): menu KPI untuk yang punya KPI di unit ini, atau pengelola unit (rekap & atur)
-      const kpi = !!(await prisma.kpiAnggota.findUnique({ where: { userId_studioId: { userId: req.user.id, studioId: s.id } }, select: { id: true } })) || (await kelolaStudio(peranKerja(req), s.id))
-      hasil.push({ ...s, mode, bisaUbah: manajer && !lihatSaja, lihatSaja, adminMarket, marketer, pmqc, keuangan, artDirector, fungsi, kpi })
+      const kpiSaya = await prisma.kpiAnggota.findUnique({ where: { userId_studioId: { userId: req.user.id, studioId: s.id } }, select: { id: true, daftar: { select: { nama: true } } } })
+      const kpi = !!kpiSaya || (await kelolaStudio(peranKerja(req), s.id))
+      // 29 Des 2026: nama menu KPI mengikuti daftar KPI orang itu (mis. "KPI Producer"); pengelola tanpa daftar → "KPI"
+      const kpiNama = kpiSaya?.daftar?.nama ? `KPI ${kpiSaya.daftar.nama}` : 'KPI'
+      hasil.push({ ...s, mode, bisaUbah: manajer && !lihatSaja, lihatSaja, adminMarket, marketer, pmqc, keuangan, artDirector, fungsi, kpi, kpiNama })
     }
     const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: { id: true, nama: true } })
     const web = await resolveWeb(req)
