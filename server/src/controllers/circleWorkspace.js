@@ -3,7 +3,7 @@
 // (anggota lain) melihat papan, membuka brief, dan mengerjakan card miliknya: centang checklist, kirim ke approval, kirim
 // hasil revisi, Mark as Done. Tidak ada angka uang di modul ini. Progres order Daily Sheet ikut tahap card (orderId).
 import prisma from '../prisma.js'
-import { langkahUntuk, TANDA_LANGKAH } from '../utils/langkahMusik.js'
+import { langkahKartu, TANDA_LANGKAH } from '../utils/langkahMusik.js'
 import { studioBolehDilihat, peranStudio } from './circle.js'
 import { anggotaStudio } from '../utils/penugasanDb.js'
 import { tahapProgres } from './circleDailySheet.js'
@@ -111,8 +111,8 @@ export const CEK_STANDAR = ['SKETCH', 'REVISION SKETCH', 'FINISHING', 'DELIVERED
 const cekStandar = () => ({ create: CEK_STANDAR.map((teks, urutan) => ({ teks, tahap: null, urutan })) })
 // Studio musik (28 Des 2026): card aktif tanpa checklist tahapan → dibuatkan dari jenisnya (lihat utils/langkahMusik.js)
 async function pastikanLangkah(studioId, kartuId = null) {
-  const kartu = await prisma.kartuKerja.findMany({ where: { studioId, arsipPada: null, ...(kartuId ? { id: kartuId } : {}), cek: { none: { tahap: TANDA_LANGKAH } } }, select: { id: true, jenis: true } })
-  const data = kartu.flatMap(k => langkahUntuk(k.jenis).map((teks, urutan) => ({ kartuId: k.id, tahap: TANDA_LANGKAH, teks, urutan })))
+  const kartu = await prisma.kartuKerja.findMany({ where: { studioId, arsipPada: null, ...(kartuId ? { id: kartuId } : {}), cek: { none: { tahap: TANDA_LANGKAH } } }, select: { id: true, jenis: true, jenisKerja: true } })
+  const data = kartu.flatMap(k => langkahKartu(k).map((teks, urutan) => ({ kartuId: k.id, tahap: TANDA_LANGKAH, teks, urutan })))
   if (data.length) await prisma.kartuCek.createMany({ data })
 }
 async function catat(kartuId, teksRiwayat, olehNama, jenis = null, olehId = null) { await prisma.kartuRiwayat.create({ data: { kartuId, teks: teksRiwayat.slice(0, 300), olehNama, jenis, olehId } }) }
@@ -153,7 +153,7 @@ const ringkas = (k, tim) => {
   const dasar = kunci.startsWith('REV:') ? cekTahap : k.cek.filter(c => !String(c.tahap ?? '').startsWith('REV:') && c.tahap !== TANDA_LANGKAH)
   const langkah = k.cek.filter(c => c.tahap === TANDA_LANGKAH).sort((x, y) => x.urutan - y.urutan)
   return {
-    id: k.id, judul: k.judul, jenis: k.jenis, akunNama: k.akunNama, pelemparNama: k.pelemparNama, tahap: k.tahap, tahapKerja: k.tahapKerja, kolom: k.kolom ?? null,
+    id: k.id, judul: k.judul, jenis: k.jenis, jenisKerja: k.jenisKerja ?? null, akunNama: k.akunNama, pelemparNama: k.pelemparNama, tahap: k.tahap, tahapKerja: k.tahapKerja, kolom: k.kolom ?? null,
     illustratorId: k.illustratorId, illustratorLain: k.illustratorLain ?? [], freelanceId: k.freelanceId ?? null, freelanceFee: k.freelanceFee ?? null, illustrator: semuaIlus(k).map(u => tim.get(u)).filter(Boolean).join(' & ') || null, deadline: k.deadline, perluDicek: k.perluDicek, briefDiubahPada: k.briefDiubahPada,
     cek: [dasar.filter(c => c.selesai).length, dasar.length], langkah: langkah.length ? { selesai: langkah.filter(c => c.selesai).length, jumlah: langkah.length, berikut: langkah.find(c => !c.selesai)?.teks ?? null } : null, revisiAktif: revAktif ? { ke: revAktif.ke, tahap: revAktif.tahap } : null,
     revisiSelesai: k.revisi.filter(r => r.status === 'SELESAI').length, lampiran: k._count?.lampiran ?? 0, cover: pilihCover(k.lampiran), orderId: k.orderId, catatanImpor: k.catatanImpor,
@@ -274,7 +274,13 @@ export const ubah = wrap(async (req, res) => {
   const briefBerubah = ['briefDetail', 'briefSize', 'briefSource', 'briefTalent', 'deadline'].some(x => d[x] !== undefined && String(d[x] ?? '') !== String(k[x] ?? ''))
   if (briefBerubah) d.briefDiubahPada = new Date()
   await prisma.kartuKerja.update({ where: { id: k.id }, data: d })
-  if (d.jenis !== undefined && d.jenis !== k.jenis && (await kolomStudio(k.studioId)).musik) {
+  // Jenis kerjaan (28 Des 2026): dipilih saat melempar ke freelance di studio musik → tahapan diganti mengikuti pilihan
+  if (['MUSIK', 'ILUSTRASI', ''].includes(req.body.jenisKerja) && (req.body.jenisKerja || null) !== (k.jenisKerja ?? null)) {
+    await prisma.kartuKerja.update({ where: { id: k.id }, data: { jenisKerja: req.body.jenisKerja || null } })
+    await prisma.kartuCek.deleteMany({ where: { kartuId: k.id, tahap: TANDA_LANGKAH } })
+    if ((await kolomStudio(k.studioId)).musik) await pastikanLangkah(k.studioId, k.id)
+    await catat(k.id, `Jenis kerjaan: ${req.body.jenisKerja === 'ILUSTRASI' ? 'Ilustrasi' : 'Musik'}`, await namaSaya(req))
+  } else if (d.jenis !== undefined && d.jenis !== k.jenis && (await kolomStudio(k.studioId)).musik) {
     // Jenis berubah: tahapan diganti mengikuti jenis baru, kecuali sudah ada tahap yang dicentang
     if (!(await prisma.kartuCek.count({ where: { kartuId: k.id, tahap: TANDA_LANGKAH, selesai: true } }))) await prisma.kartuCek.deleteMany({ where: { kartuId: k.id, tahap: TANDA_LANGKAH } })
     await pastikanLangkah(k.studioId, k.id)
@@ -625,14 +631,14 @@ export const timeline = wrap(async (req, res) => {
   const a = await akses(req, res, studioId); if (!a) return
   const tanggal = tanggalSah(req.query.tanggal) ?? hariIniWib()
   const [kartu, timMap] = await Promise.all([
-    prisma.kartuKerja.findMany({ where: { studioId, arsipPada: null, tahap: { notIn: ['DONE'] } }, select: { id: true, judul: true, tahap: true, tahapKerja: true, illustratorId: true, illustratorLain: true, deadline: true, jenis: true, jadwal: { where: { tanggal: { in: [kemarin(tanggal), tanggal, besokTgl(tanggal)] } }, select: { tanggal: true, userId: true, target: true, step: true, urutan: true } } }, orderBy: [{ deadline: 'asc' }, { createdAt: 'asc' }] }),
+    prisma.kartuKerja.findMany({ where: { studioId, arsipPada: null, tahap: { notIn: ['DONE'] } }, select: { id: true, judul: true, tahap: true, tahapKerja: true, illustratorId: true, illustratorLain: true, deadline: true, jenis: true, jenisKerja: true, jadwal: { where: { tanggal: { in: [kemarin(tanggal), tanggal, besokTgl(tanggal)] } }, select: { tanggal: true, userId: true, target: true, step: true, urutan: true } } }, orderBy: [{ deadline: 'asc' }, { createdAt: 'asc' }] }),
     anggotaStudio(studioId),
   ])
   const tim = [...timMap].map(([id, nama]) => ({ id, nama })).sort((x, y) => x.nama.localeCompare(y.nama, 'id'))
   const ks = await kolomStudio(studioId)
   return res.json({ success: true, data: { kelola: a.kelola, tanggal, tim, musik: ks.musik, kartu: kartu.map(k => ({ id: k.id, judul: k.judul, tahap: k.tahap, tahapKerja: k.tahapKerja, kolom: kolomKartu(ks.kolom, k), illustratorId: k.illustratorId, illustratorLain: k.illustratorLain, deadline: k.deadline,
     jadwal: k.jadwal.filter(j => j.tanggal === tanggal), // step (28 Des 2026, studio musik): tahap yang dikerjakan hari itu
-    ...(ks.musik ? { langkah: langkahUntuk(k.jenis), lain: k.jadwal.filter(j => j.tanggal !== tanggal).map(j => ({ tanggal: j.tanggal, nama: timMap.get(j.userId) ?? null, step: j.step, target: j.target })) } : {}) })) } })
+    ...(ks.musik ? { langkah: langkahKartu(k), lain: k.jadwal.filter(j => j.tanggal !== tanggal).map(j => ({ tanggal: j.tanggal, nama: timMap.get(j.userId) ?? null, step: j.step, target: j.target })) } : {}) })) } })
 })
 // PUT /api/circle/ws/timeline { studioId, tanggal, baris: [{ kartuId, userId, target, urutan }] } — ganti semua jadwal tanggal itu
 export const simpanTimeline = wrap(async (req, res) => {

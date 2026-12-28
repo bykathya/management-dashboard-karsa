@@ -20,3 +20,6 @@ export function jenisMusik(jenis) {
   return null
 }
 export const langkahUntuk = (jenis) => LANGKAH_MUSIK[jenisMusik(jenis)] ?? []
+// Pekerjaan ilustrasi yang dilempar ke freelance dari studio musik (28 Des 2026): dipilih saat memilih freelance (KartuKerja.jenisKerja)
+export const LANGKAH_ILUSTRASI = ['Sketch', 'Line Art', 'Base Color', 'Rendering', 'Finishing']
+export const langkahKartu = (k) => (k?.jenisKerja === 'ILUSTRASI' ? LANGKAH_ILUSTRASI : langkahUntuk(k?.jenis))
