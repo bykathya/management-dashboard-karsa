@@ -630,8 +630,9 @@ export const timeline = wrap(async (req, res) => {
   const { studioId } = req.query
   const a = await akses(req, res, studioId); if (!a) return
   const tanggal = tanggalSah(req.query.tanggal) ?? hariIniWib()
+  const musikAwal = (await kolomStudio(studioId)).musik // card yang selesai hari itu tetap tampil (laporan sore, hanya studio musik)
   const [kartu, timMap] = await Promise.all([
-    prisma.kartuKerja.findMany({ where: { studioId, OR: [{ arsipPada: null, tahap: { notIn: ['DONE'] } }, { jadwal: { some: { tanggal } } }] }, select: { id: true, judul: true, tahap: true, tahapKerja: true, illustratorId: true, illustratorLain: true, deadline: true, jenis: true, jenisKerja: true,
+    prisma.kartuKerja.findMany({ where: { studioId, OR: [{ arsipPada: null, tahap: { notIn: ['DONE'] } }, ...(musikAwal ? [{ jadwal: { some: { tanggal } } }] : [])] }, select: { id: true, judul: true, tahap: true, tahapKerja: true, illustratorId: true, illustratorLain: true, deadline: true, jenis: true, jenisKerja: true,
       cek: { where: { tahap: TANDA_LANGKAH }, select: { teks: true, selesai: true } }, riwayat: { where: { jenis: { in: ['KIRIM', 'APPROVE', 'PINDAH'] }, createdAt: { gte: new Date(`${tanggal}T00:00:00+07:00`), lt: new Date(`${besokTgl(tanggal)}T00:00:00+07:00`) } }, select: { jenis: true } }, jadwal: { where: { tanggal: { in: [kemarin(tanggal), tanggal, besokTgl(tanggal)] } }, select: { tanggal: true, userId: true, target: true, step: true, urutan: true } } }, orderBy: [{ deadline: 'asc' }, { createdAt: 'asc' }] }),
     anggotaStudio(studioId),
   ])
