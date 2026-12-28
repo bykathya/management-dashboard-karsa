@@ -3126,6 +3126,7 @@ model KartuJadwal {
   tanggal  String // YYYY-MM-DD (WIB)
   userId   String
   target   String?
+  step     String? // 28 Des 2026: tahap produksi musik yang dikerjakan hari itu
   urutan   Int    @default(0)
 
   @@index([kartuId])
