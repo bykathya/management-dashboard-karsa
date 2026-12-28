@@ -49,9 +49,9 @@ export const getPenjualan = wrap(async (req, res) => {
   ])
   const kursBulan = Array.from({ length: 12 }, (_, i) => kursRata(lap.filter(l => Number(kunciTanggalWIB(l.periodeAwal).slice(5, 7)) === i + 1).map(l => l.kurs)))
   const bulanDari = (o) => Number(kunciTanggalWIB(o.tanggalMasuk).slice(5, 7))
-  // Tip ikut dihitung (28 Des 2026), setelah potongan platform akunnya
+  // Tip ikut dihitung hanya untuk akun "Hanya order lunas" (28 Des 2026, mis. Naoko), setelah potongan platform akunnya
   const feeAkun = new Map(akunSemua.map(a => [a.id, a.feePersen ?? 0]))
-  const usd = (o) => (akunLunas.has(o.akunId) && o.statusBayar !== 'LUNAS' ? 0 : r2(bersihUsd(o, kursBulan[bulanDari(o) - 1] ?? KURS_BAWAAN) + (o.tipUsd ?? 0) * (1 - (feeAkun.get(o.akunId) ?? 0))))
+  const usd = (o) => (akunLunas.has(o.akunId) && o.statusBayar !== 'LUNAS' ? 0 : r2(bersihUsd(o, kursBulan[bulanDari(o) - 1] ?? KURS_BAWAAN) + (akunLunas.has(o.akunId) ? (o.tipUsd ?? 0) * (1 - (feeAkun.get(o.akunId) ?? 0)) : 0)))
   const targetAkunBulan = (akunId, b) => tAkun.find(t => t.akunId === akunId && t.bulan === b)?.targetUsd ?? 0
   const targetUnitBulan = (b) => p.manajer ? (tUnit.find(t => t.bulan === b)?.targetUsd ?? 0) : r2(akun.reduce((a, x) => a + targetAkunBulan(x.id, b), 0))
   const dalamBulan = orders.filter(o => bulanDari(o) === bulan)
