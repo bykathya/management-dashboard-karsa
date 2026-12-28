@@ -7,7 +7,9 @@ export const nilaiUsd = (o, kursCadangan = KURS_BAWAAN) => (o.nilaiUsd != null ?
 export const uangMasukUsd = (o, kursCadangan) => (o.statusBayar === 'LUNAS' ? nilaiUsd(o, kursCadangan) : (o.partialUsd ?? 0)) + (o.tipUsd ?? 0)
 /** Earn (27 Des 2026, Kepala Circle): SEMUA order bulan itu, sudah dibayar maupun belum, ditambah tip. Dipakai untuk omset,
  *  target, KPI, dan laporan. uangMasukUsd tetap untuk uang yang benar-benar sudah masuk (buku besar, Payment Rail). */
-export const earnUsd = (o, kursCadangan) => nilaiUsd(o, kursCadangan) + (o.tipUsd ?? 0)
+// Akun dengan earnLunas (28 Des 2026, mis. Fiverr Naoko Watanabe di Printa Plazza): hanya order yang sudah LUNAS dihitung earn.
+export const dihitungEarn = (o) => !o.akun?.earnLunas || o.statusBayar === 'LUNAS'
+export const earnUsd = (o, kursCadangan) => (dihitungEarn(o) ? nilaiUsd(o, kursCadangan) + (o.tipUsd ?? 0) : 0)
 /** Tanggal (1–31) WIB. */
 export const tanggalWib = (d) => Number(new Date(new Date(d).getTime() + 7 * 3600000).toISOString().slice(8, 10))
 /** Minggu ke dalam bulan: 0 = W1 (tgl 1–7), 1 = W2 (8–14), 2 = W3 (15–21), 3 = W4 (22–akhir). */
@@ -29,7 +31,7 @@ export async function omsetBulananPerStudio(prisma, studioIds, kurs = KURS_BAWAA
   const { ORDER_KLIEN } = await import('./produksi.js')
   const order = await prisma.orderProduksi.findMany({
     where: { ...ORDER_KLIEN, studioId: { in: studioIds }, status: { not: 'BATAL' } },
-    select: { studioId: true, tanggalMasuk: true, nilaiKotor: true, nilaiUsd: true, kurs: true, statusBayar: true, partialUsd: true, tipUsd: true, akunId: true },
+    select: { studioId: true, tanggalMasuk: true, nilaiKotor: true, nilaiUsd: true, kurs: true, statusBayar: true, partialUsd: true, tipUsd: true, akunId: true, akun: { select: { earnLunas: true } } },
   })
   const hasil = new Map()
   for (const o of order) {

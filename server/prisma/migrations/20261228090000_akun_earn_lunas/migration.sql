@@ -1,0 +1,1 @@
+ALTER TABLE "AkunProduksi" ADD COLUMN "earnLunas" BOOLEAN NOT NULL DEFAULT false;

@@ -37,7 +37,8 @@ export const getPenjualan = wrap(async (req, res) => {
   const p = await akses(req, res, studioId); if (!p) return
   if (!tahunOk(tahun, bulan)) return gagal(res, 422, 'bulan/tahun tidak valid')
   const hari = hariIniWIB()
-  const akunSemua = await prisma.akunProduksi.findMany({ where: { studioId }, select: { id: true, namaAkun: true, platform: true }, orderBy: { namaAkun: 'asc' } })
+  const akunSemua = await prisma.akunProduksi.findMany({ where: { studioId }, select: { id: true, namaAkun: true, platform: true, earnLunas: true }, orderBy: { namaAkun: 'asc' } })
+  const akunLunas = new Set(akunSemua.filter(a => a.earnLunas).map(a => a.id)) // earn hanya order lunas (28 Des 2026)
   const dapat = p.akunAdmin ? new Set(akunSemua.map(a => a.id).filter(id => p.akunAdmin.includes(id))) : p.manajer ? new Set(akunSemua.map(a => a.id)) : new Set((await prisma.penugasanAkunMarketer.findMany({ where: { userId: req.user.id, akun: { studioId } }, select: { akunId: true } })).map(x => x.akunId))
   const akun = akunSemua.filter(a => dapat.has(a.id))
   const [orders, lap, tAkun, tUnit] = await Promise.all([
@@ -48,7 +49,7 @@ export const getPenjualan = wrap(async (req, res) => {
   ])
   const kursBulan = Array.from({ length: 12 }, (_, i) => kursRata(lap.filter(l => Number(kunciTanggalWIB(l.periodeAwal).slice(5, 7)) === i + 1).map(l => l.kurs)))
   const bulanDari = (o) => Number(kunciTanggalWIB(o.tanggalMasuk).slice(5, 7))
-  const usd = (o) => bersihUsd(o, kursBulan[bulanDari(o) - 1] ?? KURS_BAWAAN)
+  const usd = (o) => (akunLunas.has(o.akunId) && o.statusBayar !== 'LUNAS' ? 0 : bersihUsd(o, kursBulan[bulanDari(o) - 1] ?? KURS_BAWAAN))
   const targetAkunBulan = (akunId, b) => tAkun.find(t => t.akunId === akunId && t.bulan === b)?.targetUsd ?? 0
   const targetUnitBulan = (b) => p.manajer ? (tUnit.find(t => t.bulan === b)?.targetUsd ?? 0) : r2(akun.reduce((a, x) => a + targetAkunBulan(x.id, b), 0))
   const dalamBulan = orders.filter(o => bulanDari(o) === bulan)
