@@ -68,7 +68,7 @@ export function kolomSah(v) {
 }
 function templateSah(v) {
   if (!Array.isArray(v)) return null
-  const hasil = v.slice(0, 30).map(x => ({ judul: teks(x?.judul, 200), jenis: teks(x?.jenis, 80), brief: teks(x?.brief, 6000) })).filter(x => x.judul)
+  const hasil = v.slice(0, 50).map(x => ({ judul: teks(x?.judul, 200), jenis: teks(x?.jenis, 80), brief: teks(x?.brief, 6000) })).filter(x => x.judul)
   return hasil.length ? hasil : null
 }
 async function kolomStudio(studioId) {
@@ -933,6 +933,16 @@ export const aturJenis = wrap(async (req, res) => {
   const jenis = req.body.jenis === 'MUSIK' ? 'MUSIK' : null
   await prisma.studio.update({ where: { id: studioId }, data: { jenisWs: jenis } })
   return res.json({ success: true, data: { jenis } })
+})
+// PUT /api/circle/ws/template { studioId, templateWs: [{ judul, jenis, brief }] } — 29 Des 2026: template card diatur dari web kerja (admin/koordinator)
+export const aturTemplate = wrap(async (req, res) => {
+  const { studioId } = req.body ?? {}
+  const a = await akses(req, res, studioId); if (!a) return
+  if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa mengatur template')
+  if (!Array.isArray(req.body.templateWs)) return gagal(res, 422, 'Daftar template tidak sah')
+  const templateWs = templateSah(req.body.templateWs) ?? []
+  await prisma.studio.update({ where: { id: studioId }, data: { templateWs } })
+  return res.json({ success: true, data: { templateWs } })
 })
 
 // ── SOURCE FILE (23 Des 2026): PSD dkk maks 500 MB, diunduh lewat tautan bertanda tangan 10 menit (tanpa memuat file ke memori browser)
