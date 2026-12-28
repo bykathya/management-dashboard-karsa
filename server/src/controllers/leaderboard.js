@@ -74,7 +74,7 @@ export const getLeaderboard = async (req, res) => {
     const akunList = await prisma.akunProduksi.findMany({
       where: { studioId: { in: [...idAktif] } },
       select: { id: true, platform: true, namaAkun: true, studioId: true, studio: { select: { nama: true } },
-        orders: { where: { ...ORDER_KLIEN, status: { not: 'BATAL' }, tanggalMasuk: { gte: awal, lt: akhir } }, select: { nilaiKotor: true, mataUang: true, kurs: true, nilaiUsd: true, statusBayar: true, partialUsd: true, tipUsd: true, akun: { select: { earnLunas: true } } } } },
+        orders: { where: { ...ORDER_KLIEN, status: { not: 'BATAL' }, tanggalMasuk: { gte: awal, lt: akhir } }, select: { nilaiKotor: true, mataUang: true, kurs: true, nilaiUsd: true, statusBayar: true, partialUsd: true, tipUsd: true, akun: { select: { earnLunas: true, feePersen: true } } } } },
     })
     const akun = akunList
       .filter(a => String(a.platform).toLowerCase() !== 'internal')

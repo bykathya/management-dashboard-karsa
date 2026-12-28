@@ -97,7 +97,7 @@ export const muat = async (req, res) => {
         orderBy: [{ tanggalMasuk: 'desc' }, { createdAt: 'desc' }],
         select: { id: true, tanggalMasuk: true, deadline: true, klien: true, judul: true, kategori: true, nilaiKotor: true, nilaiUsd: true, kurs: true, mataUang: true,
           status: true, progresSheet: true, partialUsd: true, tipUsd: true, jalurBayar: true, statusBayar: true, tanggalLunas: true, akunId: true, marketerId: true,
-          marketer: { select: { nama: true } }, akun: { select: { namaAkun: true, platform: true, earnLunas: true } }, klienStudioId: true, klienStudio: { select: { nama: true } }, pelemparNama: true,
+          marketer: { select: { nama: true } }, akun: { select: { namaAkun: true, platform: true, earnLunas: true, feePersen: true } }, klienStudioId: true, klienStudio: { select: { nama: true } }, pelemparNama: true,
           assignments: { where: { berhentiPada: null }, orderBy: { createdAt: 'asc' }, select: { id: true, userId: true, namaEksternal: true, feeTalent: true, statusBayar: true, dpAmount: true, peran: true, user: { select: { nama: true } } } } },
       }),
       prisma.orderProduksi.findFirst({ where: { studioId, mataUang: 'USD', kurs: { not: null } }, orderBy: { createdAt: 'desc' }, select: { kurs: true } }),
@@ -120,7 +120,7 @@ export const muat = async (req, res) => {
         talent: tim.map(a => ({ id: a.userId, nama: a.user?.nama ?? '—' })),
         freelance: fl.map(a => ({ assignmentId: a.id, nama: a.namaEksternal, fee: a.feeTalent, lunas: a.statusBayar === 'LUNAS', dp: a.dpAmount, peran: a.peran })),
         realUsd: r2(usdOrder(o)), kurs: o.kurs ?? KURS_BAWAAN, nilaiRp: Math.round(o.nilaiKotor),
-        progres: progresDari(o), partialUsd: o.partialUsd ?? 0, tipUsd: o.tipUsd ?? 0, jalurBayar: o.jalurBayar, lunas: o.statusBayar === 'LUNAS', earnLunas: !!o.akun?.earnLunas,
+        progres: progresDari(o), partialUsd: o.partialUsd ?? 0, tipUsd: o.tipUsd ?? 0, jalurBayar: o.jalurBayar, lunas: o.statusBayar === 'LUNAS', earnLunas: !!o.akun?.earnLunas, potongan: o.akun?.earnLunas ? (o.akun.feePersen ?? 0) : 0,
         bulanIni: o.tanggalMasuk >= rentang.gte,
         ph: o.akun?.namaAkun === AKUN_OTOMATIS, pelempar: o.pelemparNama ?? o.klienStudio?.nama?.trim() ?? null,
         partialRp: Math.round((o.partialUsd ?? 0) * (o.kurs ?? KURS_BAWAAN)),
@@ -132,11 +132,11 @@ export const muat = async (req, res) => {
     let earningStudio = null
     if (p.akunAdmin) {
       const [semua, akunSemua] = await Promise.all([
-        prisma.orderProduksi.findMany({ where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, tanggalMasuk: rentang }, select: { akunId: true, nilaiKotor: true, nilaiUsd: true, kurs: true, partialUsd: true, tipUsd: true, jalurBayar: true, statusBayar: true, akun: { select: { namaAkun: true, earnLunas: true } } } }),
+        prisma.orderProduksi.findMany({ where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, tanggalMasuk: rentang }, select: { akunId: true, nilaiKotor: true, nilaiUsd: true, kurs: true, partialUsd: true, tipUsd: true, jalurBayar: true, statusBayar: true, akun: { select: { namaAkun: true, earnLunas: true, feePersen: true } } } }),
         prisma.akunProduksi.findMany({ where: { studioId, namaAkun: { not: AKUN_OTOMATIS } }, orderBy: [{ platform: 'asc' }, { namaAkun: 'asc' }], select: { id: true, namaAkun: true, platform: true } }),
       ])
       earningStudio = {
-        order: semua.map(o => ({ akunId: o.akunId, ph: o.akun?.namaAkun === AKUN_OTOMATIS, realUsd: r2(usdOrder(o)), partialUsd: o.partialUsd ?? 0, tipUsd: o.tipUsd ?? 0, jalurBayar: o.jalurBayar, lunas: o.statusBayar === 'LUNAS', earnLunas: !!o.akun?.earnLunas, bulanIni: true })),
+        order: semua.map(o => ({ akunId: o.akunId, ph: o.akun?.namaAkun === AKUN_OTOMATIS, realUsd: r2(usdOrder(o)), partialUsd: o.partialUsd ?? 0, tipUsd: o.tipUsd ?? 0, jalurBayar: o.jalurBayar, lunas: o.statusBayar === 'LUNAS', earnLunas: !!o.akun?.earnLunas, potongan: o.akun?.earnLunas ? (o.akun.feePersen ?? 0) : 0, bulanIni: true })),
         akun: akunSemua.map(a => ({ id: a.id, nama: a.namaAkun, platform: a.platform })),
       }
     }
@@ -415,7 +415,7 @@ export function hitungBonusProducer({ produksiUsd, targetUsd, pool, persen, stud
   }
 }
 // Earn = semua order bulan ini (dibayar atau belum) + tip (27 Des 2026)
-const uangMasukUsd = (o) => (!o.akun?.earnLunas || o.statusBayar === 'LUNAS' ? usdOrder(o) + (o.tipUsd ?? 0) : 0)
+const uangMasukUsd = (o) => (!o.akun?.earnLunas || o.statusBayar === 'LUNAS' ? (usdOrder(o) + (o.tipUsd ?? 0)) * (o.akun?.earnLunas ? 1 - (o.akun.feePersen ?? 0) : 1) : 0)
 const kunciPeriode = (bulan) => { const [t, b] = bulan.split('-').map(Number); return { tahun: t, bulan: b } }
 
 async function hitungPerforma(studioId, bulanKunci) {
@@ -425,7 +425,7 @@ async function hitungPerforma(studioId, bulanKunci) {
   const [setelan, simpanan, orders, adminMarket, anggota, akun, terakhir, aturan, slip, lembur, ordersFinal] = await Promise.all([
     prisma.performaSheet.findUnique({ where: { studioId_tahun_bulan: { studioId, tahun, bulan } } }),
     prisma.performaOrang.findMany({ where: { studioId, tahun, bulan } }),
-    prisma.orderProduksi.findMany({ where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, tanggalMasuk: rentang }, select: { akunId: true, nilaiKotor: true, nilaiUsd: true, kurs: true, mataUang: true, statusBayar: true, partialUsd: true, tipUsd: true, akun: { select: { namaAkun: true, earnLunas: true } }, assignments: { where: { berhentiPada: null, userId: { not: null } }, select: { userId: true } } } }),
+    prisma.orderProduksi.findMany({ where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, tanggalMasuk: rentang }, select: { akunId: true, nilaiKotor: true, nilaiUsd: true, kurs: true, mataUang: true, statusBayar: true, partialUsd: true, tipUsd: true, akun: { select: { namaAkun: true, earnLunas: true, feePersen: true } }, assignments: { where: { berhentiPada: null, userId: { not: null } }, select: { userId: true } } } }),
     prisma.produksiAdminMarket.findMany({ where: { studioId }, select: { id: true, userId: true, akunIds: true } }),
     prisma.userRole.findMany({ where: { studioId, roleType: { not: 'DIGNITY' }, user: { statusAktif: true } }, select: { user: { select: { id: true, nama: true, posisi: true } } } }),
     prisma.akunProduksi.findMany({ where: { studioId, namaAkun: { not: AKUN_OTOMATIS } }, select: { id: true, namaAkun: true, platform: true }, orderBy: { namaAkun: 'asc' } }),
