@@ -382,6 +382,8 @@ export const ubahOrder = async (req, res) => {
     }
     await prisma.$transaction(ops)
     if (jejak.length) await catatAudit(o.id, req.user.id, 'UBAH', jejak)
+    // 29 Des 2026: freelance ditambahkan ke order yang belum punya card → card dibuat (studio musik: masuk papan Freelance)
+    if (flTambah.length) { const ob = await prisma.orderProduksi.findUnique({ where: { id: o.id } }); if (ob && ob.progresSheet !== 'DONE') await kartuDariOrder(ob, { olehNama: (await prisma.user.findUnique({ where: { id: req.user.id }, select: { nama: true } }))?.nama ?? null }) }
     return res.json({ success: true, data: { id: o.id } })
   } catch { return gagal(res, 500, 'Gagal mengubah order') }
 }
