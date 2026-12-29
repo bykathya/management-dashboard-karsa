@@ -3,7 +3,7 @@
 // (anggota lain) melihat papan, membuka brief, dan mengerjakan card miliknya: centang checklist, kirim ke approval, kirim
 // hasil revisi, Mark as Done. Tidak ada angka uang di modul ini. Progres order Daily Sheet ikut tahap card (orderId).
 import prisma from '../prisma.js'
-import { langkahKartu, TANDA_LANGKAH } from '../utils/langkahMusik.js'
+import { langkahKartu, TANDA_LANGKAH, jenisMusik } from '../utils/langkahMusik.js'
 import { studioBolehDilihat, peranStudio } from './circle.js'
 import { anggotaStudio } from '../utils/penugasanDb.js'
 import { tahapProgres } from './circleDailySheet.js'
@@ -478,17 +478,22 @@ export const aturJadwal = wrap(async (req, res) => {
 // Card otomatis dari order Daily Sheet (dipanggil tambahOrder). Tanpa error bila studio belum menyalakan Workspace.
 export async function kartuDariOrder(order, { talentIds = [], olehNama = null } = {}) {
   try {
-    const st = await prisma.studio.findUnique({ where: { id: order.studioId }, select: { fiturWorkspace: true } })
+    const st = await prisma.studio.findUnique({ where: { id: order.studioId }, select: { fiturWorkspace: true, jenisWs: true } })
     if (!st?.fiturWorkspace) return
+    if (await prisma.kartuKerja.findFirst({ where: { orderId: order.id }, select: { id: true } })) return // sudah punya card
+    // 29 Des 2026 (Kepala Circle): studio musik, order yang dikerjakan freelance → card masuk papan Freelance; jenis kerjaan ditebak dari nama produk
+    const adaFl = st.jenisWs === 'MUSIK' && (await prisma.assignmentProduksi.count({ where: { orderId: order.id, talentEksternalId: { not: null }, berhentiPada: null } })) > 0
+    const jenisKerja = adaFl && !jenisMusik(order.kategori ?? order.judul) ? 'ILUSTRASI' : null
     const akun = order.akunId ? await prisma.akunProduksi.findUnique({ where: { id: order.akunId }, select: { namaAkun: true } }) : null
     const ph = akun?.namaAkun === 'Order Internal'
     const tahap = order.progresSheet === 'DONE' ? 'DONE' : order.progresSheet === 'WIP' ? 'SKETCH' : 'TODO'
     const k = await prisma.kartuKerja.create({ data: {
       studioId: order.studioId, orderId: order.id, judul: `${order.klien}${ph ? ' (PH)' : ''} - ${order.kategori ?? order.judul}`.slice(0, 200), jenis: order.kategori ?? null,
       akunNama: ph ? null : akun?.namaAkun ?? null, pelemparNama: order.pelemparNama ?? null, tahap, illustratorId: talentIds[0] ?? null, illustratorLain: talentIds.slice(1, 6),
-      deadline: order.deadline ?? null, briefDetail: order.catatan ?? null, dibuatOleh: olehNama, selesaiPada: tahap === 'DONE' ? new Date() : null, cek: cekStandar() } })
-    await catat(k.id, 'Card dibuat dari Daily Sheet', olehNama, 'BARU', null)
-    pushKartu(k, 'semua', 'Card baru dari Daily Sheet', k.judul)
+      deadline: order.deadline ?? null, briefDetail: order.catatan ?? null, dibuatOleh: olehNama, selesaiPada: tahap === 'DONE' ? new Date() : null, jenisKerja, cek: cekStandar() } })
+    await catat(k.id, adaFl ? `Card dibuat dari Daily Sheet (freelance${jenisKerja ? ', ilustrasi' : ''})` : 'Card dibuat dari Daily Sheet', olehNama, 'BARU', null)
+    if (st.jenisWs === 'MUSIK') await pastikanLangkah(order.studioId, k.id)
+    pushKartu(k, adaFl ? 'pengelola' : 'semua', adaFl ? 'Card freelance baru dari Daily Sheet' : 'Card baru dari Daily Sheet', k.judul)
   } catch (e) { console.error('[workspace] kartuDariOrder', e?.message) }
 }
 
