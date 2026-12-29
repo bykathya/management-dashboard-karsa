@@ -14,7 +14,7 @@ import { fileURLToPath } from 'url'
 import { kartuKerjaDir, sumberDir, MAKS_GAMBAR, adalahAudio, MAKS_VIDEO } from '../middleware/upload.js'
 import { randomBytes, createHmac, timingSafeEqual } from 'crypto'
 import { kirimPush } from '../utils/webPush.js'
-import { uraiPdf } from '../utils/uraiPdf.js'
+import { uraiPdf, uraiPdfGuide } from '../utils/uraiPdf.js'
 import { pengelolaStudio } from '../utils/pengingatDb.js'
 import { lingkupStudio, whereFreelancerTerlihat } from '../utils/freelancer.js'
 
@@ -973,6 +973,57 @@ export const lihatGambarGaya = wrap(async (req, res) => {
   if (!x.berkas) return gagal(res, 404, 'Gambar ini berupa tautan')
   res.setHeader('Content-Type', x.mime ?? 'application/octet-stream'); res.setHeader('Cache-Control', 'private, max-age=3600'); res.setHeader('X-Content-Type-Options', 'nosniff')
   return res.sendFile(path.join(kartuKerjaDir, path.basename(x.berkas)))
+})
+// ── Guidelines dari PDF (29 Des 2026, Kepala Circle): unggah PDF → website membaca teks & gambar → pratinjau → simpan.
+// Draf disimpan di memori server 1 jam (file gambar & PDF sudah di folder privat; dihapus kalau batal/kedaluwarsa).
+const drafPdf = new Map()
+const buangDraf = async (id) => { const x = drafPdf.get(id); if (!x) return; drafPdf.delete(id); for (const b of [x.pdf.berkas, ...x.bagian.flatMap(g => g.gambar.map(m => m.berkas))]) await unlink(path.join(kartuKerjaDir, path.basename(b))).catch(() => {}) }
+setInterval(() => { const batas = Date.now() - 3600_000; for (const [id, x] of drafPdf) if (x.waktu < batas) buangDraf(id) }, 10 * 60_000).unref?.()
+// POST /api/circle/ws/gaya/pdf (multipart: berkas, studioId, niche)
+export const bacaPdfGaya = wrap(async (req, res) => {
+  const f = req.file, { studioId } = req.body ?? {}
+  const a = await akses(req, res, studioId); if (!a) { await buangBerkas([f]); return }
+  if (!a.kelola) { await buangBerkas([f]); return gagal(res, 403, 'Hanya admin dan koordinator yang bisa mengubah panduan') }
+  if (!f) return gagal(res, 422, 'Pilih file PDF dulu')
+  const daftarN = await nicheStudio(studioId), niche = daftarN.includes(req.body.niche) ? req.body.niche : daftarN[0]
+  const h = await uraiPdfGuide(f.path, kartuKerjaDir).catch(() => ({ dukung: false, judul: null, bagian: [] }))
+  const id = randomBytes(12).toString('hex')
+  const nama = String(f.originalname ?? 'guidelines.pdf').slice(0, 200)
+  drafPdf.set(id, { userId: req.user.id, studioId, niche, waktu: Date.now(), pdf: { berkas: f.filename, nama }, judul: h.judul ?? nama.replace(/\.pdf$/i, ''), bagian: h.bagian })
+  return res.status(201).json({ success: true, data: { draf: id, dukung: h.dukung, nama, ukuran: f.size, judul: h.judul ?? nama.replace(/\.pdf$/i, ''), bagian: h.bagian.map(b => ({ judul: b.judul, isi: b.isi, gambar: b.gambar.map(g => ({ catatan: g.catatan })) })) } })
+})
+const ambilDraf = (req, res) => { const x = drafPdf.get(req.params.draf); if (!x || x.userId !== req.user.id) { gagal(res, 404, 'Draf PDF sudah kedaluwarsa. Unggah ulang PDF-nya.'); return null } return x }
+// GET /api/circle/ws/gaya/pdf/:draf/gambar/:b/:g — pratinjau gambar draf
+export const gambarDrafPdf = wrap(async (req, res) => {
+  const x = ambilDraf(req, res); if (!x) return
+  const g = x.bagian[+req.params.b]?.gambar[+req.params.g]; if (!g) return gagal(res, 404, 'Gambar tidak ditemukan')
+  res.setHeader('Content-Type', g.mime); res.setHeader('Cache-Control', 'private, max-age=600'); res.setHeader('X-Content-Type-Options', 'nosniff')
+  return res.sendFile(path.join(kartuKerjaDir, path.basename(g.berkas)))
+})
+// POST /api/circle/ws/gaya/pdf/:draf/simpan { mode: 'pecah'|'satu', judul?, tanda: { 'b-g': 'OK'|'NO' } } · DELETE /api/circle/ws/gaya/pdf/:draf
+export const simpanPdfGaya = wrap(async (req, res) => {
+  const x = ambilDraf(req, res); if (!x) return
+  const a = await akses(req, res, x.studioId); if (!a) return
+  if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa mengubah panduan')
+  const tanda = req.body?.tanda ?? {}, satu = req.body?.mode === 'satu'
+  const gb = (bi) => x.bagian[bi].gambar.map((g, gi) => ({ ...g, tanda: ['OK', 'NO'].includes(tanda[`${bi}-${gi}`]) ? tanda[`${bi}-${gi}`] : null }))
+  const daftar = satu || !x.bagian.length
+    ? [{ judul: teks(req.body?.judul, 160) ?? x.judul, isi: x.bagian.map(b => [b.judul, b.isi].filter(Boolean).join('\n')).join('\n\n').slice(0, 8000), gambar: x.bagian.flatMap((_, bi) => gb(bi)) }]
+    : x.bagian.map((b, bi) => ({ judul: b.judul || x.judul, isi: b.isi, gambar: gb(bi) }))
+  const oleh = await namaSaya(req)
+  let urutan = await prisma.gayaBagian.count({ where: { studioId: x.studioId } })
+  for (const [i, b] of daftar.entries()) {
+    await prisma.gayaBagian.create({ data: { studioId: x.studioId, niche: x.niche, judul: b.judul.slice(0, 160) || 'Guidelines', isi: b.isi || null, urutan: urutan++, olehNama: oleh,
+      gambar: { create: [...b.gambar.map((g, gi) => ({ nama: g.catatan?.slice(0, 200) || `Gambar dari PDF ${gi + 1}`, berkas: g.berkas, mime: g.mime, catatan: g.catatan, tanda: g.tanda, urutan: gi })),
+        ...(i === 0 ? [{ nama: x.pdf.nama, berkas: x.pdf.berkas, mime: 'application/pdf', urutan: 999 }] : [])] } } })
+  }
+  drafPdf.delete(req.params.draf)
+  return res.status(201).json({ success: true, data: { bagian: daftar.length } })
+})
+export const batalPdfGaya = wrap(async (req, res) => {
+  const x = ambilDraf(req, res); if (!x) return
+  await buangDraf(req.params.draf)
+  return res.json({ success: true })
 })
 // PUT /api/circle/ws/gaya-gambar/:id { catatan?, tanda? }
 export const ubahGambarGaya = wrap(async (req, res) => {

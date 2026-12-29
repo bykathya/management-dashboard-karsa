@@ -37,3 +37,58 @@ export async function uraiPdf(filePdf, folderGambar, maksGambar = 12) {
   } finally { await rm(tmp, { recursive: true, force: true }).catch(() => {}) }
   return hasil
 }
+
+// Urai PDF guidelines (29 Des 2026): pdftohtml -xml memberi posisi teks dan gambar per halaman, jadi isi bisa dipecah per judul
+// (huruf lebih besar dari isi, atau satu baris tebal yang pendek) dan tiap gambar mendapat keterangan dari baris pendek tepat di bawahnya.
+const dekode = (s) => s.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim()
+const atribut = (tag, n) => { const m = tag.match(new RegExp(`${n}="([^"]*)"`)); return m ? m[1] : null }
+/** @returns {{ dukung: boolean, judul: string|null, bagian: { judul: string, isi: string, gambar: { berkas: string, mime: string, ukuran: number, catatan: string|null }[] }[] }} */
+export async function uraiPdfGuide(filePdf, folderGambar, maksGambar = 40) {
+  const hasil = { dukung: true, judul: null, bagian: [] }
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'guide-'))
+  try {
+    try { await jalankan('pdftohtml', ['-xml', '-q', '-nodrm', '-l', '40', filePdf, path.join(tmp, 'x')], { timeout: 60000, maxBuffer: 16 * 1024 * 1024 }) } catch (e) { if (e?.code === 'ENOENT') { hasil.dukung = false; return hasil } }
+    const { readFile } = await import('fs/promises')
+    const xml = await readFile(path.join(tmp, 'x.xml'), 'utf8').catch(() => '')
+    if (!xml) return hasil
+    const ukuranFont = {}
+    for (const m of xml.matchAll(/<fontspec\b[^>]*>/g)) ukuranFont[atribut(m[0], 'id')] = Number(atribut(m[0], 'size')) || 0
+    const halaman = [...xml.matchAll(/<page\b[^>]*>([\s\S]*?)<\/page>/g)].map(p => p[1])
+    const item = [] // urut per halaman lalu posisi atas
+    halaman.forEach((isi, hi) => {
+      const baris = []
+      for (const m of isi.matchAll(/<image\b[^>]*\/>/g)) baris.push({ jenis: 'g', top: +atribut(m[0], 'top'), h: +atribut(m[0], 'height'), w: +atribut(m[0], 'width'), src: atribut(m[0], 'src') })
+      for (const m of isi.matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/g)) {
+        const t = dekode(m[2]); if (!t) continue
+        baris.push({ jenis: 't', top: +atribut(m[1], 'top'), h: +atribut(m[1], 'height'), size: ukuranFont[atribut(m[1], 'font')] ?? 0, tebal: /^\s*<b>[\s\S]*<\/b>\s*$/.test(m[2]), teks: t })
+      }
+      baris.sort((a, b) => a.top - b.top).forEach(b => item.push({ ...b, hal: hi }))
+    })
+    const ukuranIsi = (() => { const c = {}; for (const x of item) if (x.jenis === 't') c[x.size] = (c[x.size] ?? 0) + x.teks.length; return Number(Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0) })()
+    const judulKah = (x) => x.jenis === 't' && x.teks.length <= 80 && !/[.,;:]$/.test(x.teks) && (x.size >= ukuranIsi * 1.2 || (x.tebal && x.teks.length <= 60))
+    let skr = null, jmlGambar = 0
+    const baru = (judul) => { skr = { judul, baris: [], gambar: [] }; hasil.bagian.push(skr) }
+    for (let i = 0; i < item.length; i++) {
+      const x = item[i]
+      if (x.jenis === 't' && x.pakai) continue
+      if (judulKah(x)) { if (skr && !skr.baris.length && !skr.gambar.length && skr.judul && !hasil.judul) hasil.judul = skr.judul, hasil.bagian.pop(); baru(x.teks); continue }
+      if (!skr) baru(null)
+      if (x.jenis === 't') { const sblm = skr.baris[skr.baris.length - 1]; skr.baris.push({ ...x, paragraf: sblm && (x.hal !== sblm.hal || x.top - sblm.top > sblm.h * 1.8) }); continue }
+      if (jmlGambar >= maksGambar || x.w < 80 || x.h < 80 || !x.src) continue
+      const f = path.isAbsolute(x.src) ? x.src : path.join(tmp, path.basename(x.src))
+      const st = await stat(f).catch(() => null); if (!st || st.size < 3 * 1024 || st.size > 20 * 1024 * 1024) continue
+      // keterangan: baris teks pendek tepat di bawah gambar (paling jauh 40 px)
+      const bawah = x.top + x.h
+      const cap = item.slice(i + 1).find(y => y.hal === x.hal && y.jenis === 't' && !y.pakai && y.top >= bawah - 4 && y.top <= bawah + 40 && y.teks.length <= 160 && !judulKah(y))
+      if (cap) cap.pakai = true
+      const ext = path.extname(f).toLowerCase() === '.jpg' ? '.jpg' : '.png'
+      const berkas = `${randomBytes(24).toString('hex')}${ext}`
+      await rename(f, path.join(folderGambar, berkas)).catch(async () => { const { copyFile } = await import('fs/promises'); await copyFile(f, path.join(folderGambar, berkas)) })
+      skr.gambar.push({ berkas, mime: ext === '.jpg' ? 'image/jpeg' : 'image/png', ukuran: st.size, catatan: cap ? cap.teks.slice(0, 300) : null })
+      jmlGambar++
+    }
+    hasil.bagian = hasil.bagian.map(b => ({ judul: (b.judul ?? '').slice(0, 160), isi: b.baris.filter(x => !x.pakai).map((x, i) => (i === 0 ? '' : x.paragraf ? '\n\n' : (/^([-•*]|\d+[.)])\s/.test(x.teks) ? '\n' : ' ')) + x.teks).join('').trim().slice(0, 8000), gambar: b.gambar }))
+      .filter(b => b.isi || b.gambar.length || b.judul)
+  } finally { await rm(tmp, { recursive: true, force: true }).catch(() => {}) }
+  return hasil
+}
