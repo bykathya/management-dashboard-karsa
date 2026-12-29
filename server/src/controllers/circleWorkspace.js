@@ -84,6 +84,11 @@ export function kolomKartu(daftar, k) {
   // card order PH (dari Form PH / Daily Sheet) masuk kolom yang namanya memuat "PH" bila ada
   return ((k.pelemparNama ? sama.find(c => /\bPH\b/i.test(c.nama)) : null) ?? sama.find(c => !/\bPH\b/i.test(c.nama)) ?? sama[0] ?? daftar.find(c => c.tahap !== 'DONE' && t !== 'DONE') ?? daftar[0]).nama
 }
+// 29 Des 2026 (Kepala Circle): di studio musik, card yang dilempar ke freelance punya papan sendiri dengan kolom ini,
+// tidak tampil di Workspace, dan tidak bisa dilihat producer (hanya pengelola: admin, koordinator, Art Director)
+export const KOLOM_FREELANCE = [{ nama: 'Brief', tahap: 'TODO' }, { nama: 'Dikerjakan freelance', tahap: 'RENDER' }, { nama: 'Waiting for Approval', tahap: 'TUNGGU' }, { nama: 'Revisi', tahap: 'REVISI' }, { nama: 'Done', tahap: 'DONE' }]
+const adaFreelance = (k, fl) => !!k.freelanceId || (fl?.get(k.orderId)?.length ?? 0) > 0
+const kolomUntuk = (ks, k, fl) => (ks.musik && adaFreelance(k, fl) ? KOLOM_FREELANCE : ks.kolom)
 const milik = (k, userId, hari = hariIniWib()) => semuaIlus(k).includes(userId) || (k.jadwal ?? []).some(j => j.userId === userId && j.tanggal >= hari)
 
 // Notifikasi HP/laptop (23 Des 2026). ke = 'pengelola' (Koordinator/Secondline/Admin Market studio) atau daftar userId. Tidak menunggu, tidak melempar.
@@ -180,8 +185,9 @@ export const papan = wrap(async (req, res) => {
   const terhubung = new Set(kartu.map(k => k.orderId).filter(Boolean))
   const orderBebas = a.kelola ? (await prisma.orderProduksi.findMany({ where: { studioId, status: { not: 'BATAL' }, OR: [{ progresSheet: { not: 'DONE' } }, { progresSheet: null, status: { not: 'SELESAI' } }], kartuKerja: { is: null } }, select: { id: true, klien: true, kategori: true, judul: true, tanggalMasuk: true }, orderBy: { tanggalMasuk: 'desc' }, take: 200 }))
     .filter(o => !terhubung.has(o.id)).map(o => ({ id: o.id, label: `${o.klien} - ${o.kategori ?? o.judul}`, tanggal: o.tanggalMasuk })) : []
-  return res.json({ success: true, data: { kelola: a.kelola, saya: req.user.id, hariIni: hariIniWib(), tim, orderBebas, akun: [...new Set(akun.map(x => x.namaAkun))], maksRevisi: MAKS_REVISI, musik: ks.musik, kolomWs: ks.kolom, templateWs: a.kelola ? ks.template : [],
-    kartu: kartu.map(k => ({ ...ringkas(k, timMap), kolom: kolomKartu(ks.kolom, k), milikSaya: milik(k, req.user.id), freelance: gabungFl(fl.get(k.orderId), k, flNama) })) } })
+  const kartuBoleh = ks.musik && !a.kelola ? kartu.filter(k => !adaFreelance(k, fl)) : kartu
+  return res.json({ success: true, data: { kelola: a.kelola, saya: req.user.id, hariIni: hariIniWib(), tim, orderBebas, akun: [...new Set(akun.map(x => x.namaAkun))], maksRevisi: MAKS_REVISI, musik: ks.musik, kolomFl: ks.musik ? KOLOM_FREELANCE : null, kolomWs: ks.kolom, templateWs: a.kelola ? ks.template : [],
+    kartu: kartuBoleh.map(k => ({ ...ringkas(k, timMap), kolom: kolomKartu(kolomUntuk(ks, k, fl), k), milikSaya: milik(k, req.user.id), freelance: gabungFl(fl.get(k.orderId), k, flNama) })) } })
 })
 
 // GET /api/circle/ws/kartu/:id
@@ -194,7 +200,10 @@ export const detail = wrap(async (req, res) => {
   const tim = await anggotaStudio(k.studioId)
   const flDetail = gabungFl((await freelancePerOrder(k.orderId ? [k.orderId] : [])).get(k.orderId), k, await namaFreelance(k.freelanceId ? [k.freelanceId] : []))
   const ks = await kolomStudio(k.studioId)
-  return res.json({ success: true, data: { ...ringkas(k, tim), kolom: kolomKartu(ks.kolom, k), kolomWs: ks.kolom, musik: ks.musik, freelance: flDetail, kelola: a.kelola, milikSaya: milik(k, req.user.id),
+  const flCard = ks.musik && flDetail.length > 0
+  if (flCard && !a.kelola) return gagal(res, 403, 'Card freelance hanya bisa dibuka admin dan koordinator')
+  const kolomIni = flCard ? KOLOM_FREELANCE : ks.kolom
+  return res.json({ success: true, data: { ...ringkas(k, tim), kolom: kolomKartu(kolomIni, k), kolomWs: kolomIni, papanFreelance: flCard, musik: ks.musik, freelance: flDetail, kelola: a.kelola, milikSaya: milik(k, req.user.id),
     hargaPh: a.kelola ? k.hargaPh : null, // uang hanya untuk pengelola unit
     briefDetail: k.briefDetail, briefSize: k.briefSize, briefSource: k.briefSource, briefTalent: k.briefTalent, palet: k.palet ? k.palet.split(',') : [], driveUrl: k.driveUrl, trelloUrl: k.trelloUrl,
     cekDaftar: k.cek, notes: k.notes, revisiDaftar: k.revisi, riwayat: k.riwayat,
@@ -374,9 +383,11 @@ export const aksi = wrap(async (req, res) => {
     case 'pindah': { // admin geser manual
       if (req.body.kolom !== undefined) { // studio dengan kolom sendiri: seperti Trello, pengelola dan pemegang card boleh menggeser
         const ks = await kolomStudio(k.studioId)
-        const c = ks.kolom?.find(x => x.nama === req.body.kolom); if (!c) return gagal(res, 422, 'Kolom tidak dikenal')
+        const daftarK = kolomUntuk(ks, k, await freelancePerOrder(k.orderId ? [k.orderId] : []))
+        const c = daftarK?.find(x => x.nama === req.body.kolom); if (!c) return gagal(res, 422, 'Kolom tidak dikenal')
         if (!a.kelola && !pemilik) return gagal(res, 403, 'Card ini bukan tugasmu')
-        if (kolomKartu(ks.kolom, k) === c.nama) return res.json({ success: true, data: { tahap: k.tahap } })
+        if (daftarK !== ks.kolom && !a.kelola) return gagal(res, 403, 'Card freelance hanya diatur admin dan koordinator')
+        if (kolomKartu(daftarK, k) === c.nama) return res.json({ success: true, data: { tahap: k.tahap } })
         const tk = c.tahap === 'TUNGGU' || c.tahap === 'REVISI' ? (k.tahapKerja ?? 'RENDER') : null
         const selesaiPada = c.tahap === 'DONE' ? (k.tahap === 'DONE' ? k.selesaiPada : new Date()) : null
         if (c.tahap === k.tahap) { // tahap sama (mis. QUEUE HENDRI → QUEUE SANDI): cukup ganti kolom
@@ -645,12 +656,14 @@ export const timeline = wrap(async (req, res) => {
   const musikAwal = (await kolomStudio(studioId)).musik // card yang selesai hari itu tetap tampil (laporan sore, hanya studio musik)
   const [kartu, timMap] = await Promise.all([
     prisma.kartuKerja.findMany({ where: { studioId, OR: [{ arsipPada: null, tahap: { notIn: ['DONE'] } }, ...(musikAwal ? [{ jadwal: { some: { tanggal } } }] : [])] }, select: { id: true, judul: true, tahap: true, tahapKerja: true, illustratorId: true, illustratorLain: true, deadline: true, jenis: true, jenisKerja: true,
-      cek: { where: { tahap: TANDA_LANGKAH }, select: { teks: true, selesai: true } }, riwayat: { where: { jenis: { in: ['KIRIM', 'APPROVE', 'PINDAH'] }, createdAt: { gte: new Date(`${tanggal}T00:00:00+07:00`), lt: new Date(`${besokTgl(tanggal)}T00:00:00+07:00`) } }, select: { jenis: true } }, jadwal: { where: { tanggal: { in: [kemarin(tanggal), tanggal, besokTgl(tanggal)] } }, select: { tanggal: true, userId: true, target: true, step: true, urutan: true } } }, orderBy: [{ deadline: 'asc' }, { createdAt: 'asc' }] }),
+      orderId: true, freelanceId: true, cek: { where: { tahap: TANDA_LANGKAH }, select: { teks: true, selesai: true } }, riwayat: { where: { jenis: { in: ['KIRIM', 'APPROVE', 'PINDAH'] }, createdAt: { gte: new Date(`${tanggal}T00:00:00+07:00`), lt: new Date(`${besokTgl(tanggal)}T00:00:00+07:00`) } }, select: { jenis: true } }, jadwal: { where: { tanggal: { in: [kemarin(tanggal), tanggal, besokTgl(tanggal)] } }, select: { tanggal: true, userId: true, target: true, step: true, urutan: true } } }, orderBy: [{ deadline: 'asc' }, { createdAt: 'asc' }] }),
     anggotaStudio(studioId),
   ])
   const tim = [...timMap].map(([id, nama]) => ({ id, nama })).sort((x, y) => x.nama.localeCompare(y.nama, 'id'))
   const ks = await kolomStudio(studioId)
-  return res.json({ success: true, data: { kelola: a.kelola, tanggal, tim, musik: ks.musik, kartu: kartu.map(k => ({ id: k.id, judul: k.judul, tahap: k.tahap, tahapKerja: k.tahapKerja, kolom: kolomKartu(ks.kolom, k), illustratorId: k.illustratorId, illustratorLain: k.illustratorLain, deadline: k.deadline,
+  const flT = ks.musik ? await freelancePerOrder(kartu.map(k => k.orderId).filter(Boolean)) : null
+  const kartuT = ks.musik ? kartu.filter(k => !adaFreelance(k, flT)) : kartu // card freelance tidak masuk timeline tim (29 Des 2026)
+  return res.json({ success: true, data: { kelola: a.kelola, tanggal, tim, musik: ks.musik, kartu: kartuT.map(k => ({ id: k.id, judul: k.judul, tahap: k.tahap, tahapKerja: k.tahapKerja, kolom: kolomKartu(ks.kolom, k), illustratorId: k.illustratorId, illustratorLain: k.illustratorLain, deadline: k.deadline,
     // step (28 Des 2026, studio musik): tahap yang dikerjakan hari itu. selesai = terlaksana (untuk laporan sore di pesan WA):
     // step dicentang di Tahapan produksi, atau card dikirim/di-approve/selesai di hari itu
     jadwal: k.jadwal.filter(j => j.tanggal === tanggal).map(j => ({ ...j, selesai: !!(j.step && k.cek.some(c => c.selesai && c.teks === j.step)) || ['APPROVED', 'DONE'].includes(k.tahap) || k.riwayat.some(r => r.jenis === 'KIRIM' || r.jenis === 'APPROVE') || (ks.musik && k.tahap === 'TUNGGU' && k.riwayat.some(r => r.jenis === 'PINDAH')) })),
@@ -722,7 +735,7 @@ export const arsip = wrap(async (req, res) => {
   const { studioId } = req.query
   const a = await akses(req, res, studioId); if (!a) return
   await arsipkan(studioId)
-  const dasar = { studioId, arsipPada: { not: null } }
+  const dasar = { studioId, arsipPada: { not: null }, ...(!a.kelola && (await kolomStudio(studioId)).musik ? { freelanceId: null } : {}) }
   const kelompok = await prisma.kartuKerja.groupBy({ by: ['jenis'], where: dasar, _count: { _all: true } })
   const cari = teks(req.query.cari, 80)
   const where = { ...dasar, ...(req.query.jenis ? { jenis: req.query.jenis === '-' ? null : String(req.query.jenis) } : {}), ...(cari ? { judul: { contains: cari, mode: 'insensitive' } } : {}) }
