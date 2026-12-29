@@ -129,6 +129,19 @@ export const uploadKartuMusik = multer({
   limits: { fileSize: MAKS_VIDEO, files: 10 },
 })
 
+// Guidelines studio (29 Des 2026, keputusan Kepala Circle): gambar contoh (maks 20 MB), contoh suara MP3/WAV (maks 50 MB),
+// dan video guide MP4 maks 500 MB (resolusi maks 720p dicek di browser). Disimpan privat, dibuka lewat tautan bertanda tangan.
+export const MAKS_VIDEO_GUIDE = 500 * 1024 * 1024
+const EKST_GUIDE = { ...EKST_GAMBAR, ...EKST_AUDIO, 'video/mp4': '.mp4' }
+export const uploadGayaMedia = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, kartuKerjaDir),
+    filename: (_req, file, cb) => cb(null, `${randomBytes(24).toString('hex')}${EKST_GUIDE[file.mimetype.toLowerCase()] ?? ''}`),
+  }),
+  fileFilter: (_req, file, cb) => (EKST_GUIDE[file.mimetype.toLowerCase()] ? cb(null, true) : cb(tolak('File harus gambar (JPG, PNG, WebP, GIF), audio MP3/WAV, atau video MP4.'))),
+  limits: { fileSize: MAKS_VIDEO_GUIDE, files: 10 },
+})
+
 // Source file kerja (23 Des 2026, keputusan Kepala Circle): PSD dan sejenisnya, maks 500 MB per file, disimpan privat.
 // Dihapus otomatis 30 hari setelah card Done (cron di app.js). Dipilih dari ekstensi karena MIME file desain tidak baku.
 export const EKST_SUMBER = ['.psd', '.psb', '.clip', '.csp', '.sai', '.sai2', '.kra', '.procreate', '.ai', '.tif', '.tiff', '.zip', '.rar', '.7z']

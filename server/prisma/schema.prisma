@@ -156,6 +156,8 @@ model Studio {
   tampilWs            Json?
   /// Nama tahap + daftar tahap kerja berurutan (29 Des 2026), alur otomatis tetap: { nama: {TODO,TUNGGU,REVISI,APPROVED,DONE}, kerja: [{kunci,nama}], lama: {kunci:nama} }
   tahapWs             Json?
+  /// Niche studio untuk Guidelines (29 Des 2026): ['ILUSTRASI','MUSIK','3D','ANIMASI'], tiap niche punya guidelines sendiri
+  nicheWs             Json?
   /// Jenis studio untuk istilah Produksi (27 Des 2026): MUSIK = producer, demo audio, Sound Guidelines; null = ilustrasi
   jenisWs             String?
   biayaStudio         BiayaStudio[]
@@ -3178,6 +3180,7 @@ model GayaBagian {
   id        String   @id @default(cuid())
   studioId  String
   judul     String
+  niche     String   @default("ILUSTRASI")
   isi       String?
   urutan    Int      @default(0)
   trelloId  String?
@@ -3198,6 +3201,8 @@ model GayaGambar {
   mime      String?
   url       String?
   catatan   String?
+  /// OK = contoh benar, NO = jangan ditiru (29 Des 2026)
+  tanda     String?
   urutan    Int      @default(0)
   createdAt DateTime @default(now())
 
