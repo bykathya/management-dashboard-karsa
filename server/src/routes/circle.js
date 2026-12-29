@@ -40,7 +40,7 @@ import * as Kp from '../controllers/circleKpi.js'
 import { getInfo } from '../controllers/circleInfo.js'
 import * as Ms from '../controllers/manifestSop.js'
 import * as Ws from '../controllers/circleWorkspace.js'
-import { uploadKartuGambar, uploadKartuHasil, uploadKartuMusik, uploadKartuSumber, uploadFormPh, cekRuangSumber, uploadBriefPdf } from '../middleware/upload.js'
+import { uploadKartuGambar, uploadGayaMedia, uploadKartuHasil, uploadKartuMusik, uploadKartuSumber, uploadFormPh, cekRuangSumber, uploadBriefPdf } from '../middleware/upload.js'
 import { ipKeyGenerator } from 'express-rate-limit'
 const batasPublik = rateLimit({ windowMs: 10 * 60 * 1000, limit: 120, keyGenerator: (req) => ipKeyGenerator(req.ip), standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Terlalu banyak permintaan, coba lagi nanti' } })
 // Gambar di halaman freelance: satu halaman bisa memuat puluhan gambar, jadi batasnya lebih longgar
@@ -383,7 +383,11 @@ router.post('/ws/gaya', authenticate, populateRoles, Ws.tambahGaya)
 router.post('/ws/gaya/impor', authenticate, populateRoles, Ws.imporGaya)
 router.put('/ws/gaya/:id', authenticate, populateRoles, Ws.ubahGaya)
 router.delete('/ws/gaya/:id', authenticate, populateRoles, Ws.hapusGaya)
-router.post('/ws/gaya/:id/gambar', authenticate, populateRoles, uploadKartuGambar.array('gambar', 10), Ws.unggahGaya)
+router.post('/ws/gaya/:id/gambar', authenticate, populateRoles, uploadGayaMedia.array('gambar', 10), Ws.unggahGaya)
+router.put('/ws/niche', authenticate, populateRoles, Ws.aturNiche)
+router.put('/ws/gaya-gambar/:id', authenticate, populateRoles, Ws.ubahGambarGaya)
+router.post('/ws/gaya-gambar/:id/tautan', authenticate, populateRoles, Ws.tautanMediaGaya)
+router.get('/ws/gaya-media/:id', batasPublik, Ws.mediaGaya)
 router.get('/ws/gaya-gambar/:id', authenticate, populateRoles, Ws.lihatGambarGaya)
 router.delete('/ws/gaya-gambar/:id', authenticate, populateRoles, Ws.hapusGambarGaya)
 // Publik tanpa login (Form Order PH & Pantau status), dibatasi per IP

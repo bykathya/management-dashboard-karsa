@@ -11,7 +11,7 @@ import { unlink } from 'fs/promises'
 import path from 'path'
 import fs from 'fs'
 import { fileURLToPath } from 'url'
-import { kartuKerjaDir, sumberDir, MAKS_GAMBAR, adalahAudio } from '../middleware/upload.js'
+import { kartuKerjaDir, sumberDir, MAKS_GAMBAR, adalahAudio, MAKS_VIDEO } from '../middleware/upload.js'
 import { randomBytes, createHmac, timingSafeEqual } from 'crypto'
 import { kirimPush } from '../utils/webPush.js'
 import { uraiPdf } from '../utils/uraiPdf.js'
@@ -895,11 +895,25 @@ export const pantauGambar = wrap(async (req, res) => {
 
 // ART STYLE GUIDELINES
 // GET /api/circle/ws/gaya?studioId
+// Niche studio (29 Des 2026, Kepala Circle): tiap niche punya guidelines sendiri, tidak bercampur
+export const NICHE_WS = { ILUSTRASI: 'Art Style Guidelines', MUSIK: 'Sound Guidelines', '3D': '3D Guidelines', ANIMASI: 'Animation Guidelines' }
+export const nicheSah = (v, jenisWs) => { const x = Array.isArray(v) ? [...new Set(v.filter(n => NICHE_WS[n]))] : []; return x.length ? x : [jenisWs === 'MUSIK' ? 'MUSIK' : 'ILUSTRASI'] }
+const nicheStudio = async (studioId) => { const st = await prisma.studio.findUnique({ where: { id: studioId }, select: { nicheWs: true, jenisWs: true } }); return nicheSah(st?.nicheWs, st?.jenisWs) }
+// PUT /api/circle/ws/niche { studioId, niche: [...] }
+export const aturNiche = wrap(async (req, res) => {
+  const { studioId } = req.body ?? {}
+  const a = await akses(req, res, studioId); if (!a) return
+  if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa mengatur niche studio')
+  const niche = Array.isArray(req.body.niche) ? [...new Set(req.body.niche.filter(n => NICHE_WS[n]))] : []
+  if (!niche.length) return gagal(res, 422, 'Pilih minimal 1 niche')
+  await prisma.studio.update({ where: { id: studioId }, data: { nicheWs: niche } })
+  return res.json({ success: true, data: { niche } })
+})
 export const gaya = wrap(async (req, res) => {
   const { studioId } = req.query
   const a = await akses(req, res, studioId); if (!a) return
-  const bagian = await prisma.gayaBagian.findMany({ where: { studioId }, orderBy: [{ urutan: 'asc' }, { createdAt: 'asc' }], include: { gambar: { orderBy: [{ urutan: 'asc' }, { createdAt: 'asc' }], select: { id: true, nama: true, url: true, catatan: true, berkas: true } } } })
-  return res.json({ success: true, data: { kelola: a.kelola, musik: (await kolomStudio(studioId)).musik, bagian: bagian.map(b => ({ ...b, gambar: b.gambar.map(({ berkas, ...g }) => ({ ...g, adaBerkas: !!berkas })) })) } })
+  const bagian = await prisma.gayaBagian.findMany({ where: { studioId }, orderBy: [{ urutan: 'asc' }, { createdAt: 'asc' }], include: { gambar: { orderBy: [{ urutan: 'asc' }, { createdAt: 'asc' }], select: { id: true, nama: true, url: true, catatan: true, tanda: true, mime: true, berkas: true } } } })
+  return res.json({ success: true, data: { kelola: a.kelola, musik: (await kolomStudio(studioId)).musik, niche: await nicheStudio(studioId), judulNiche: NICHE_WS, bagian: bagian.map(b => ({ ...b, gambar: b.gambar.map(({ berkas, ...g }) => ({ ...g, adaBerkas: !!berkas })) })) } })
 })
 // POST /api/circle/ws/gaya { studioId, judul, isi } · PUT /api/circle/ws/gaya/:id { judul?, isi?, urutan? } · DELETE /api/circle/ws/gaya/:id
 export const tambahGaya = wrap(async (req, res) => {
@@ -907,8 +921,9 @@ export const tambahGaya = wrap(async (req, res) => {
   const a = await akses(req, res, studioId); if (!a) return
   if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa mengubah panduan')
   const judul = teks(req.body.judul, 160); if (!judul) return gagal(res, 422, 'Judul bagian wajib diisi')
+  const daftarN = await nicheStudio(studioId), niche = daftarN.includes(req.body.niche) ? req.body.niche : daftarN[0]
   const urutan = await prisma.gayaBagian.count({ where: { studioId } })
-  const g = await prisma.gayaBagian.create({ data: { studioId, judul, isi: teks(req.body.isi, 8000), urutan, olehNama: await namaSaya(req) } })
+  const g = await prisma.gayaBagian.create({ data: { studioId, niche, judul, isi: teks(req.body.isi, 8000), urutan, olehNama: await namaSaya(req) } })
   return res.status(201).json({ success: true, data: { id: g.id } })
 })
 async function gayaDanAkses(req, res, id) {
@@ -939,7 +954,9 @@ export const unggahGaya = wrap(async (req, res) => {
   const g = await prisma.gayaBagian.findUnique({ where: { id: req.params.id } }); if (!g) { await buangBerkas(files); return gagal(res, 404, 'Bagian tidak ditemukan') }
   const a = await akses(req, res, g.studioId); if (!a) { await buangBerkas(files); return }
   if (!a.kelola) { await buangBerkas(files); return gagal(res, 403, 'Hanya admin dan koordinator yang bisa mengubah panduan') }
-  if (!files.length) return gagal(res, 422, 'Pilih gambar dulu')
+  if (!files.length) return gagal(res, 422, 'Pilih file dulu')
+  const besar = files.find(f => (f.mimetype.startsWith('image/') && f.size > MAKS_GAMBAR) || (adalahAudio(f.mimetype) && f.size > MAKS_VIDEO))
+  if (besar) { await buangBerkas(files); return gagal(res, 422, `${besar.originalname}: gambar maksimal 20 MB, audio maksimal 50 MB`) }
   const awal = await prisma.gayaGambar.count({ where: { bagianId: g.id } })
   await prisma.gayaGambar.createMany({ data: files.map((f, i) => ({ bagianId: g.id, nama: String(f.originalname ?? 'gambar').slice(0, 200), berkas: f.filename, mime: f.mimetype, urutan: awal + i })) })
   return res.status(201).json({ success: true })
@@ -954,6 +971,32 @@ async function gambarGayaDanAkses(req, res, tulis) {
 export const lihatGambarGaya = wrap(async (req, res) => {
   const x = await gambarGayaDanAkses(req, res, false); if (!x) return
   if (!x.berkas) return gagal(res, 404, 'Gambar ini berupa tautan')
+  res.setHeader('Content-Type', x.mime ?? 'application/octet-stream'); res.setHeader('Cache-Control', 'private, max-age=3600'); res.setHeader('X-Content-Type-Options', 'nosniff')
+  return res.sendFile(path.join(kartuKerjaDir, path.basename(x.berkas)))
+})
+// PUT /api/circle/ws/gaya-gambar/:id { catatan?, tanda? }
+export const ubahGambarGaya = wrap(async (req, res) => {
+  const x = await gambarGayaDanAkses(req, res, true); if (!x) return
+  const d = {}
+  if (req.body?.catatan !== undefined) d.catatan = teks(req.body.catatan, 300)
+  if (req.body?.tanda !== undefined) d.tanda = ['OK', 'NO'].includes(req.body.tanda) ? req.body.tanda : null
+  await prisma.gayaGambar.update({ where: { id: x.id }, data: d })
+  return res.json({ success: true })
+})
+// Video dan audio guidelines diputar lewat tautan bertanda tangan 3 jam (bisa di-stream, tanpa memuat seluruh file ke memori)
+const tandaMedia = (id, exp) => createHmac('sha256', rahasiaUnduh()).update(`gaya:${id}:${exp}`).digest('base64url')
+export const tautanMediaGaya = wrap(async (req, res) => {
+  const x = await gambarGayaDanAkses(req, res, false); if (!x) return
+  if (!x.berkas) return gagal(res, 404, 'File tidak ditemukan')
+  const exp = Math.floor(Date.now() / 1000) + 3 * 3600
+  return res.json({ success: true, data: { url: `/api/circle/ws/gaya-media/${x.id}?exp=${exp}&t=${tandaMedia(x.id, exp)}` } })
+})
+export const mediaGaya = wrap(async (req, res) => {
+  const exp = Number(req.query.exp), t = String(req.query.t ?? '')
+  const benar = Buffer.from(tandaMedia(req.params.id, exp)), kiriman = Buffer.from(t)
+  if (!(exp > Date.now() / 1000) || benar.length !== kiriman.length || !timingSafeEqual(benar, kiriman)) return gagal(res, 403, 'Tautan sudah kedaluwarsa. Muat ulang halaman.')
+  const x = await prisma.gayaGambar.findUnique({ where: { id: req.params.id } })
+  if (!x?.berkas) return gagal(res, 404, 'File tidak ditemukan')
   res.setHeader('Content-Type', x.mime ?? 'application/octet-stream'); res.setHeader('Cache-Control', 'private, max-age=3600'); res.setHeader('X-Content-Type-Options', 'nosniff')
   return res.sendFile(path.join(kartuKerjaDir, path.basename(x.berkas)))
 })
