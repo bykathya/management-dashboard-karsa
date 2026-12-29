@@ -1002,6 +1002,8 @@ export const aturKolom = wrap(async (req, res) => {
   if (baru.length < 2) return gagal(res, 422, 'Minimal 2 kolom')
   if (!baru.some(c => c.tahap === 'DONE')) return gagal(res, 422, 'Harus ada minimal 1 kolom berarti Selesai (untuk Archive)')
   const ks = await kolomStudio(studioId), lamaDaftar = ks.kolom ?? KOLOM_BAWAAN
+  // 29 Des 2026: simpan tanpa perubahan tidak mengubah papan (studio bawaan tetap memakai tahap bawaan)
+  if (baru.length === lamaDaftar.length && baru.every((c, i) => c.nama === lamaDaftar[i].nama && c.tahap === lamaDaftar[i].tahap)) return res.json({ success: true, data: { kolomWs: ks.kolom, tidakBerubah: true } })
   const kartu = await prisma.kartuKerja.findMany({ where: { studioId, arsipPada: null }, select: { id: true, kolom: true, tahap: true, pelemparNama: true, orderId: true, freelanceId: true } })
   const fl = ks.musik ? await freelancePerOrder(kartu.map(k => k.orderId).filter(Boolean)) : new Map()
   const isi = new Map() // nama kolom lama → id card
