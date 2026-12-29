@@ -152,6 +152,8 @@ model Studio {
   kolomWs             Json?
   /// Template card (list TEMPLATE di Trello): [{ judul, jenis, brief }]
   templateWs          Json?
+  /// Tampilan papan Workspace (29 Des 2026): { latar, cover, akun, orang, deadline }, berlaku untuk satu studio
+  tampilWs            Json?
   /// Jenis studio untuk istilah Produksi (27 Des 2026): MUSIK = producer, demo audio, Sound Guidelines; null = ilustrasi
   jenisWs             String?
   biayaStudio         BiayaStudio[]

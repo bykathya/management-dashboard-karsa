@@ -71,10 +71,18 @@ function templateSah(v) {
   const hasil = v.slice(0, 50).map(x => ({ judul: teks(x?.judul, 200), jenis: teks(x?.jenis, 80), brief: teks(x?.brief, 6000) })).filter(x => x.judul)
   return hasil.length ? hasil : null
 }
-async function kolomStudio(studioId) {
-  const st = await prisma.studio.findUnique({ where: { id: studioId }, select: { kolomWs: true, templateWs: true, jenisWs: true } })
-  return { kolom: kolomSah(st?.kolomWs), template: templateSah(st?.templateWs) ?? [], musik: st?.jenisWs === 'MUSIK' }
+// Tampilan papan (29 Des 2026, masukan tim): warna latar kolom dan isi card, sama untuk semua orang di studio
+const LATAR_WS = ['pink', 'biru', 'hijau', 'oranye', 'ungu']
+function tampilSah(v) {
+  const x = v && typeof v === 'object' ? v : {}
+  return { latar: LATAR_WS.includes(x.latar) ? x.latar : null, cover: x.cover !== false, akun: x.akun !== false, orang: x.orang !== false, deadline: x.deadline !== false }
 }
+async function kolomStudio(studioId) {
+  const st = await prisma.studio.findUnique({ where: { id: studioId }, select: { kolomWs: true, templateWs: true, jenisWs: true, tampilWs: true } })
+  return { kolom: kolomSah(st?.kolomWs), template: templateSah(st?.templateWs) ?? [], musik: st?.jenisWs === 'MUSIK', tampil: tampilSah(st?.tampilWs) }
+}
+// Kolom bawaan (studio yang belum mengatur kolom sendiri): satu kolom per tahap; Final di-approve ikut kolom Done
+export const KOLOM_BAWAAN = TAHAP.filter(t => t !== 'APPROVED').map(t => ({ nama: NAMA_TAHAP[t], tahap: t }))
 // Kolom tempat card tampil: kolom tersimpan bila masih ada, kalau tidak kolom pertama yang tahapnya sama
 export function kolomKartu(daftar, k) {
   if (!daftar) return null
@@ -186,7 +194,7 @@ export const papan = wrap(async (req, res) => {
   const orderBebas = a.kelola ? (await prisma.orderProduksi.findMany({ where: { studioId, status: { not: 'BATAL' }, OR: [{ progresSheet: { not: 'DONE' } }, { progresSheet: null, status: { not: 'SELESAI' } }], kartuKerja: { is: null } }, select: { id: true, klien: true, kategori: true, judul: true, tanggalMasuk: true }, orderBy: { tanggalMasuk: 'desc' }, take: 200 }))
     .filter(o => !terhubung.has(o.id)).map(o => ({ id: o.id, label: `${o.klien} - ${o.kategori ?? o.judul}`, tanggal: o.tanggalMasuk })) : []
   const kartuBoleh = ks.musik && !a.kelola ? kartu.filter(k => !adaFreelance(k, fl)) : kartu
-  return res.json({ success: true, data: { kelola: a.kelola, saya: req.user.id, hariIni: hariIniWib(), tim, orderBebas, akun: [...new Set(akun.map(x => x.namaAkun))], maksRevisi: MAKS_REVISI, musik: ks.musik, kolomFl: ks.musik ? KOLOM_FREELANCE : null, kolomWs: ks.kolom, templateWs: a.kelola ? ks.template : [],
+  return res.json({ success: true, data: { kelola: a.kelola, saya: req.user.id, hariIni: hariIniWib(), tim, orderBebas, akun: [...new Set(akun.map(x => x.namaAkun))], maksRevisi: MAKS_REVISI, musik: ks.musik, kolomFl: ks.musik ? KOLOM_FREELANCE : null, kolomWs: ks.kolom, templateWs: a.kelola ? ks.template : [], tampilWs: ks.tampil,
     kartu: kartuBoleh.map(k => ({ ...ringkas(k, timMap), kolom: kolomKartu(kolomUntuk(ks, k, fl), k), milikSaya: milik(k, req.user.id), freelance: gabungFl(fl.get(k.orderId), k, flNama) })) } })
 })
 
@@ -203,7 +211,7 @@ export const detail = wrap(async (req, res) => {
   const flCard = ks.musik && flDetail.length > 0
   if (flCard && !a.kelola) return gagal(res, 403, 'Card freelance hanya bisa dibuka admin dan koordinator')
   const kolomIni = flCard ? KOLOM_FREELANCE : ks.kolom
-  return res.json({ success: true, data: { ...ringkas(k, tim), kolom: kolomKartu(kolomIni, k), kolomWs: kolomIni, papanFreelance: flCard, musik: ks.musik, freelance: flDetail, kelola: a.kelola, milikSaya: milik(k, req.user.id),
+  return res.json({ success: true, data: { ...ringkas(k, tim), kolom: kolomKartu(kolomIni, k), kolomWs: kolomIni, papanFreelance: flCard, arsip: !!k.arsipPada, musik: ks.musik, freelance: flDetail, kelola: a.kelola, milikSaya: milik(k, req.user.id),
     hargaPh: a.kelola ? k.hargaPh : null, // uang hanya untuk pengelola unit
     briefDetail: k.briefDetail, briefSize: k.briefSize, briefSource: k.briefSource, briefTalent: k.briefTalent, palet: k.palet ? k.palet.split(',') : [], driveUrl: k.driveUrl, trelloUrl: k.trelloUrl,
     cekDaftar: k.cek, notes: k.notes, revisiDaftar: k.revisi, riwayat: k.riwayat,
@@ -317,8 +325,16 @@ export const aksi = wrap(async (req, res) => {
   const [k, a] = await kartuDanAkses(req, res, req.params.id); if (!k) return
   const pemilik = milik(k, req.user.id) && !a.lihatSaja
   const nama = await namaSaya(req)
+  // 29 Des 2026 (masukan tim): card Archive bisa dikembalikan ke papan → aksi 'kembalikan' memakai alur 'pindah'
+  const pulih = req.body?.aksi === 'kembalikan'
+  if (pulih) {
+    if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa mengembalikan card dari Archive')
+    if (!k.arsipPada) return gagal(res, 409, 'Card ini tidak ada di Archive')
+  } else if (k.arsipPada && req.body?.aksi === 'pindah') return gagal(res, 409, 'Card ada di Archive. Kembalikan dulu ke papan.')
+  const lepasArsip = pulih ? { arsipPada: null } : {}
   const ubahTahap = async (tahap, tahapKerja, pesan, tambahan = {}, balas = {}) => {
-    await prisma.kartuKerja.update({ where: { id: k.id }, data: { tahap, tahapKerja, kolom: null, ...tambahan } })
+    await prisma.kartuKerja.update({ where: { id: k.id }, data: { tahap, tahapKerja, kolom: null, ...tambahan, ...lepasArsip } })
+    if (pulih) await catat(k.id, 'Dikembalikan dari Archive', nama, 'PINDAH', req.user.id)
     await sinkronOrder(k, tahap); await catat(k.id, pesan, nama, JENIS_AKSI[req.body?.aksi] ?? null, req.user.id)
     const pa = req.body?.aksi === 'pindah' ? pushPindah(tahap) : PUSH_AKSI[req.body?.aksi]
     if (pa) pushKartu(k, pa[0], pa[1], `${k.judul}: ${pesan}`, req.user.id)
@@ -380,6 +396,7 @@ export const aksi = wrap(async (req, res) => {
       if (k.tahap !== 'APPROVED') return gagal(res, 409, 'Mark as Done hanya setelah final di-approve')
       return ubahTahap('DONE', null, 'Mark as Done', { selesaiPada: new Date() })
     }
+    case 'kembalikan':
     case 'pindah': { // admin geser manual
       if (req.body.kolom !== undefined) { // studio dengan kolom sendiri: seperti Trello, pengelola dan pemegang card boleh menggeser
         const ks = await kolomStudio(k.studioId)
@@ -387,11 +404,13 @@ export const aksi = wrap(async (req, res) => {
         const c = daftarK?.find(x => x.nama === req.body.kolom); if (!c) return gagal(res, 422, 'Kolom tidak dikenal')
         if (!a.kelola && !pemilik) return gagal(res, 403, 'Card ini bukan tugasmu')
         if (daftarK !== ks.kolom && !a.kelola) return gagal(res, 403, 'Card freelance hanya diatur admin dan koordinator')
+        if (pulih && c.tahap === 'DONE') return gagal(res, 422, 'Pilih kolom yang belum selesai')
         if (kolomKartu(daftarK, k) === c.nama) return res.json({ success: true, data: { tahap: k.tahap } })
         const tk = c.tahap === 'TUNGGU' || c.tahap === 'REVISI' ? (k.tahapKerja ?? 'RENDER') : null
         const selesaiPada = c.tahap === 'DONE' ? (k.tahap === 'DONE' ? k.selesaiPada : new Date()) : null
         if (c.tahap === k.tahap) { // tahap sama (mis. QUEUE HENDRI → QUEUE SANDI): cukup ganti kolom
-          await prisma.kartuKerja.update({ where: { id: k.id }, data: { kolom: c.nama } })
+          await prisma.kartuKerja.update({ where: { id: k.id }, data: { kolom: c.nama, ...lepasArsip } })
+          if (pulih) await catat(k.id, 'Dikembalikan dari Archive', nama, 'PINDAH', req.user.id)
           await catat(k.id, `Dipindah ke ${c.nama}`, nama, 'PINDAH', req.user.id)
           return res.json({ success: true, data: { tahap: k.tahap } })
         }
@@ -411,6 +430,7 @@ export const aksi = wrap(async (req, res) => {
       }
       if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa memindah card')
       const t = req.body.tahap; if (!TAHAP.includes(t)) return gagal(res, 422, 'Tahap tidak dikenal')
+      if (pulih && (t === 'DONE' || t === 'APPROVED')) return gagal(res, 422, 'Pilih tahap yang belum selesai')
       if (t === k.tahap) return res.json({ success: true, data: { tahap: t } })
       const tk = t === 'TUNGGU' || t === 'REVISI' ? (k.tahapKerja ?? (TAHAP_KERJA.includes(k.tahap) ? k.tahap : 'SKETCH')) : null
       return ubahTahap(t, tk, `Dipindah ke ${NAMA_TAHAP[t]}`, t === 'DONE' ? { selesaiPada: new Date() } : { selesaiPada: null })
@@ -961,6 +981,61 @@ export const aturTemplate = wrap(async (req, res) => {
   const templateWs = templateSah(req.body.templateWs) ?? []
   await prisma.studio.update({ where: { id: studioId }, data: { templateWs } })
   return res.json({ success: true, data: { templateWs } })
+})
+
+// PUT /api/circle/ws/kolom { studioId, kolom: [{ nama, tahap, lama }] } — 29 Des 2026 (masukan tim): tiap studio menyusun
+// kolomnya sendiri (tambah, ganti nama, hapus, urutan). lama = nama kolom sebelumnya (kosong = kolom baru). Kolom yang masih
+// berisi card tidak bisa dihapus atau diganti artinya. Studio yang masih memakai tahap bawaan pindah ke kolom sendiri.
+export const aturKolom = wrap(async (req, res) => {
+  const { studioId } = req.body ?? {}
+  const a = await akses(req, res, studioId); if (!a) return
+  if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa mengatur kolom')
+  if (!Array.isArray(req.body.kolom)) return gagal(res, 422, 'Daftar kolom tidak sah')
+  const baru = [], peta = new Map(), lihat = new Set()
+  for (const x of req.body.kolom.slice(0, 30)) {
+    const nama = teks(x?.nama, 40); if (!nama) return gagal(res, 422, 'Nama kolom tidak boleh kosong')
+    if (lihat.has(nama.toUpperCase())) return gagal(res, 422, `Nama kolom "${nama}" dobel`)
+    if (!TAHAP.includes(x?.tahap) || x.tahap === 'APPROVED') return gagal(res, 422, `Arti kolom "${nama}" belum dipilih`)
+    lihat.add(nama.toUpperCase()); const c = { nama, tahap: x.tahap }; baru.push(c)
+    const lama = teks(x?.lama, 40); if (lama) peta.set(lama, c)
+  }
+  if (baru.length < 2) return gagal(res, 422, 'Minimal 2 kolom')
+  if (!baru.some(c => c.tahap === 'DONE')) return gagal(res, 422, 'Harus ada minimal 1 kolom berarti Selesai (untuk Archive)')
+  const ks = await kolomStudio(studioId), lamaDaftar = ks.kolom ?? KOLOM_BAWAAN
+  const kartu = await prisma.kartuKerja.findMany({ where: { studioId, arsipPada: null }, select: { id: true, kolom: true, tahap: true, pelemparNama: true, orderId: true, freelanceId: true } })
+  const fl = ks.musik ? await freelancePerOrder(kartu.map(k => k.orderId).filter(Boolean)) : new Map()
+  const isi = new Map() // nama kolom lama → id card
+  for (const k of kartu) {
+    if (kolomUntuk(ks, k, fl) !== ks.kolom) continue // card papan Freelance studio musik tidak ikut
+    const n = kolomKartu(lamaDaftar, k); if (!isi.has(n)) isi.set(n, []); isi.get(n).push(k)
+  }
+  for (const [n, ks0] of isi) {
+    const m = peta.get(n), asal = lamaDaftar.find(c => c.nama === n)
+    if (!m) return gagal(res, 409, `Kolom "${n}" masih berisi ${ks0.length} card. Pindahkan dulu card-nya.`)
+    if (asal && m.tahap !== asal.tahap) return gagal(res, 409, `Kolom "${n}" masih berisi ${ks0.length} card, jadi artinya belum bisa diganti. Pindahkan dulu card-nya.`)
+  }
+  await prisma.studio.update({ where: { id: studioId }, data: { kolomWs: baru } })
+  const nama = await namaSaya(req)
+  for (const [n, ks0] of isi) {
+    const tujuan = peta.get(n).nama
+    const ganti = ks0.filter(k => k.kolom !== tujuan).map(k => k.id)
+    if (ganti.length) await prisma.kartuKerja.updateMany({ where: { id: { in: ganti } }, data: { kolom: tujuan } })
+    // Final di-approve tidak punya kolom sendiri: card-nya ikut selesai (masuk Archive 24 jam lagi)
+    for (const k of ks0.filter(x => x.tahap === 'APPROVED')) {
+      await prisma.kartuKerja.update({ where: { id: k.id }, data: { tahap: 'DONE', selesaiPada: new Date() } }); await sinkronOrder(k, 'DONE')
+      await catat(k.id, `Pindah ke ${tujuan} (kolom diatur ulang)`, nama, 'PINDAH', req.user.id)
+    }
+  }
+  return res.json({ success: true, data: { kolomWs: baru } })
+})
+// PUT /api/circle/ws/tampil { studioId, tampilWs: { latar, cover, akun, orang, deadline } }
+export const aturTampil = wrap(async (req, res) => {
+  const { studioId } = req.body ?? {}
+  const a = await akses(req, res, studioId); if (!a) return
+  if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa mengatur tampilan papan')
+  const tampilWs = tampilSah(req.body.tampilWs)
+  await prisma.studio.update({ where: { id: studioId }, data: { tampilWs } })
+  return res.json({ success: true, data: { tampilWs } })
 })
 
 // ── SOURCE FILE (23 Des 2026): PSD dkk maks 500 MB, diunduh lewat tautan bertanda tangan 10 menit (tanpa memuat file ke memori browser)
