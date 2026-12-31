@@ -63,11 +63,32 @@ async function hitungUlangThp(id) {
 const namaPengguna = async (req) => (await prisma.user.findUnique({ where: { id: req.user.id }, select: { nama: true } }))?.nama ?? null
 
 // ── Daftar ──────────────────────────────────────────────────────────────────────────────────────────
+// Slip berbeda dari angka terbaru (FF / rincian): gaji pokok, atau baris tunjangan tetap (nama & jumlah) tidak sama
+function bedaDariTerbaru(s, thp, rincian) {
+  const sum = jumlahRincian(rincian)
+  if (Math.abs(s.gajiPokok - Math.max(0, thp - sum)) > 0.5) return true
+  const kunci = (arr) => arr.map(x => `${x.nama}|${Math.round(x.jumlah)}`).sort().join(';')
+  return kunci(s.tunjangan.filter(t => t.rincianId)) !== kunci(rincian)
+}
 export const getGaji = wrap(async (req, res) => {
   const { studioId } = req.query
   if (!(await izinUnit(req, res, studioId))) return
   const d = new Date(Date.now() + 7 * 3600000)
   const p = periode(req.query.bulan ?? d.getUTCMonth() + 1, req.query.tahun ?? d.getUTCFullYear()); if (!p) return gagal(res, 422, 'bulan (1–12) & tahun tidak valid')
+  // 31 Des 2026 (Kepala Circle): slip DRAFT otomatis mengikuti Financial Forecasting terbaru setiap halaman Penggajian dibuka.
+  // Slip Final/Dibayar tidak diubah, hanya diberi tanda bila angkanya sudah berbeda dari FF.
+  {
+    const [bio0, drafts] = await Promise.all([thpBio(studioId), prisma.penggajian.findMany({ where: { studioId, bulan: p.bulan, tahun: p.tahun, status: 'DRAFT' }, include: { tunjangan: true } })])
+    if (drafts.length) {
+      const ro = await rincianPerOrang(studioId, drafts.map(x => x.userId))
+      const perlu = drafts.filter(x => { const thp = bio0.get(x.userId) ?? 0, r = ro.get(x.userId)?.daftar ?? []; return thp > 0 && jumlahRincian(r) <= thp && bedaDariTerbaru(x, thp, r) })
+      if (perlu.length) {
+        const [aturan, oleh] = await Promise.all([prisma.pengaturanLembur.findUnique({ where: { studioId } }), namaPengguna(req)])
+        const lemburBerbayar = hitungLembur([], aturan).adaTarif
+        for (const x of perlu) await siapkanSatu({ userId: x.userId, studioId, p, thp: bio0.get(x.userId), rincian: ro.get(x.userId).daftar, aturan, lemburBerbayar, oleh })
+      }
+    }
+  }
   const [bio, anggota, slips] = await Promise.all([
     thpBio(studioId), anggotaUnit(studioId, true),
     prisma.penggajian.findMany({ where: { studioId, bulan: p.bulan, tahun: p.tahun }, include: { tunjangan: { orderBy: { createdAt: 'asc' } }, user: { select: { id: true, nama: true, posisi: true } } } }),
@@ -80,7 +101,7 @@ export const getGaji = wrap(async (req, res) => {
     return {
       userId: a.id, nama: a.nama, posisi: a.posisi, rekening: a.noRekening ? { bank: a.namaBank ?? null, nomor: a.noRekening, atasNama: a.atasNamaRekening || a.nama } : null, thpBio: thp, rincian: rincian.map(x => ({ id: x.id, nama: x.nama, jumlah: x.jumlah })), rincianDariFf: ro.dariFf, jumlahRincian: sum, gajiPokokDasar: thp - sum, rincianMelebihi: sum > thp,
       slip: s ? { id: s.id, status: s.status, gajiPokok: s.gajiPokok, bonus: s.bonus, komisi: s.komisi, shu: s.shu, lembur: s.lembur, potongan: s.potongan, thp: s.thp, catatan: s.catatan, dilaporkanOleh: s.dilaporkanOleh, tanggalBayar: tglIso(s.tanggalBayar), tanggalBayarShu: tglIso(s.tanggalBayarShu),
-        baris: s.tunjangan.map(t => ({ id: t.id, nama: t.nama, jumlah: t.jumlah, tetap: !!t.rincianId })), perluSegarkan: s.status === 'DRAFT' && (Math.abs(s.gajiPokok - Math.max(0, thp - sum)) > 0.5) } : null,
+        baris: s.tunjangan.map(t => ({ id: t.id, nama: t.nama, jumlah: t.jumlah, tetap: !!t.rincianId })), perluSegarkan: s.status === 'DRAFT' && bedaDariTerbaru(s, thp, rincian), ffBerubah: s.status !== 'DRAFT' && thp > 0 && bedaDariTerbaru(s, thp, rincian) } : null,
     }
   })
   const adaSlip = baris.filter(b => b.slip)
@@ -93,7 +114,7 @@ export const getGaji = wrap(async (req, res) => {
   ])
   return res.json({ success: true, data: {
     periode: { bulan: p.bulan, tahun: p.tahun, label: p.label },
-    peringatan: { lemburMenunggu, lemburSusulan, tanpaThp: baris.filter(b => !b.thpBio && !b.slip).map(b => b.nama), rincianMelebihi: baris.filter(b => b.rincianMelebihi).map(b => b.nama), perluSegarkan: adaSlip.filter(b => b.slip.perluSegarkan).map(b => b.nama), belumSlip: baris.filter(b => !b.slip && b.thpBio > 0).length },
+    peringatan: { lemburMenunggu, lemburSusulan, tanpaThp: baris.filter(b => !b.thpBio && !b.slip).map(b => b.nama), rincianMelebihi: baris.filter(b => b.rincianMelebihi).map(b => b.nama), perluSegarkan: adaSlip.filter(b => b.slip.perluSegarkan).map(b => b.nama), ffBerubah: adaSlip.filter(b => b.slip.ffBerubah).map(b => b.nama), belumSlip: baris.filter(b => !b.slip && b.thpBio > 0).length },
     ringkas: { slip: adaSlip.length, draft: adaSlip.filter(b => b.slip.status === 'DRAFT').length, final: adaSlip.filter(b => b.slip.status === 'FINAL').length, dibayar: adaSlip.filter(b => b.slip.status === 'DIBAYAR').length, totalThp: adaSlip.reduce((s, b) => s + b.slip.thp, 0) },
     baris,
   } })
