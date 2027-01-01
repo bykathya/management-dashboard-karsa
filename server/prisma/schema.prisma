@@ -3163,6 +3163,8 @@ model KartuLampiran {
   jenis     String   @default("LAMPIRAN") // LAMPIRAN | MOODBOARD | REVISI | HASIL
   catatan   String?
   cover     Boolean  @default(false)
+  /// Gambar moodboard yang juga tampil di dalam Brief, dengan keterangannya (2 Jan 2027)
+  diBrief   Boolean  @default(false)
   revisiId  String?
   tahap     String?
   mime      String?
