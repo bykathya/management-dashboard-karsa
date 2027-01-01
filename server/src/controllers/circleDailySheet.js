@@ -436,7 +436,7 @@ async function hitungPerforma(studioId, bulanKunci) {
     prisma.penggajian.findMany({ where: { studioId, tahun, bulan }, select: { userId: true, status: true } }),
     prisma.lemburKehadiran.findMany({ where: { studioId, tanggalKerja: { gte: new Date(`${bulanKunci}-01T00:00:00.000Z`), lt: new Date(rentang.lt.getTime() + 7 * 3600000) } }, orderBy: { tanggalKerja: 'desc' }, select: { id: true, userId: true, tanggalKerja: true, menit: true, catatan: true, status: true, nilaiProyek: true, nilaiUsulan: true, sumber: true, ditinjauOleh: true, penggajianId: true } }),
     producer ? prisma.orderProduksi.findMany({ where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, tanggalSelesai: rentang, OR: [{ progresSheet: 'DONE' }, { progresSheet: null, status: 'SELESAI' }], NOT: { akun: { namaAkun: AKUN_OTOMATIS } } },
-      select: { nilaiKotor: true, nilaiUsd: true, kurs: true, mataUang: true, assignments: { where: { berhentiPada: null, userId: { not: null } }, select: { userId: true } } } }) : [],
+      select: { nilaiKotor: true, nilaiUsd: true, kurs: true, mataUang: true, kartuKerja: { select: { illustratorId: true, illustratorLain: true, jadwal: { select: { userId: true } } } }, assignments: { where: { berhentiPada: null, userId: { not: null } }, select: { userId: true } } } }) : [],
   ])
   const orang = new Map(); for (const r of anggota) orang.set(r.user.id, r.user)
   const M = MODEL_PRODUCER
@@ -444,7 +444,10 @@ async function hitungPerforma(studioId, bulanKunci) {
     ? { poolAdmin: setelan?.poolAdmin ?? M.poolAdmin, poolArtis: setelan?.poolArtis ?? M.poolArtis, komisiPersen: setelan?.komisiPersen ?? M.komisiPersen, kurs: setelan?.kurs ?? M.kurs, targetStudioUsd: M.targetStudioUsd, kelipatanUsd: M.kelipatanUsd, bonusKelipatan: M.bonusKelipatan }
     : { poolAdmin: setelan?.poolAdmin ?? 0, poolArtis: setelan?.poolArtis ?? 0, komisiPersen: setelan?.komisiPersen ?? 5, kurs: setelan?.kurs ?? terakhir?.kurs ?? KURS_BAWAAN }
   const studioUsd = r2(orders.filter(o => o.akun?.namaAkun !== AKUN_OTOMATIS).reduce((s, o) => s + uangMasukUsd(o), 0))
-  const prodArtis = (userId) => { let p = 0, n = 0; for (const o of ordersFinal) { const t = o.assignments.map(a => a.userId); if (!t.includes(userId)) continue; n++; p += usdOrder(o) / new Set(t).size } return { p: r2(p), n } }
+  // 2 Jan 2027 (Kepala Circle): order yang dikerjakan 2 orang dibagi rata. Tim order = talent di Daily Sheet + producer di card
+  // Workspace-nya (producer utama, producer tambahan, dan yang dijadwalkan di "Dikerjakan oleh (per hari)").
+  const timFinal = (o) => [...new Set([...o.assignments.map(a => a.userId), ...(o.kartuKerja ? [o.kartuKerja.illustratorId, ...(o.kartuKerja.illustratorLain ?? []), ...o.kartuKerja.jadwal.map(j => j.userId)] : [])].filter(u => u && orang.has(u)))]
+  const prodArtis = (userId) => { let p = 0, n = 0; for (const o of ordersFinal) { const t = timFinal(o); if (!t.includes(userId)) continue; n++; p += usdOrder(o) / t.length } return { p: r2(p), n } }
   const pendAkun = (akunId) => r2(orders.filter(o => o.akunId === akunId).reduce((s, o) => s + uangMasukUsd(o), 0))
   const pendArtis = (userId) => { let p = 0, n = 0; for (const o of orders) { const t = o.assignments.map(a => a.userId); if (!t.includes(userId)) continue; n++; p += uangMasukUsd(o) / new Set(t).size } return { p: r2(p), n } }
   const slipDari = (userId) => slip.find(x => x.userId === userId)?.status ?? null
@@ -471,6 +474,7 @@ async function hitungPerforma(studioId, bulanKunci) {
   // Artist: yang tersimpan + siapa pun yang mengerjakan order bulan ini
   const artisIds = new Map(simpanan.filter(x => x.jenis === 'ARTIS').map(x => [x.userId, x]))
   for (const o of [...orders, ...ordersFinal]) for (const a of o.assignments) if (!artisIds.has(a.userId) && orang.has(a.userId)) artisIds.set(a.userId, { userId: a.userId, targetUsd: 0, persen: 0 })
+  for (const o of ordersFinal) for (const u of timFinal(o)) if (!artisIds.has(u)) artisIds.set(u, { userId: u, targetUsd: 0, persen: 0 })
   // 2 Jan 2027 (Kepala Circle): model PRODUCER — siapa pun yang memakai KPI Producer di studio ini selalu tampil di tabel producer,
   // walau belum punya order bulan ini (mis. Art Director yang juga produksi)
   if (producer) {
