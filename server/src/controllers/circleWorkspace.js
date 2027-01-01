@@ -357,8 +357,10 @@ export const aksi = wrap(async (req, res) => {
     if (!k.arsipPada) return gagal(res, 409, 'Card ini tidak ada di Archive')
   } else if (k.arsipPada && req.body?.aksi === 'pindah') return gagal(res, 409, 'Card ada di Archive. Kembalikan dulu ke papan.')
   const lepasArsip = pulih ? { arsipPada: null } : {}
+  // 2 Jan 2027 (Kepala Circle): card yang dipindah tampil paling atas di kolom tujuannya
+  const keAtas = async () => ({ urutan: ((await prisma.kartuKerja.aggregate({ where: { studioId: k.studioId, arsipPada: null }, _min: { urutan: true } }))._min.urutan ?? 0) - 1 })
   const ubahTahap = async (tahap, tahapKerja, pesan, tambahan = {}, balas = {}) => {
-    await prisma.kartuKerja.update({ where: { id: k.id }, data: { tahap, tahapKerja, kolom: null, ...tambahan, ...lepasArsip } })
+    await prisma.kartuKerja.update({ where: { id: k.id }, data: { tahap, tahapKerja, kolom: null, ...tambahan, ...lepasArsip, ...(await keAtas()) } })
     if (pulih) await catat(k.id, 'Dikembalikan dari Archive', nama, 'PINDAH', req.user.id)
     await sinkronOrder(k, tahap); await catat(k.id, pesan, nama, JENIS_AKSI[req.body?.aksi] ?? null, req.user.id)
     const pa = req.body?.aksi === 'pindah' ? pushPindah(tahap) : PUSH_AKSI[req.body?.aksi]
@@ -434,7 +436,7 @@ export const aksi = wrap(async (req, res) => {
         const tk = c.tahap === 'TUNGGU' || c.tahap === 'REVISI' ? (k.tahapKerja ?? 'RENDER') : null
         const selesaiPada = c.tahap === 'DONE' ? (k.tahap === 'DONE' ? k.selesaiPada : new Date()) : null
         if (c.tahap === k.tahap) { // tahap sama (mis. QUEUE HENDRI → QUEUE SANDI): cukup ganti kolom
-          await prisma.kartuKerja.update({ where: { id: k.id }, data: { kolom: c.nama, ...lepasArsip } })
+          await prisma.kartuKerja.update({ where: { id: k.id }, data: { kolom: c.nama, ...lepasArsip, ...(await keAtas()) } })
           if (pulih) await catat(k.id, 'Dikembalikan dari Archive', nama, 'PINDAH', req.user.id)
           await catat(k.id, `Dipindah ke ${c.nama}`, nama, 'PINDAH', req.user.id)
           return res.json({ success: true, data: { tahap: k.tahap } })
