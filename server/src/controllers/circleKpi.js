@@ -8,6 +8,7 @@ import prisma from '../prisma.js'
 import { studioBolehDilihat, peranStudio, peranKerja } from './circle.js'
 import { atasanStudio } from '../utils/roles.js'
 import { anggotaStudio } from '../utils/penugasanDb.js'
+import { liburRentang } from '../utils/tanggalMerah.js'
 import { FREKUENSI, OTOMATIS, JENIS_CATATAN, hariIniWib, keDate, keTeks, bulanSah, tanggalSah, mingguDari, hariMinggu, awalMinggu, hitungKpi, tanggalWib } from '../utils/kpi.js'
 
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
@@ -77,6 +78,7 @@ export const centang = async (req, res) => {
     const ind = await prisma.kpiIndikator.findUnique({ where: { id: String(indikatorId ?? '') } })
     if (!ind || ind.daftarId !== m.daftarId || !ind.aktif) return gagal(res, 404, 'Indikator tidak ditemukan')
     if (ind.otomatis) return gagal(res, 422, 'Indikator ini terisi otomatis dari Daily Sheet')
+    if (ind.frekuensi !== 'MINGGUAN' && (await liburRentang(prisma, req.body.tanggal, req.body.tanggal)).size) return gagal(res, 422, 'Tanggal merah (libur) tidak diisi KPI')
     const tanggal = keDate(ind.frekuensi === 'MINGGUAN' ? awalMinggu(req.body.tanggal) : req.body.tanggal)
     const kunci = { userId_indikatorId_tanggal: { userId: req.user.id, indikatorId: ind.id, tanggal } }
     if (nilai) await prisma.kpiCentang.upsert({ where: kunci, create: { userId: req.user.id, studioId, indikatorId: ind.id, tanggal }, update: {} })
