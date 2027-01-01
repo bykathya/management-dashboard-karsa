@@ -471,6 +471,12 @@ async function hitungPerforma(studioId, bulanKunci) {
   // Artist: yang tersimpan + siapa pun yang mengerjakan order bulan ini
   const artisIds = new Map(simpanan.filter(x => x.jenis === 'ARTIS').map(x => [x.userId, x]))
   for (const o of [...orders, ...ordersFinal]) for (const a of o.assignments) if (!artisIds.has(a.userId) && orang.has(a.userId)) artisIds.set(a.userId, { userId: a.userId, targetUsd: 0, persen: 0 })
+  // 2 Jan 2027 (Kepala Circle): model PRODUCER — siapa pun yang memakai KPI Producer di studio ini selalu tampil di tabel producer,
+  // walau belum punya order bulan ini (mis. Art Director yang juga produksi)
+  if (producer) {
+    const kpiP = await prisma.kpiAnggota.findMany({ where: { studioId, daftar: { nama: { contains: 'producer', mode: 'insensitive' } } }, select: { userId: true } })
+    for (const x of kpiP) if (!artisIds.has(x.userId) && orang.has(x.userId)) artisIds.set(x.userId, { userId: x.userId, targetUsd: 0, persen: 0 })
+  }
   const artisRows = [...artisIds.values()].filter(x => orang.has(x.userId)), persenArtis = persenDariTarget(artisRows)
   const artis = artisRows.map(x => ({ ...x, persen: persenArtis(x) })).map(x => {
     if (producer) {
