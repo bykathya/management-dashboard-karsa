@@ -1,0 +1,1 @@
+ALTER TABLE "KartuLampiran" ADD COLUMN "diBrief" BOOLEAN NOT NULL DEFAULT false;
