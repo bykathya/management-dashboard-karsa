@@ -645,7 +645,7 @@ export const unggah = wrap(async (req, res) => {
   const urutanAwal = await prisma.kartuLampiran.count({ where: { kartuId: k.id, jenis } })
   const dibuat = []
   for (const [i, f] of files.entries()) {
-    dibuat.push(await prisma.kartuLampiran.create({ data: { kartuId: k.id, nama: String(f.originalname ?? 'gambar').slice(0, 200), berkas: f.filename, mime: f.mimetype, ukuran: f.size, jenis, tahap, revisiId, catatan: teks(req.body?.catatan, 300), diBrief: jenis === 'MOODBOARD' && req.body?.diBrief === '1', urutan: urutanAwal + i, olehId: req.user.id, olehNama: nama } }))
+    dibuat.push(await prisma.kartuLampiran.create({ data: { kartuId: k.id, nama: String(f.originalname ?? 'gambar').slice(0, 200), berkas: f.filename, mime: f.mimetype, ukuran: f.size, jenis, tahap, revisiId, catatan: teks(req.body?.catatan, 300), diBrief: req.body?.diBrief === '1' && (jenis === 'MOODBOARD' || (jenis === 'LAMPIRAN' && adalahAudio(f.mimetype))), urutan: urutanAwal + i, olehId: req.user.id, olehNama: nama } }))
   }
   // Gambar terbaru dari illustrator otomatis jadi cover (audio tidak)
   const gambarBaru = dibuat.filter(x => !adalahAudio(x.mime))
@@ -677,7 +677,7 @@ export const ubahGambar = wrap(async (req, res) => {
   if (!a.kelola) return gagal(res, 403, 'Hanya admin dan koordinator yang bisa mengubah gambar')
   const d = {}
   if (req.body?.catatan !== undefined) d.catatan = teks(req.body.catatan, 300)
-  if (typeof req.body?.diBrief === 'boolean') { if (l.jenis !== 'MOODBOARD') return gagal(res, 422, 'Hanya gambar moodboard yang bisa tampil di brief'); d.diBrief = req.body.diBrief }
+  if (typeof req.body?.diBrief === 'boolean') { if (!(l.jenis === 'MOODBOARD' || (l.jenis === 'LAMPIRAN' && adalahAudio(l.mime)))) return gagal(res, 422, 'Hanya gambar moodboard atau audio yang bisa tampil di brief'); d.diBrief = req.body.diBrief }
   if (req.body?.urutan !== undefined && Number.isInteger(req.body.urutan)) d.urutan = Math.max(0, Math.min(999, req.body.urutan))
   if (req.body?.cover === true) {
     if (!l.berkas) return gagal(res, 422, 'Hanya gambar yang diunggah di web yang bisa jadi cover')
