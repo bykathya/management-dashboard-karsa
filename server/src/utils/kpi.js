@@ -1,3 +1,4 @@
+import { liburRentang } from './tanggalMerah.js'
 // KPI ADMIN (Karsa Circle, 9 Des 2026): satu rumus skor KPI untuk web kerja (KPI saya, Rekap) dan Weekly Report.
 // Minggu mengikuti Daily Sheet: W1 = tgl 1–7, W2 = 8–14, W3 = 15–21, W4 = 22–akhir bulan. Tanggal berupa teks 'YYYY-MM-DD' (WIB).
 // Indikator otomatis dibaca dari order Daily Sheet (uang masuk, sama dengan Progres Omset) pada akun jualan yang dipegang orang itu
@@ -49,7 +50,8 @@ export async function hitungKpi(prisma, { studioId, userId, daftar, bulan, mingg
   const hari = hariMinggu(bulan, minggu)
   const awal = hari[0], akhir = hari[hari.length - 1]
   // hari yang sudah lewat atau hari ini, dan sejak orang itu punya KPI (`sejak`, 'YYYY-MM-DD'): hari sebelum KPI dipasang tidak dihitung
-  const dihitung = (h) => h <= kini && (!sejak || h >= sejak)
+  const libur = await liburRentang(prisma, awal, akhir) // tanggal merah: tanpa kotak centang, tidak dihitung
+  const dihitung = (h) => h <= kini && (!sejak || h >= sejak) && !libur.has(h)
   const berjalan = hari.filter(dihitung)
   const mulai = berjalan.length > 0
   const harian = daftar.indikator.filter((i) => i.frekuensi === 'HARIAN')
@@ -100,7 +102,7 @@ export async function hitungKpi(prisma, { studioId, userId, daftar, bulan, mingg
   const hN = Object.values(perHari).reduce((a, b) => a + b.n, 0), hMaks = harian.length * berjalan.length
   const mN = barisMingguan.filter((b) => b.nilai).length, mMaks = mulai ? mingguan.length : 0
   const persen = hMaks + mMaks ? Math.round(((hN + mN) / (hMaks + mMaks)) * 100) : null
-  return { hari, awal, mulai, harian: barisHarian, mingguan: barisMingguan, perHari, skor: { harian: hN, harianMaks: hMaks, mingguan: mN, mingguanMaks: mMaks, persen } }
+  return { hari, awal, mulai, libur: Object.fromEntries(libur), harian: barisHarian, mingguan: barisMingguan, perHari, skor: { harian: hN, harianMaks: hMaks, mingguan: mN, mingguanMaks: mMaks, persen } }
 }
 
 export const statusPersen = (p) => (p == null ? null : p >= 80 ? 'BAGUS' : p >= 60 ? 'CUKUP' : 'KURANG')
