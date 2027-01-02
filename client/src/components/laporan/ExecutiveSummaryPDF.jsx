@@ -20,24 +20,29 @@ import { EKOSISTEM, EKOSISTEM_NAMA_PANJANG } from '../../config/ekosistem'
 daftarkanFontPdf()
 
 const ISI_W = W - 88
+const NAMA_BULAN_SINGKAT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const ISI_H = 540 - 64 - 48
 
 // ── Progres & Kondisi ────────────────────────────────────────────────────
 function HalamanProgres({ d, bersama }) {
   const t = d.total
-  const atasW = (ISI_W - 2 * 20) / 3
+  // 2 Jan 2027: + Dana Pengembangan & Dana PE → 4 kartu per baris
+  const kolW = (ISI_W - 3 * 16) / 4
+  const dpDari = t.danaPEDari ? ` · data ${NAMA_BULAN_SINGKAT[t.danaPEDari.bulan - 1]} ${t.danaPEDari.tahun}` : ''
   return (
     <HalamanIsi bagian="Executive Summary" {...bersama}>
       <JudulHalaman judul="Progres dan Kondisi" sorot={d.bulanPendek} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <KartuAngka e="🏦" label="Total Kas Usaha" nilai={rp(t.kas)} sub="Saldo rekening semua studio" lebar={atasW} tinggi={140} besar={22} />
-        <KartuAngka e="💰" label="Total Ekuitas Usaha" nilai={rp(t.ekuitas)} sub="Kas + dana ditahan" lebar={atasW} tinggi={140} besar={22} sorot />
-        <KartuAngka e="🧾" label="Total CPM" nilai={rp(t.cpm)} sub="Biaya bulanan semua studio" lebar={atasW} tinggi={140} besar={22} />
+        <KartuAngka e="🏦" label="Total Kas Usaha" nilai={rp(t.kas)} sub="Saldo rekening semua studio" lebar={kolW} tinggi={140} besar={22} />
+        <KartuAngka e="💰" label="Total Ekuitas Usaha" nilai={rp(t.ekuitas)} sub="Kas + dana ditahan" lebar={kolW} tinggi={140} besar={22} sorot />
+        <KartuAngka e="🌱" label="Dana Pengembangan" nilai={rp(t.danaPengembangan)} sub="Nilai terkini seluruh unit dana" lebar={kolW} tinggi={140} besar={22} />
+        <KartuAngka e="💼" label="Dana PE" nilai={rp(t.danaPE)} sub={`Dana Private Equity${dpDari}`} lebar={kolW} tinggi={140} besar={22} />
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 24 }}>
-        <KartuAngka ke={0} e="🎨" label="Total Studio" nilai={`${t.studio} Studio`} sub={d.namaStudio} lebar={atasW} tinggi={124} besar={28} />
-        <KartuAngka ke={1} e="👥" label="Total Tim Member" nilai={`${t.anggota} Anggota`} sub={`Koordinator, Secondline, Admin & Talent${t.magang ? ` · +${t.magang} magang` : ''}`} lebar={atasW} tinggi={124} besar={28} />
-        <KartuAngka ke={2} e="📈" label={`Omset ${d.bulanNama}`} nilai={usd(t.omsetUsd)} sub={rp(t.omsetIdr)} lebar={atasW} tinggi={124} besar={26} />
+        <KartuAngka ke={0} e="🧾" label="Total CPM" nilai={rp(t.cpm)} sub="Biaya bulanan semua studio" lebar={kolW} tinggi={124} besar={22} />
+        <KartuAngka ke={1} e="🎨" label="Total Studio" nilai={`${t.studio} Studio`} sub={d.namaStudio} lebar={kolW} tinggi={124} besar={26} />
+        <KartuAngka ke={2} e="👥" label="Total Tim Member" nilai={`${t.anggota} Anggota`} sub={`Koordinator, Secondline, Admin & Talent${t.magang ? ` · +${t.magang} magang` : ''}`} lebar={kolW} tinggi={124} besar={26} />
+        <KartuAngka ke={3} e="📈" label={`Omset ${d.bulanNama}`} nilai={usd(t.omsetUsd)} sub={rp(t.omsetIdr)} lebar={kolW} tinggi={124} besar={24} />
       </View>
     </HalamanIsi>
   )

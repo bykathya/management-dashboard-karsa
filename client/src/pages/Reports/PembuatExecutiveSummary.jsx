@@ -159,6 +159,16 @@ export default function PembuatExecutiveSummary() {
       .catch(() => { if (!batal) setTokohServer([]) })
     return () => { batal = true }
   }, [o])
+  // Dana PE & Dana Pengembangan (ekosistem) untuk halaman Progres dan Kondisi — server mengirim null di luar wilayah.
+  const [dana, setDana] = useState(null)
+  useEffect(() => {
+    let batal = false
+    setDana(null)
+    api.get('/api/reports/executive-summary/dana', { params: { bulan: `${tahun}-${String(bulan).padStart(2, '0')}` } })
+      .then(res => { if (!batal) setDana(res.data.data) })
+      .catch(() => { if (!batal) setDana({ danaPE: null, danaPengembangan: null }) })
+    return () => { batal = true }
+  }, [bulan, tahun])
   const fotoServer = useMemo(() => new Map((tokohServer ?? []).map(t => [t.userId, t.foto])), [tokohServer])
   // Daftar tokoh: yang tersimpan, atau bawaan dari server (Mentor + Pilar Pendamping tercentang, Koordinator tidak).
   const daftarTokoh = useMemo(() => tokoh ?? (tokohServer ?? []).map(t => ({ kunci: t.userId, userId: t.userId, nama: t.nama, peran: t.peran, aktif: t.peran !== 'Koordinator', fotoManual: null })), [tokoh, tokohServer])
@@ -181,12 +191,13 @@ export default function PembuatExecutiveSummary() {
     return {
       circle: o.nama, slotWarna: o.slotWarna, logoUrl: studio.find(x => x.logoCircle)?.logoCircle ?? null,
       labelBulan, bulanNama: NAMA_BULAN[bulan - 1], bulanPendek: `${SINGKAT[bulan - 1]} ${tahun}`, namaStudio: studio.map(x => x.nama).join(' · '),
-      total: { kas: jml('kas'), ekuitas: jml('ekuitas'), cpm: jml('cpm'), studio: studio.length, anggota: orang.size, magang: magang.size, omsetUsd: Math.round(jml('omsetUsd') * 100) / 100, omsetIdr: jml('omsetIdr') },
+      total: { kas: jml('kas'), ekuitas: jml('ekuitas'), cpm: jml('cpm'), studio: studio.length, anggota: orang.size, magang: magang.size, omsetUsd: Math.round(jml('omsetUsd') * 100) / 100, omsetIdr: jml('omsetIdr'),
+        danaPE: dana?.danaPE ?? null, danaPengembangan: dana?.danaPengembangan ?? null, danaPEDari: dana?.danaPEDari ?? null },
       studio,
     }
-  }, [o, JSON.stringify(studio), perStudio, bulan, tahun]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [o, JSON.stringify(studio), perStudio, bulan, tahun, dana]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const kunci = JSON.stringify({ k: kunciOrg, bulan, tahun, rinciGaji, s: studio.map(x => [x.id, x.omsetUsd, x.pengeluaran, x.ff.length]), t: tokohPdf.map(t => [t.nama, t.label, t.fotoUrl?.length ?? 0]), h: halaman, p: pesan, v: { ...tampilan, foto: tampilan.foto?.length ?? 0 } })
+  const kunci = JSON.stringify({ d: dana, k: kunciOrg, bulan, tahun, rinciGaji, s: studio.map(x => [x.id, x.omsetUsd, x.pengeluaran, x.ff.length]), t: tokohPdf.map(t => [t.nama, t.label, t.fotoUrl?.length ?? 0]), h: halaman, p: pesan, v: { ...tampilan, foto: tampilan.foto?.length ?? 0 } })
   const susun = async () => {
     const [{ pdf }, { default: ExecutiveSummaryPDF }] = await Promise.all([import('@react-pdf/renderer'), import('../../components/laporan/ExecutiveSummaryPDF')])
     const foto = gaya === GAYA_FOTO ? tampilan.foto : null

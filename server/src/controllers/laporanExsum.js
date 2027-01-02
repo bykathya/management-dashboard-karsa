@@ -148,3 +148,37 @@ export const getTokohExsum = async (req, res) => {
     return gagal(res, 500, 'Gagal memuat Leader & Key Person')
   }
 }
+
+// Dana PE & Dana Pengembangan untuk halaman "Progres dan Kondisi" (2 Jan 2027). Rumus SAMA dengan Executive Summary
+// ekosistem (laporanProgres.js): Dana PE = Data Ekosistem bulan itu (belum diisi → data terakhir sebelumnya);
+// Dana Pengembangan = ekuitas laporan terakhir tiap unit dana (s.d. akhir bulan) × kurs pool. Dana ekosistem → hanya
+// wilayah keuangan seluruh ekosistem; peran lain menerima null (tampil "—").
+export const getDanaExsum = async (req, res) => {
+  try {
+    const bulan = String(req.query.bulan ?? '')
+    if (!bulanSah(bulan)) return gagal(res, 422, 'Bulan tidak sah')
+    const lingkup = await lingkupKeuangan(req.userRoles ?? [])
+    if (!lingkup.semua) return res.json({ success: true, data: { danaPE: null, danaPengembangan: null, danaPEDari: null, terbatas: true } })
+    const [t, b] = bulan.split('-').map(Number)
+    const akhirBulan = new Date(rentang(bulan).lt.getTime() - 1)
+    const [dataBulan, dpUnits, dpPool] = await Promise.all([
+      prisma.monthlyEcosystemData.findFirst({
+        where: { OR: [{ tahun: { lt: t } }, { tahun: t, bulan: { lte: b } }] },
+        orderBy: [{ tahun: 'desc' }, { bulan: 'desc' }], select: { danaPE: true, bulan: true, tahun: true },
+      }),
+      prisma.danaPengembanganUnit.findMany({
+        select: { modalAwalUsd: true, laporan: { where: { periodeAwal: { lte: akhirBulan } }, orderBy: { periodeAwal: 'desc' }, take: 1, select: { equityUsd: true } } },
+      }),
+      prisma.danaPengembanganPool.findFirst({ select: { kurs: true } }),
+    ])
+    const dpUsd = dpUnits.reduce((a, u) => a + (u.laporan[0]?.equityUsd ?? u.modalAwalUsd), 0)
+    return res.json({ success: true, data: {
+      danaPE: Math.round(dataBulan?.danaPE ?? 0),
+      danaPengembangan: Math.round(dpUsd * (dpPool?.kurs ?? 17000)),
+      danaPEDari: dataBulan && !(dataBulan.bulan === b && dataBulan.tahun === t) ? { bulan: dataBulan.bulan, tahun: dataBulan.tahun } : null,
+    } })
+  } catch (err) {
+    console.error('getDanaExsum:', err)
+    return gagal(res, 500, 'Gagal memuat dana')
+  }
+}

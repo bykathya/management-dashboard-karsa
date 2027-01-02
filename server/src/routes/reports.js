@@ -3,7 +3,7 @@ import { getLingkupLaporan, getLaporanProgres } from '../controllers/laporanProg
 import { daftarFotoSampul, ambilFotoSampul, simpanFotoSampul, hapusFotoSampul } from '../controllers/fotoSampul.js'
 import { bacaLogo, simpanLogo, hapusLogo } from '../controllers/logoLaporan.js'
 import { getUnitMingguan, getLaporanMingguan } from '../controllers/laporanMingguan.js'
-import { getExecutiveSummary, getTokohExsum } from '../controllers/laporanExsum.js'
+import { getExecutiveSummary, getTokohExsum, getDanaExsum } from '../controllers/laporanExsum.js'
 import { authenticate }   from '../middleware/auth.js'
 import { checkMinRole, checkRole } from '../middleware/checkRole.js'
 
@@ -20,6 +20,7 @@ router.get('/mingguan',      authenticate, checkMinRole('KADER'), getLaporanMing
 // Executive Summary bulanan (Karsa Circle, tahap 7): Koordinator ke atas; studio disaring wilayah keuangan di controller
 router.get('/executive-summary', authenticate, checkRole(['ADVISOR', 'KEPALA_EKOSISTEM', 'KEPALA_CIRCLE', 'KEPALA_RUMAH_USAHA', 'KOORDINATOR', 'PENDAMPING']), getExecutiveSummary)
 router.get('/executive-summary/tokoh', authenticate, checkRole(['ADVISOR', 'KEPALA_EKOSISTEM', 'KEPALA_CIRCLE', 'KEPALA_RUMAH_USAHA', 'KOORDINATOR', 'PENDAMPING']), getTokohExsum)
+router.get('/executive-summary/dana', authenticate, checkRole(['ADVISOR', 'KEPALA_EKOSISTEM', 'KEPALA_CIRCLE', 'KEPALA_RUMAH_USAHA', 'KOORDINATOR', 'PENDAMPING']), getDanaExsum)
 
 // Galeri foto sampul & logo untuk laporan — baca KADER+, tulis = pengurus sasarannya (controller).
 router.get('/foto-sampul',         authenticate, checkMinRole('KADER'), daftarFotoSampul)
