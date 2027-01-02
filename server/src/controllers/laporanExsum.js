@@ -169,9 +169,11 @@ export const getDanaExsum = async (req, res) => {
       prisma.danaPengembanganUnit.findMany({
         select: { modalAwalUsd: true, laporan: { where: { periodeAwal: { lte: akhirBulan } }, orderBy: { periodeAwal: 'desc' }, take: 1, select: { equityUsd: true } } },
       }),
-      prisma.danaPengembanganPool.findFirst({ select: { kurs: true } }),
+      prisma.danaPengembanganPool.findFirst({ select: { kurs: true, totalPoolUsd: true } }),
     ])
+    // 2 Jan 2027: seluruh dana = nilai terkini semua unit + sisa Dana Awal yang belum dialokasikan ke unit
     const dpUsd = dpUnits.reduce((a, u) => a + (u.laporan[0]?.equityUsd ?? u.modalAwalUsd), 0)
+      + Math.max(0, (dpPool?.totalPoolUsd ?? 0) - dpUnits.reduce((a, u) => a + u.modalAwalUsd, 0))
     return res.json({ success: true, data: {
       danaPE: Math.round(dataBulan?.danaPE ?? 0),
       danaPengembangan: Math.round(dpUsd * (dpPool?.kurs ?? 17000)),
