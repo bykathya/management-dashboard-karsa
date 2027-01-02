@@ -4,6 +4,7 @@ import { STUDIO_DIHITUNG, LAPORAN_DIHITUNG, USER_BUKAN_KOLABORASI_SAJA } from '.
 import { getStartOfWeekWIB, getMonthAttributionRange, isReportInMonth } from '../utils/week.js'
 import { ECOSYSTEM_NAME } from '../config/ecosystem.js'
 import { getKasMapForStudios } from '../utils/kas.js'
+import { omsetKerjaBulan, jumlahOmset } from '../utils/dailySheet.js'
 
 
 function getClient() {
@@ -46,10 +47,9 @@ async function gatherEcosystemData() {
     if (r.kendala)      weekMap[r.studioId].kendala.push(r.kendala)
   }
 
-  const monthMap = {}
-  for (const r of monthReports.filter(r => isReportInMonth(r, bulanIni, tahunIni))) {
-    monthMap[r.studioId] = (monthMap[r.studioId] ?? 0) + r.totalUsd
-  }
+  // Omset bulan = total earning web kerja (sudah dibayar + belum), 2 Jan 2027
+  const kerja = await omsetKerjaBulan(prisma, { bulan: bulanIni, tahun: tahunIni, studioIds: studios.map(s => s.id) })
+  const monthMap = Object.fromEntries([...kerja].map(([id, e]) => [id, e.usd]))
 
   const circleMap = Object.fromEntries(circles.map(c => [c.id, c]))
   // Kas sekarang live dari SUM(saldo) Rekening Bank (Bio Studio) -- diputuskan 31 Juli 2026.
@@ -75,7 +75,7 @@ async function gatherEcosystemData() {
     totalStudio:      studios.length,
     sudahLapor:       new Set(weekReports.map(r => r.studioId)).size,
     totalOmsetMinggu: weekReports.reduce((a, r) => a + r.totalUsd, 0),
-    totalOmsetBulan:  monthReports.reduce((a, r) => a + r.totalUsd, 0),
+    totalOmsetBulan:  jumlahOmset(kerja).usd,
     studios:          studioData,
   }
 }

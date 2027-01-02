@@ -12,6 +12,7 @@ import { totalPengeluaranPeriode } from './utils/pengeluaran.js'
 import { STUDIO_DIHITUNG, LAPORAN_DIHITUNG, USER_BUKAN_KOLABORASI_SAJA } from './utils/kolaborasi.js'
 import { normalisasiKode, kodeValid, hashKode } from './utils/telegramKode.js'
 import { laporLewatAnak } from './utils/korporasi.js'
+import { omsetKerjaBulan, jumlahOmset } from './utils/dailySheet.js'
 
 const DASH   = process.env.DASHBOARD_URL || process.env.CLIENT_URL || 'http://localhost:5173'
 
@@ -538,14 +539,9 @@ bot.command('kas', async (ctx) => {
   // findMany + filter (bukan aggregate langsung) -- getStartOfMonth() cuma batas fetch AMAN
   // (over-inclusive), butuh baris mentah buat difilter presisi lewat isReportInMonth().
   const now = new Date()
-  const laporanBulan = await prisma.weeklyReport.findMany({
-    where: { studioId: { in: ids }, periodeAwal: { gte: getStartOfMonth() } },
-    select: { studioId: true, totalUsd: true, periodeAwal: true, periodeAkhir: true },
-  })
-  const omset = {}
-  for (const r of laporanBulan.filter(r => isReportInMonth(r, now.getMonth() + 1, now.getFullYear()))) {
-    omset[r.studioId] = (omset[r.studioId] ?? 0) + r.totalUsd
-  }
+  // 2 Jan 2027: omset bulan ini = total earning web kerja (sudah dibayar + belum), sama dengan web
+  const bw = new Date(now.getTime() + 7 * 3600000)
+  const omset = Object.fromEntries([...(await omsetKerjaBulan(prisma, { bulan: bw.getUTCMonth() + 1, tahun: bw.getUTCFullYear(), studioIds: ids }))].map(([id, e]) => [id, e.usd]))
 
   const baris = studios.slice(0, 40).map(st =>
     `• *${labelStudio(st)}*\n   ${fmtRp(kasMap[st.id] ?? 0)} · ${fmtUSD(omset[st.id] ?? 0)} bulan ini`
@@ -590,9 +586,9 @@ bot.command('rekap', async (ctx) => {
     }),
   ])
   const now = new Date()
-  const omsetBulanUsd = omsetBulanReports
-    .filter(r => isReportInMonth(r, now.getMonth() + 1, now.getFullYear()))
-    .reduce((a, r) => a + r.totalUsd, 0)
+  const bw = new Date(now.getTime() + 7 * 3600000)
+  const kerja = await omsetKerjaBulan(prisma, { bulan: bw.getUTCMonth() + 1, tahun: bw.getUTCFullYear(), studioWhere: STUDIO_DIHITUNG })
+  const omsetBulanUsd = jumlahOmset(kerja, lingkup.semua ? null : [...kerja.keys()].filter(id => lingkup.boleh(id))).usd
 
   await ctx.reply(
     `📊 *Rekap Ekosistem ${ECOSYSTEM_NAME}*\n\n` +

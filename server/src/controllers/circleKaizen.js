@@ -5,6 +5,7 @@ import { LAPORAN_DIHITUNG } from '../utils/kolaborasi.js'
 import { getMonthAttributionRange, isReportInMonth } from '../utils/week.js'
 import { getCpmMapForStudios } from '../utils/cpm.js'
 import { targetUnitRows } from '../utils/targetDb.js'
+import { omsetKerjaBulan } from '../utils/dailySheet.js'
 import { ROLE_DINILAI } from '../utils/penilaianKader.js'
 import { peranKerja, studioBolehDilihat, pengelolaAtauPemilikBaca, permintaanBaca, pemilikDiManaPun } from './circle.js'
 import { jenisNormal } from '../utils/alur.js'
@@ -50,13 +51,10 @@ const muatOrders = async (ids, extra = {}) => {
 }
 const awalAkhirBulan = (ym) => { const [a] = [new Date(ym + '-01T00:00:00Z')]; const b = new Date(a); b.setUTCMonth(b.getUTCMonth() + 1); return [new Date(a.getTime() - 7 * 3600000), new Date(b.getTime() - 7 * 3600000 - 1)] }
 
-// Omset (USD & Rp) per unit dari laporan omset Ekosistem, diatribusikan ke bulan lewat aturan Ekosistem (isReportInMonth)
+// Omset (USD & Rp) per unit per bulan
 async function omsetBulan(ids, bulan, tahun) {
-  if (!ids.length) return new Map()
-  const { rangeStart, rangeEnd } = getMonthAttributionRange(bulan, tahun)
-  const lap = (await prisma.weeklyReport.findMany({ where: { studioId: { in: ids }, periodeAwal: { gte: rangeStart, lte: rangeEnd }, ...LAPORAN_DIHITUNG }, select: { studioId: true, totalUsd: true, kurs: true, periodeAwal: true, periodeAkhir: true } })).filter(r => isReportInMonth(r, bulan, tahun))
-  const m = new Map(); for (const r of lap) { const e = m.get(r.studioId) ?? { usd: 0, idr: 0 }; e.usd += r.totalUsd; e.idr += r.totalUsd * r.kurs; m.set(r.studioId, e) }
-  return m
+  // 2 Jan 2027: omset bulanan = total earning web kerja (sudah dibayar + belum), sama dengan Daily Sheet
+  return omsetKerjaBulan(prisma, { bulan, tahun, studioIds: ids })
 }
 
 export const getEksekutif = wrap(async (req, res) => {

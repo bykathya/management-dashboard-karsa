@@ -44,3 +44,32 @@ export async function omsetBulananPerStudio(prisma, studioIds, kurs = KURS_BAWAA
   return hasil
 }
 export const kunciOmset = (studioId, bulan, tahun) => `${studioId}|${tahun}-${bulan}`
+
+// OMSET BULANAN WEB PUSAT = TOTAL EARNING WEB KERJA (2 Jan 2027, Kepala Circle): semua order bulan itu (tanggal masuk WIB),
+// sudah dibayar maupun belum, + tip — rumus earnUsd yang sama dengan Daily Sheet. Dipakai Dashboard, Rekap Bulanan,
+// Financial Forecasting, Health, AI, Eksekutif, dan Laporan Mingguan. Rupiah = USD × kurs ekosistem (Pengaturan Kurs).
+// studioWhere: filter relasi Studio (mis. STUDIO_DIHITUNG); studioIds: batasi ke unit tertentu. Hasil: Map studioId → { usd, idr, jumlah }.
+export async function omsetKerjaBulan(prisma, { bulan, tahun, studioIds = null, studioWhere = null }) {
+  if (studioIds && !studioIds.length) return new Map()
+  const { ORDER_KLIEN } = await import('./produksi.js')
+  const kurs = KURS_BAWAAN
+  const order = await prisma.orderProduksi.findMany({
+    where: { ...ORDER_KLIEN, status: { not: 'BATAL' }, tanggalMasuk: rentangBulanWib(bulan, tahun),
+      ...(studioIds ? { studioId: { in: studioIds } } : {}), ...(studioWhere ? { studio: studioWhere } : {}) },
+    select: { studioId: true, nilaiKotor: true, nilaiUsd: true, kurs: true, statusBayar: true, tipUsd: true, akun: { select: { earnLunas: true, feePersen: true } } },
+  })
+  const hasil = new Map()
+  for (const o of order) {
+    const e = hasil.get(o.studioId) ?? { usd: 0, idr: 0, jumlah: 0 }
+    e.usd += earnUsd(o, kurs); e.jumlah += 1
+    hasil.set(o.studioId, e)
+  }
+  for (const e of hasil.values()) { e.usd = r2(e.usd); e.idr = Math.round(e.usd * kurs) }
+  return hasil
+}
+/** Jumlah USD/IDR dari Map omsetKerjaBulan untuk daftar studio (atau semua bila ids null). */
+export function jumlahOmset(peta, ids = null) {
+  let usd = 0, idr = 0
+  for (const [id, e] of peta) if (!ids || ids.includes(id)) { usd += e.usd; idr += e.idr }
+  return { usd: r2(usd), idr: Math.round(idr) }
+}
