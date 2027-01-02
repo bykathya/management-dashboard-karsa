@@ -223,7 +223,8 @@ export const getLaporanMingguan = async (req, res) => {
     // Di Karsa tidak ada yang mengisi Laporan Omset: bila bulan ini tanpa Laporan Omset, omset = uang masuk order Daily Sheet
     // (lunas = nilai order, belum lunas = DP, + tip), sama dengan Weekly Report web. Minggu mengikuti Daily Sheet:
     // W1 = tgl 1–7, W2 = 8–14, W3 = 15–21, W4 = 22–akhir bulan. Riwayat 6 bulan ikut (bulan tanpa laporan).
-    const pakaiSheet = laporanBulan.length === 0
+    // 2 Jan 2027 (Kepala Circle): omset bulanan SELALU = total earning web kerja (sudah dibayar + belum), juga bila ada Laporan Omset.
+    const pakaiSheet = true
     let mingguLaporan = periode.map(p => ({ nomor: p.nomor, periodeAwal: p.periodeAwal.toISOString(), periodeAkhir: p.periodeAkhir.toISOString(), label: p.label }))
     if (pakaiSheet) {
       const kursSheet = Number(laporanRows.at(-1)?.kurs) > 0 ? Number(laporanRows.at(-1).kurs) : KURS_BAWAAN
@@ -259,7 +260,6 @@ export const getLaporanMingguan = async (req, res) => {
         perMinggu: mingguSheet.map(sen),
         totalUsd: omsetBulan.usd, totalIdr: omsetBulan.idr, jumlahLaporan: 0, sumber: 'daily-sheet', jumlahOrder: orderBulan.length,
         riwayat: omset.riwayat.map(m => {
-          if (m.laporan > 0) return m
           const usdM = r2(orderRiwayat.filter(o => masukBulan(o, m.bulan, m.tahun)).reduce((a, o) => a + earnUsd(o, kursSheet), 0))
           return { ...m, usd: usdM, idr: bulat(usdM * kursSheet) }
         }),

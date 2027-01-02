@@ -8,6 +8,8 @@ import { getKasMapForStudios, getStudioKas } from '../utils/kas.js'
 import { totalPengeluaranPeriode } from '../utils/pengeluaran.js'
 import { laporLewatAnak } from '../utils/korporasi.js'
 import { lingkupKeuangan, filterStudioId, samarkan, FIELD_UANG_LAPORAN } from '../utils/lingkup.js'
+import { omsetKerjaBulan } from '../utils/dailySheet.js'
+import { KURS_BAWAAN } from '../utils/uang.js'
 
 
 export const getAll = async (req, res) => {
@@ -72,14 +74,8 @@ export const getStatusThisWeek = async (req, res) => {
     // monthStart/monthEnd yang sekarang cuma batas AMAN (over-inclusive), butuh baris mentah
     // (periodeAwal/periodeAkhir) buat difilter presisi lewat isReportInMonth() dulu sebelum
     // dijumlah, gak bisa lagi diserahkan ke SQL langsung.
-    const monthReports = await prisma.weeklyReport.findMany({
-      select: { studioId: true, totalUsd: true, periodeAwal: true, periodeAkhir: true },
-      where: { periodeAwal: { gte: monthStart, lte: monthEnd } },
-    })
-    const monthTotalMap = {}
-    for (const r of monthReports.filter(r => isReportInMonth(r, attribusiBulan, attribusiTahun))) {
-      monthTotalMap[r.studioId] = (monthTotalMap[r.studioId] ?? 0) + r.totalUsd
-    }
+    // 2 Jan 2027: omset sebulan = total earning web kerja (sudah dibayar + belum), sama dengan Daily Sheet
+    const monthTotalMap = Object.fromEntries([...(await omsetKerjaBulan(prisma, { bulan: attribusiBulan, tahun: attribusiTahun }))].map(([id, e]) => [id, e.usd]))
 
     const studios = await prisma.studio.findMany({
       where: { statusAktif: true },
@@ -361,9 +357,12 @@ export const getMonthlyReport = async (req, res) => {
       reportsByStudio[r.studioId].push(r)
     }
 
+    // 2 Jan 2027 (Kepala Circle): OMSET BULANAN = total earning web kerja (Daily Sheet): semua order bulan itu, sudah dibayar
+    // maupun belum, + tip. Laporan Omset mingguan tetap ditampilkan per minggu dan untuk status lapor.
+    const kerja = await omsetKerjaBulan(prisma, { bulan, tahun, studioIds: studios.map(s => s.id) })
     const studioSummaries = studios.map(s => {
       const reps = reportsByStudio[s.id] ?? []
-      const totalUsd       = reps.reduce((a, r) => a + r.totalUsd, 0)
+      const totalUsd       = kerja.get(s.id)?.usd ?? 0
       const totalPengeluaran = reps.reduce((a, r) => a + r.pengeluaran, 0)
       // Kas sekarang live dari SUM(saldo) Rekening Bank (Bio Studio) -- bukan lagi kasSekarang
       // laporan mingguan terakhir (manual, bisa basi). Diputuskan 31 Juli 2026, lihat utils/kas.js.
@@ -371,8 +370,8 @@ export const getMonthlyReport = async (req, res) => {
       // Rupiah = tiap laporan x kursnya sendiri, lalu dijumlah (bukan total USD x rata-rata kurs, yang meleset
       // kalau kurs berbeda antarlaporan). avgKurs = kurs efektif (totalIdr/totalUsd) agar pemakai lama
       // `totalUsd * avgKurs` ikut tepat.
-      const totalIdr       = reps.reduce((a, r) => a + r.totalUsd * r.kurs, 0)
-      const avgKurs        = totalUsd > 0 ? totalIdr / totalUsd : (reps.length > 0 ? reps.reduce((a, r) => a + r.kurs, 0) / reps.length : 17000)
+      const totalIdr       = kerja.get(s.id)?.idr ?? 0
+      const avgKurs        = totalUsd > 0 ? totalIdr / totalUsd : KURS_BAWAAN
       const semangat       = reps.filter(r => r.skorSemangat).map(r => r.skorSemangat)
       const avgSemangat    = semangat.length ? (semangat.reduce((a, v) => a + v, 0) / semangat.length).toFixed(1) : null
 

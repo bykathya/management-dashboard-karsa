@@ -4,6 +4,7 @@ import { bestLevel, ROLE_LEVEL } from '../utils/roles.js'
 import { getKondisiTimMap } from '../utils/penilaianKader.js'
 import { STUDIO_DIHITUNG } from '../utils/kolaborasi.js'
 import { lingkupKeuangan, semuaDalamLingkup } from '../utils/lingkup.js'
+import { omsetKerjaBulan } from '../utils/dailySheet.js'
 
 // Deadline lapor studio = HARI TERAKHIR periode laporan yang lagi berjalan (periodeAkhir dari
 // getReportingPeriod) -- bisa minggu penuh Senin-Minggu (deadline Sabtu, kayak sebelumnya) ATAU
@@ -84,10 +85,8 @@ export const getEcosystem = async (req, res) => {
 
     const dihitungIds = new Set(studios.filter(s => s.hitungDiEkosistem).map(s => s.id))
     const weekMap  = Object.fromEntries(weekReports.map(r  => [r.studioId, r]))
-    const monthMap = {}
-    for (const r of monthReports.filter(r => isReportInMonth(r, bulanIni, tahunIni))) {
-      monthMap[r.studioId] = (monthMap[r.studioId] ?? 0) + r.totalUsd
-    }
+    // Omset bulan = total earning web kerja (sudah dibayar + belum), 2 Jan 2027
+    const monthMap = Object.fromEntries([...(await omsetKerjaBulan(prisma, { bulan: bulanIni, tahun: tahunIni, studioIds: studios.map(s => s.id) }))].map(([id, e]) => [id, e.usd]))
 
     const studioHealth = studios.map(s => {
       const week  = weekMap[s.studioId ?? s.id]

@@ -4,6 +4,7 @@ import { getKasMapForStudios } from '../utils/kas.js'
 import { bestLevel, ROLE_LEVEL } from '../utils/roles.js'
 import { lingkupKeuangan, filterStudioId, infoLingkup, semuaDalamLingkup } from '../utils/lingkup.js'
 import { STUDIO_DIHITUNG, LAPORAN_DIHITUNG, PERAN_DIHITUNG, userDihitung, studioKolaborasi } from '../utils/kolaborasi.js'
+import { omsetKerjaBulan, jumlahOmset } from '../utils/dailySheet.js'
 
 
 export const overview = async (req, res) => {
@@ -105,9 +106,13 @@ export const overview = async (req, res) => {
       ekuitasMap = Object.fromEntries(notes.map(n => [n.studioId, n.ekuitas ?? 0]))
     }
 
-    const omsetThisMonthUsd = omsetThisMonthReports
-      .filter(r => isReportInMonth(r, bulanIni, tahunIni))
-      .reduce((a, r) => a + r.totalUsd, 0)
+    // Omset bulanan = total earning web kerja (sudah dibayar + belum), 2 Jan 2027. Omset MINGGU INI tetap dari Laporan Omset.
+    const [kerjaIni, kerjaLalu] = await Promise.all([
+      omsetKerjaBulan(prisma, { bulan: bulanIni, tahun: tahunIni }),
+      omsetKerjaBulan(prisma, { bulan: bulanLalu, tahun: tahunLalu }),
+    ])
+    const idDihitung = [...circles, ...rumahUsahaList].flatMap(u => u.studios).map(st => st.id)
+    const omsetThisMonthUsd = jumlahOmset(kerjaIni, idDihitung.filter(id => lingkup.boleh(id))).usd
 
     // Performa gabungan per circle / rumah usaha (cuma buat yang boleh lihat omset). Studio aktif dihitung
     // sebagai pembagi kepatuhan lapor & rata-rata omset per studio.
@@ -115,13 +120,13 @@ export const overview = async (req, res) => {
       if (!bolehLihatOmset) return null
       const studioAktif = c.studios.filter(st => st.statusAktif)
       const rep = reportsCircle.filter(r => r.studio[field] === c.id)
-      const sum = (arr) => arr.reduce((a, r) => a + r.totalUsd, 0)
-      const repBulanIni    = rep.filter(r => isReportInMonth(r, bulanIni, tahunIni))
-      const omsetBulanIni  = sum(repBulanIni)
-      const omsetRp        = repBulanIni.reduce((a, r) => a + r.totalUsd * r.kurs, 0)
+      const idUnit         = c.studios.map(st => st.id)
+      const kerja          = jumlahOmset(kerjaIni, idUnit)
+      const omsetBulanIni  = kerja.usd
+      const omsetRp        = kerja.idr
       const kas            = studioAktif.reduce((a, st) => a + (kasMap[st.id] ?? 0), 0)
       const danaDiLuarKas  = studioAktif.reduce((a, st) => a + (ekuitasMap[st.id] ?? 0), 0)
-      const omsetBulanLalu = sum(rep.filter(r => isReportInMonth(r, bulanLalu, tahunLalu)))
+      const omsetBulanLalu = jumlahOmset(kerjaLalu, idUnit).usd
       const sudahLapor = new Set(
         rep.filter(r => r.periodeAwal >= weekStart).map(r => r.studioId)
       ).size
@@ -175,7 +180,7 @@ export const overview = async (req, res) => {
         return {
           id: st.id, nama: st.nama, mitra: st.mitraKolaborasi, circle: st.circle?.nama ?? null,
           sudahLapor: rep.some(r => r.periodeAwal >= awalPeriodeLapor),
-          omsetBulanIni: bolehLihatOmset && lingkup.boleh(st.id) ? rep.filter(r => isReportInMonth(r, bulanIni, tahunIni)).reduce((a, r) => a + r.totalUsd, 0) : null,
+          omsetBulanIni: bolehLihatOmset && lingkup.boleh(st.id) ? (kerjaIni.get(st.id)?.usd ?? 0) : null,
           kas: bolehLihatOmset && lingkup.boleh(st.id) ? (kasKol[st.id] ?? 0) : null,
         }
       })

@@ -7,6 +7,7 @@ import prisma from '../prisma.js'
 import { atasanStudio, adminKeuangan } from '../utils/roles.js'
 import { ORDER_KLIEN } from '../utils/produksi.js'
 import { KURS_BAWAAN } from '../utils/uang.js'
+import { earnUsd } from '../utils/dailySheet.js'
 
 const gagal = (res, kode, pesan) => res.status(kode).json({ success: false, message: pesan })
 const wrap = (fn) => async (req, res) => { try { await fn(req, res) } catch { gagal(res, 500, 'Terjadi kesalahan, coba lagi') } }
@@ -72,16 +73,17 @@ export const muat = wrap(async (req, res) => {
     prisma.posKas.findMany({ where: { studioId }, select: { rupiah: true, dolar: true, valid: true } }),
     prisma.weeklyReport.findFirst({ where: { studioId }, orderBy: { periodeAwal: 'desc' }, select: { kurs: true } }),
     prisma.akunProduksi.findMany({ where: { studioId }, select: { id: true, namaAkun: true, platform: true }, orderBy: { namaAkun: 'asc' } }),
-    prisma.orderProduksi.findMany({ where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, tanggalMasuk: { gte: awal, lt: akhir } }, select: { akunId: true, tanggalMasuk: true, nilaiKotor: true, nilaiUsd: true, kurs: true, statusBayar: true, partialUsd: true, tipUsd: true } }),
+    prisma.orderProduksi.findMany({ where: { ...ORDER_KLIEN, studioId, status: { not: 'BATAL' }, tanggalMasuk: { gte: awal, lt: akhir } }, select: { akunId: true, tanggalMasuk: true, nilaiKotor: true, nilaiUsd: true, kurs: true, statusBayar: true, partialUsd: true, tipUsd: true, akun: { select: { earnLunas: true, feePersen: true } } } }),
     prisma.ffKategori.count({ where: { studioId, ...sebelum } }),
   ])
   const kurs = kursLap?.kurs > 0 ? kursLap.kurs : KURS_BAWAAN
   const namaOrang = new Map(orang.map(o => [o.id, o.nama]))
   const kas = rekening.reduce((s, r) => s + r.saldo, 0), ekuitas = pos.reduce((s, x) => s + (x.dolar > 0 ? x.dolar * kurs : x.rupiah), 0)
   const semuaPos = [...rekening, ...pos]
-  // Omset per akun per minggu (W1 = tgl 1–7, W2 = 8–14, W3 = 15–21, W4 = 22–akhir), uang masuk seperti Daily Sheet
+  // Omset per akun per minggu (W1 = tgl 1–7, W2 = 8–14, W3 = 15–21, W4 = 22–akhir). 2 Jan 2027: total earning web kerja
+  // (semua order, sudah dibayar maupun belum, + tip), sama dengan Daily Sheet.
   const tglWib = (d) => Number(new Date(new Date(d).getTime() + 7 * 3600000).toISOString().slice(8, 10))
-  const masuk = (o) => (o.statusBayar === 'LUNAS' ? (o.nilaiUsd ?? o.nilaiKotor / (o.kurs > 0 ? o.kurs : kurs)) : (o.partialUsd ?? 0)) + (o.tipUsd ?? 0)
+  const masuk = (o) => earnUsd(o, kurs)
   const omset = akun.map(a => {
     const w = [0, 0, 0, 0]
     for (const o of orders) if (o.akunId === a.id) w[Math.min(3, Math.floor((tglWib(o.tanggalMasuk) - 1) / 7))] += masuk(o)
