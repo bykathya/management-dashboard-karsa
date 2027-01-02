@@ -469,7 +469,7 @@ export const getLaporanProgres = async (req, res) => {
         prisma.danaPengembanganUnit.findMany({
           select: { modalAwalUsd: true, laporan: { where: { periodeAwal: { lte: akhirBulan } }, orderBy: { periodeAwal: 'desc' }, take: 1, select: { equityUsd: true } } },
         }),
-        prisma.danaPengembanganPool.findFirst({ select: { kurs: true } }),
+        prisma.danaPengembanganPool.findFirst({ select: { kurs: true, totalPoolUsd: true } }),
         // Dana Circle / Rumah Usaha = laporan dana TERAKHIR dalam bulan itu (sama dengan Dashboard).
         prisma.orgFundReport.findMany({
           where: { periodeAwal: { gte: new Date(tahun, bulan - 1, 1), lte: new Date(tahun, bulan, 0, 23, 59, 59) } },
@@ -485,7 +485,9 @@ export const getLaporanProgres = async (req, res) => {
       const danaRumahUsaha = rp(Object.values(terakhirRumah).reduce((a, v) => a + v, 0))
       const danaForum = rp(dataBulan?.danaForum ?? 0)
       const danaBerkah = rp(dataBulan?.danaBerkah ?? 0)
+      // 2 Jan 2027: seluruh dana = nilai terkini semua unit + sisa Dana Awal yang belum dialokasikan ke unit
       const dpUsd = dpUnits.reduce((a, u) => a + (u.laporan[0]?.equityUsd ?? u.modalAwalUsd), 0)
+        + Math.max(0, (dpPool?.totalPoolUsd ?? 0) - dpUnits.reduce((a, u) => a + u.modalAwalUsd, 0))
       const danaPengembangan = rp(dpUsd * (dpPool?.kurs ?? 17000))
       const danaPE = rp(dataBulan?.danaPE ?? 0)
       const ekuitasUsaha = kasUsaha + luarKas
