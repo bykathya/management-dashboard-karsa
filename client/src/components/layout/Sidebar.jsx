@@ -22,7 +22,7 @@ function SaklarTema() {
 export const NAV = [
   {
     section: 'Khusus',
-    roles: ['PENGELOLA_DANA'],
+    roles: ['PENGELOLA_DANA', 'ADVISOR', 'KEPALA_EKOSISTEM'],
     items: [
       { id: 'DanaPengembangan', label: 'Dana Pengembangan' },
     ],

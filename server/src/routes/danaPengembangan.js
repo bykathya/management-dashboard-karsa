@@ -9,7 +9,8 @@ import { authenticate } from '../middleware/auth.js'
 import { checkRole } from '../middleware/checkRole.js'
 
 const router = Router()
-const onlyPengelola = checkRole(['PENGELOLA_DANA']) // TIDAK ada bypass admin — sengaja isolated
+// 2 Jan 2027 (Kepala Circle): Super Admin (Advisor/Kepala Ekosistem) juga boleh membuka & mengisi Dana Pengembangan.
+const onlyPengelola = checkRole(['PENGELOLA_DANA', 'ADVISOR', 'KEPALA_EKOSISTEM'])
 
 router.get('/pool', authenticate, onlyPengelola, getPool)
 router.put('/pool', authenticate, onlyPengelola, updatePool)
