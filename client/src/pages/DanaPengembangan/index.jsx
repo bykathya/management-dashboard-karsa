@@ -2,6 +2,12 @@ import { useState, useRef, useEffect } from 'react'
 import { useApi } from '../../hooks/useApi'
 import api from '../../services/api'
 import { formatRp, formatUSD, formatTanggalPendek } from '../../utils/format'
+
+// 2 Jan 2027 (Kepala Circle): dana boleh dicatat langsung dalam RUPIAH. Tanda = kurs pool 1 (1 "satuan" = Rp 1),
+// jadi semua hitungan lain (Executive Summary, Dashboard: nilai × kurs) tetap benar tanpa ubah data. Label & format ikut.
+let RUPIAH = false
+const uang = (n) => (RUPIAH ? formatRp(n) : formatUSD(n))
+const MU = () => (RUPIAH ? 'Rp' : 'USD')
 import ItemRingkas from '../../components/common/ItemRingkas'
 
 const TIPE_LABEL = {
@@ -94,8 +100,8 @@ function EquityChart({ points }) {
         ))}
       </svg>
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-muted)', marginTop: 6 }}>
-        <span>{formatTanggalPendek(points[0].tanggal)} — {formatUSD(points[0].totalEquityUsd)}</span>
-        <span>{formatTanggalPendek(points[points.length - 1].tanggal)} — {formatUSD(points[points.length - 1].totalEquityUsd)}</span>
+        <span>{formatTanggalPendek(points[0].tanggal)} — {uang(points[0].totalEquityUsd)}</span>
+        <span>{formatTanggalPendek(points[points.length - 1].tanggal)} — {uang(points[points.length - 1].totalEquityUsd)}</span>
       </div>
     </div>
   )
@@ -108,6 +114,7 @@ export default function DanaPengembangan() {
   const { data: timeline } = useApi('/api/dana-pengembangan/timeline')
 
   const kurs = pool?.kurs ?? 17000
+  RUPIAH = kurs === 1
   const totalEquityUsd = (units ?? []).reduce((a, u) => a + equityUnit(u), 0)
   const totalPlUsd     = (units ?? []).reduce((a, u) => a + plUnit(u), 0)
 
@@ -173,7 +180,7 @@ export default function DanaPengembangan() {
     e.preventDefault()
     setError(null)
     try {
-      await api.put('/api/dana-pengembangan/pool', poolForm)
+      await api.put('/api/dana-pengembangan/pool', Number(poolForm.kurs) === 1 ? { ...poolForm, totalPool: poolForm.totalPoolUsd } : poolForm)
       setEditPool(false)
       refetchPool()
     } catch (err) {
@@ -238,7 +245,7 @@ export default function DanaPengembangan() {
       <div className="page-header page-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
         <div>
           <h1>Dana Pengembangan</h1>
-          <p>Khusus Pengelola Dana. Modal dan saldo dicatat dalam USD, dirupiahkan dengan kurs di bawah.</p>
+          <p>{RUPIAH ? 'Modal dan saldo dicatat dalam Rupiah.' : 'Modal dan saldo dicatat dalam USD, dirupiahkan dengan kurs di bawah.'}</p>
         </div>
         <button className="btn btn-ghost" onClick={exportPdf} disabled={pdfLoading || unitsLoading} style={{ whiteSpace: 'nowrap' }}>
           {pdfLoading ? 'Membuat PDF...' : '⬇ Export PDF'}
@@ -253,11 +260,11 @@ export default function DanaPengembangan() {
           <span className="card-title">Total Equity Ekosistem</span>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px,1fr))', gap: 16, marginBottom: 18 }}>
-          <Stat label="Equity Dana Pengembangan Saat Ini" value={formatUSD(totalEquityUsd)} color="var(--text)" />
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', alignSelf: 'end', marginBottom: 3, minWidth: 0, overflowWrap: 'anywhere' }}>≈ {formatRp(totalEquityUsd * kurs)}</div>
+          <Stat label="Equity Dana Pengembangan Saat Ini" value={uang(totalEquityUsd)} color="var(--text)" />
+          {!RUPIAH && <div style={{ fontSize: 12, color: 'var(--text-muted)', alignSelf: 'end', marginBottom: 3, minWidth: 0, overflowWrap: 'anywhere' }}>≈ {formatRp(totalEquityUsd * kurs)}</div>}
           <Stat
             label="Total P/L (Lika-Liku)"
-            value={`${totalPlUsd >= 0 ? '▲' : '▼'} ${formatUSD(Math.abs(totalPlUsd))}`}
+            value={`${totalPlUsd >= 0 ? '▲' : '▼'} ${uang(Math.abs(totalPlUsd))}`}
             color={totalPlUsd >= 0 ? 'var(--green)' : 'var(--red)'}
           />
         </div>
@@ -279,12 +286,13 @@ export default function DanaPengembangan() {
         {!poolLoading && !editPool && (
           <>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px,1fr))', gap: 16 }}>
-              <Stat label="Dana Awal" value={formatUSD(pool?.totalPoolUsd)} color="var(--accent-light)" />
-              <Stat label="Sudah Dialokasikan" value={formatUSD(pool?.totalAlokasiUsd)} color="var(--cyan)" />
-              <Stat label="Belum Dialokasikan" value={formatUSD(pool?.sisaBelumDialokasikanUsd)} color="var(--green)" />
+              <Stat label="Dana Awal" value={uang(pool?.totalPoolUsd)} color="var(--accent-light)" />
+              <Stat label="Sudah Dialokasikan" value={uang(pool?.totalAlokasiUsd)} color="var(--cyan)" />
+              <Stat label="Belum Dialokasikan" value={uang(pool?.sisaBelumDialokasikanUsd)} color="var(--green)" />
             </div>
             <div style={{ marginTop: 14, fontSize: 12, color: 'var(--text-muted)' }}>
-              Setara Rp {formatRp(pool?.totalPool)} saat pertama disisihkan · Kurs live saat ini: <strong style={{ color: 'var(--text)' }}>1 USD = {formatRp(kurs)}</strong> (≈ {formatRp(pool?.sisaBelumDialokasikan)} belum dialokasikan)
+              {RUPIAH ? 'Dicatat dalam Rupiah.' : <>Setara Rp {formatRp(pool?.totalPool)} saat pertama disisihkan · Kurs live saat ini: <strong style={{ color: 'var(--text)' }}>1 USD = {formatRp(kurs)}</strong> (≈ {formatRp(pool?.sisaBelumDialokasikan)} belum dialokasikan)
+            </>}
             </div>
           </>
         )}
@@ -293,7 +301,16 @@ export default function DanaPengembangan() {
           <form onSubmit={submitPool}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px,1fr))', gap: 14, marginBottom: 12 }}>
               <div className="form-group">
-                <label className="form-label">Dana Awal (USD) *</label>
+                <label className="form-label">Dicatat dalam *</label>
+                <select className="form-input" value={Number(poolForm.kurs) === 1 ? 'IDR' : 'USD'}
+                  onChange={(e) => setPoolForm((f) => ({ ...f, kurs: e.target.value === 'IDR' ? 1 : (Number(f.kurs) > 1 ? f.kurs : 17000) }))}>
+                  <option value="IDR">Rupiah (Rp)</option>
+                  <option value="USD">Dolar (USD) + kurs</option>
+                </select>
+                <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Rupiah: semua modal, equity & transaksi diisi dalam Rp</span>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Dana Awal ({Number(poolForm.kurs) === 1 ? 'Rp' : 'USD'}) *</label>
                 <input
                   type="number" min="0" step="0.01" className="form-input" required
                   value={poolForm.totalPoolUsd}
@@ -301,6 +318,7 @@ export default function DanaPengembangan() {
                 />
                 <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Angka utama — isi langsung, jangan dihitung dari kurs</span>
               </div>
+              {Number(poolForm.kurs) !== 1 && <>
               <div className="form-group">
                 <label className="form-label">Setara Rp Saat Itu</label>
                 <InputRp value={poolForm.totalPool} onChange={(v) => setPoolForm((f) => ({ ...f, totalPool: v }))} />
@@ -315,6 +333,7 @@ export default function DanaPengembangan() {
                 />
                 <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Buat konversi Rp tampilan equity terkini semua unit</span>
               </div>
+              </>}
             </div>
             <div className="form-group" style={{ marginBottom: 12 }}>
               <label className="form-label">Catatan</label>
@@ -343,7 +362,7 @@ export default function DanaPengembangan() {
                 <tr>
                   <th style={{ width: 44 }}>#</th><th style={{ width: 140, overflow: 'hidden', textOverflow: 'ellipsis' }}>Nama</th>
                   <th style={{ width: 90 }}>Tipe</th><th style={{ width: 110, overflow: 'hidden', textOverflow: 'ellipsis' }}>Pengelola</th>
-                  <th style={{ width: 100 }}>Modal Awal</th><th style={{ width: 100 }}>Equity (USD)</th>
+                  <th style={{ width: 100 }}>Modal Awal</th><th style={{ width: 100 }}>Equity ({MU()})</th>
                   <th style={{ width: 110 }}>Equity (IDR)</th><th style={{ width: 86 }}>P/L</th>
                 </tr>
               </thead>
@@ -359,11 +378,11 @@ export default function DanaPengembangan() {
                         <td>{u.nama}{!u.statusAktif && <span className="badge danger" style={{ marginLeft: 6 }}>Nonaktif</span>}</td>
                         <td><span className="badge purple">{TIPE_LABEL[u.tipe]}</span></td>
                         <td>{u.pengelola.nama}</td>
-                        <td>{formatUSD(u.modalAwalUsd)}</td>
-                        <td style={{ fontWeight: 700 }}>{formatUSD(u._equity)}</td>
+                        <td>{uang(u.modalAwalUsd)}</td>
+                        <td style={{ fontWeight: 700 }}>{uang(u._equity)}</td>
                         <td style={{ color: 'var(--text-muted)' }}>{formatRp(u._equity * kurs)}</td>
                         <td style={{ color: pl >= 0 ? 'var(--green)' : 'var(--red)', fontWeight: 600 }}>
-                          {pl >= 0 ? '▲' : '▼'} {formatUSD(Math.abs(pl))}
+                          {pl >= 0 ? '▲' : '▼'} {uang(Math.abs(pl))}
                         </td>
                       </tr>
                     )
@@ -384,8 +403,8 @@ export default function DanaPengembangan() {
                     judul={<>{u.nama}{!u.statusAktif && <span className="badge danger" style={{ marginLeft: 6 }}>Nonaktif</span>}</>}
                     sub={`${TIPE_LABEL[u.tipe]} · ${u.pengelola.nama}`}
                     nilai={<>
-                      {formatUSD(u._equity)}
-                      <span style={{ display: 'block', fontSize: 11, color: pl >= 0 ? 'var(--green)' : 'var(--red)', fontWeight: 600 }}>{pl >= 0 ? '▲' : '▼'} {formatUSD(Math.abs(pl))}</span>
+                      {uang(u._equity)}
+                      <span style={{ display: 'block', fontSize: 11, color: pl >= 0 ? 'var(--green)' : 'var(--red)', fontWeight: 600 }}>{pl >= 0 ? '▲' : '▼'} {uang(Math.abs(pl))}</span>
                     </>} />
                 )
               })}
@@ -434,7 +453,7 @@ export default function DanaPengembangan() {
               </select>
             </div>
             <div className="form-group">
-              <label className="form-label">Modal Awal (USD) *</label>
+              <label className="form-label">Modal Awal ({MU()}) *</label>
               <input
                 type="number" min="0" step="0.01" className="form-input" required
                 value={unitForm.modalAwalUsd}
@@ -484,7 +503,7 @@ export default function DanaPengembangan() {
                     </select>
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Modal Awal (USD) *</label>
+                    <label className="form-label">Modal Awal ({MU()}) *</label>
                     <input type="number" min="0" step="0.01" className="form-input" required value={editUnitForm.modalAwalUsd}
                       onChange={(e) => setEditUnitForm((f) => ({ ...f, modalAwalUsd: e.target.value }))} />
                   </div>
@@ -514,14 +533,14 @@ export default function DanaPengembangan() {
 
               <div style={{ fontSize: 12, color: 'var(--text-muted)', margin: '10px 0 14px' }}>Pengelola: {u.pengelola.nama}</div>
 
-              <Stat label="Equity Terkini" value={formatUSD(equityUsd)} color="var(--text)" />
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>≈ {formatRp(equityUsd * kurs)}</div>
+              <Stat label="Equity Terkini" value={uang(equityUsd)} color="var(--text)" />
+              {!RUPIAH && <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>≈ {formatRp(equityUsd * kurs)}</div>}
               <div style={{ fontSize: 12, fontWeight: 600, color: plTotalUsd >= 0 ? 'var(--green)' : 'var(--red)', marginTop: 8 }}>
-                P/L {plTotalUsd >= 0 ? '▲' : '▼'} {formatUSD(Math.abs(plTotalUsd))} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>dari modal awal {formatUSD(u.modalAwalUsd)}</span>
+                P/L {plTotalUsd >= 0 ? '▲' : '▼'} {uang(Math.abs(plTotalUsd))} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>dari modal awal {uang(u.modalAwalUsd)}</span>
               </div>
               {(u.totalWithdrawUsd > 0 || u.totalDepositUsd > 0) && (
                 <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
-                  (sudah disesuaikan: {u.totalWithdrawUsd > 0 && `+${formatUSD(u.totalWithdrawUsd)} withdraw`}{u.totalWithdrawUsd > 0 && u.totalDepositUsd > 0 && ', '}{u.totalDepositUsd > 0 && `-${formatUSD(u.totalDepositUsd)} deposit`})
+                  (sudah disesuaikan: {u.totalWithdrawUsd > 0 && `+${uang(u.totalWithdrawUsd)} withdraw`}{u.totalWithdrawUsd > 0 && u.totalDepositUsd > 0 && ', '}{u.totalDepositUsd > 0 && `-${uang(u.totalDepositUsd)} deposit`})
                 </div>
               )}
               <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 6 }}>
@@ -626,7 +645,7 @@ function UnitDetail({ unitId, unitNama, modalAwalUsd, kurs, onClose, onChanged }
 
   const hapusLaporan = async (l) => {
     const periode = `${formatTanggalPendek(l.periodeAwal)} – ${formatTanggalPendek(l.periodeAkhir)}`
-    if (!confirm(`Hapus laporan periode ${periode} (equity ${formatUSD(l.equityUsd)})?`)) return
+    if (!confirm(`Hapus laporan periode ${periode} (equity ${uang(l.equityUsd)})?`)) return
     await api.delete(`/api/dana-pengembangan/laporan/${l.id}`)
     refetch()
     onChanged()
@@ -659,7 +678,7 @@ function UnitDetail({ unitId, unitNama, modalAwalUsd, kurs, onClose, onChanged }
           onChange={(e) => setEditLaporanForm((f) => ({ ...f, periodeAkhir: e.target.value }))} />
       </div>
       <div className="form-group">
-        <label className="form-label">Equity (USD)</label>
+        <label className="form-label">Equity ({MU()})</label>
         <input type="number" min="0" step="0.01" className="form-input" required value={editLaporanForm.equityUsd}
           onChange={(e) => setEditLaporanForm((f) => ({ ...f, equityUsd: e.target.value }))} />
       </div>
@@ -702,7 +721,7 @@ function UnitDetail({ unitId, unitNama, modalAwalUsd, kurs, onClose, onChanged }
             </div>
           </div>
           <div className="form-group">
-            <label className="form-label">Equity Terkini (USD) *</label>
+            <label className="form-label">Equity Terkini ({MU()}) *</label>
             <input type="number" min="0" step="0.01" className="form-input" required value={form.equityUsd}
               onChange={(e) => setForm((f) => ({ ...f, equityUsd: e.target.value }))} />
           </div>
@@ -734,13 +753,13 @@ function UnitDetail({ unitId, unitNama, modalAwalUsd, kurs, onClose, onChanged }
               return (
                 <tr key={l.id}>
                   <td>{formatTanggalPendek(l.periodeAwal)} – {formatTanggalPendek(l.periodeAkhir)}</td>
-                  <td>{formatUSD(l.equityUsd)}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>≈ {formatRp(l.equityUsd * kurs)}</div></td>
+                  <td>{uang(l.equityUsd)}{!RUPIAH && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>≈ {formatRp(l.equityUsd * kurs)}</div>}</td>
                   <td style={{ color: plUsd >= 0 ? 'var(--green)' : 'var(--red)', fontWeight: 600 }}>
-                    {plUsd >= 0 ? '▲' : '▼'} {formatUSD(Math.abs(plUsd))}
+                    {plUsd >= 0 ? '▲' : '▼'} {uang(Math.abs(plUsd))}
                     <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 400 }}>≈ {formatRp(Math.abs(plUsd) * kurs)}</div>
                     {(withdrawPeriode > 0 || depositPeriode > 0) && (
                       <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 400 }}>
-                        (sudah disesuaikan{withdrawPeriode > 0 && `, +${formatUSD(withdrawPeriode)} WD`}{depositPeriode > 0 && `, -${formatUSD(depositPeriode)} deposit`})
+                        (sudah disesuaikan{withdrawPeriode > 0 && `, +${uang(withdrawPeriode)} WD`}{depositPeriode > 0 && `, -${uang(depositPeriode)} deposit`})
                       </div>
                     )}
                   </td>
@@ -765,8 +784,8 @@ function UnitDetail({ unitId, unitNama, modalAwalUsd, kurs, onClose, onChanged }
         {!loading && rowsView.map(({ l, withdrawPeriode, depositPeriode, plUsd }) => (
           <ItemRingkas key={l.id} selaluBuka={editingLaporanId === l.id}
             judul={`${formatTanggalPendek(l.periodeAwal)} – ${formatTanggalPendek(l.periodeAkhir)}`}
-            sub={`Equity ${formatUSD(l.equityUsd)}`}
-            nilai={<span style={{ color: plUsd >= 0 ? 'var(--green)' : 'var(--red)' }}>{plUsd >= 0 ? '▲' : '▼'} {formatUSD(Math.abs(plUsd))}</span>}>
+            sub={`Equity ${uang(l.equityUsd)}`}
+            nilai={<span style={{ color: plUsd >= 0 ? 'var(--green)' : 'var(--red)' }}>{plUsd >= 0 ? '▲' : '▼'} {uang(Math.abs(plUsd))}</span>}>
             {editingLaporanId === l.id ? (
               <EditLaporanForm l={l} />
             ) : (
@@ -774,18 +793,18 @@ function UnitDetail({ unitId, unitNama, modalAwalUsd, kurs, onClose, onChanged }
                 <div className="data-card-row">
                   <span className="data-card-label">Equity</span>
                   <span className="data-card-value">
-                    {formatUSD(l.equityUsd)}
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>≈ {formatRp(l.equityUsd * kurs)}</div>
+                    {uang(l.equityUsd)}
+                    {!RUPIAH && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>≈ {formatRp(l.equityUsd * kurs)}</div>}
                   </span>
                 </div>
                 <div className="data-card-row">
                   <span className="data-card-label">P/L Mingguan</span>
                   <span className="data-card-value" style={{ color: plUsd >= 0 ? 'var(--green)' : 'var(--red)', fontWeight: 600 }}>
-                    {plUsd >= 0 ? '▲' : '▼'} {formatUSD(Math.abs(plUsd))}
+                    {plUsd >= 0 ? '▲' : '▼'} {uang(Math.abs(plUsd))}
                     <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 400 }}>≈ {formatRp(Math.abs(plUsd) * kurs)}</div>
                     {(withdrawPeriode > 0 || depositPeriode > 0) && (
                       <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 400 }}>
-                        (disesuaikan{withdrawPeriode > 0 && `, +${formatUSD(withdrawPeriode)} WD`}{depositPeriode > 0 && `, -${formatUSD(depositPeriode)} deposit`})
+                        (disesuaikan{withdrawPeriode > 0 && `, +${uang(withdrawPeriode)} WD`}{depositPeriode > 0 && `, -${uang(depositPeriode)} deposit`})
                       </div>
                     )}
                   </span>
@@ -830,7 +849,7 @@ function TransaksiSection({ unitId, kurs }) {
   }
 
   const hapus = async (t) => {
-    const label = `${t.tipe === 'DEPOSIT' ? 'Deposit' : 'Withdraw'} ${formatUSD(t.jumlahUsd)} tgl ${formatTanggalPendek(t.tanggal)}`
+    const label = `${t.tipe === 'DEPOSIT' ? 'Deposit' : 'Withdraw'} ${uang(t.jumlahUsd)} tgl ${formatTanggalPendek(t.tanggal)}`
     if (!confirm(`Hapus transaksi "${label}"?`)) return
     await api.delete(`/api/dana-pengembangan/transaksi/${t.id}`)
     refetch()
@@ -846,7 +865,7 @@ function TransaksiSection({ unitId, kurs }) {
         <span className="card-title">Riwayat Deposit &amp; Withdraw</span>
         {rows.length > 0 && (
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-            Deposit: <strong style={{ color: 'var(--green)' }}>{formatUSD(totalDepositUsd)}</strong> · Withdraw: <strong style={{ color: 'var(--red)' }}>{formatUSD(totalWithdrawUsd)}</strong>
+            Deposit: <strong style={{ color: 'var(--green)' }}>{uang(totalDepositUsd)}</strong> · Withdraw: <strong style={{ color: 'var(--red)' }}>{uang(totalWithdrawUsd)}</strong>
           </span>
         )}
       </div>
@@ -862,8 +881,8 @@ function TransaksiSection({ unitId, kurs }) {
               <tr key={t.id}>
                 <td>{formatTanggalPendek(t.tanggal)}</td>
                 <td><span className={`badge ${t.tipe === 'DEPOSIT' ? 'success' : 'danger'}`}>{t.tipe === 'DEPOSIT' ? 'Deposit' : 'Withdraw'}</span></td>
-                <td>{formatUSD(t.jumlahUsd)}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>≈ {formatRp(t.jumlahUsd * t.kurs)}</div></td>
-                <td style={{ color: 'var(--text-muted)' }}>1 USD = {formatRp(t.kurs)}</td>
+                <td>{uang(t.jumlahUsd)}{!RUPIAH && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>≈ {formatRp(t.jumlahUsd * t.kurs)}</div>}</td>
+                <td style={{ color: 'var(--text-muted)' }}>{RUPIAH ? '—' : `1 USD = ${formatRp(t.kurs)}`}</td>
                 <td>{t.keterangan || '—'}</td>
                 <td><span className="card-action" style={{ color: 'var(--red)' }} onClick={() => hapus(t)}>Hapus</span></td>
               </tr>
@@ -879,14 +898,14 @@ function TransaksiSection({ unitId, kurs }) {
         {!loading && rows.map((t) => (
           <ItemRingkas key={t.id} judul={formatTanggalPendek(t.tanggal)}
             sub={t.tipe === 'DEPOSIT' ? 'Deposit' : 'Withdraw'}
-            nilai={<span style={{ color: t.tipe === 'DEPOSIT' ? 'var(--green)' : 'var(--red)' }}>{formatUSD(t.jumlahUsd)}</span>}>
+            nilai={<span style={{ color: t.tipe === 'DEPOSIT' ? 'var(--green)' : 'var(--red)' }}>{uang(t.jumlahUsd)}</span>}>
             <div className="data-card-row">
               <span className="data-card-label">Jumlah (Rp)</span>
-              <span className="data-card-value">≈ {formatRp(t.jumlahUsd * t.kurs)}</span>
+              {!RUPIAH && <span className="data-card-value">≈ {formatRp(t.jumlahUsd * t.kurs)}</span>}
             </div>
             <div className="data-card-row">
               <span className="data-card-label">Kurs Saat Itu</span>
-              <span className="data-card-value" style={{ color: 'var(--text-muted)' }}>1 USD = {formatRp(t.kurs)}</span>
+              <span className="data-card-value" style={{ color: 'var(--text-muted)' }}>{RUPIAH ? '—' : `1 USD = ${formatRp(t.kurs)}`}</span>
             </div>
             <div className="data-card-row">
               <span className="data-card-label">Keterangan</span>
@@ -921,16 +940,16 @@ function TransaksiSection({ unitId, kurs }) {
           </div>
           <div className="form-field-pair">
             <div className="form-group">
-              <label className="form-label">Jumlah (USD) *</label>
+              <label className="form-label">Jumlah ({MU()}) *</label>
               <input type="number" min="0" step="0.01" className="form-input" required value={form.jumlahUsd}
                 onChange={(e) => setForm((f) => ({ ...f, jumlahUsd: e.target.value }))} />
             </div>
-            <div className="form-group">
+            {!RUPIAH && <div className="form-group">
               <label className="form-label">Kurs Saat Ini Terjadi *</label>
               <input type="number" min="1" className="form-input" required value={form.kurs}
                 onChange={(e) => setForm((f) => ({ ...f, kurs: e.target.value }))} />
               <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Default dari kurs live, boleh diganti kalau beda</span>
-            </div>
+            </div>}
           </div>
           <div className="form-group">
             <label className="form-label">Keterangan</label>

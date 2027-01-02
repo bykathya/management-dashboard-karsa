@@ -8,8 +8,11 @@ const TIPE_LABEL = {
   LAINNYA:       'Lainnya',
 }
 
+// 2 Jan 2027: kurs pool 1 = dana dicatat dalam Rupiah (lihat pages/DanaPengembangan)
+let RUPIAH = false
 function fmtUsd(n) {
   const v = Number(n) || 0
+  if (RUPIAH) return `Rp ${Math.round(v).toLocaleString('id-ID')}`
   return `$${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 function fmtRpShort(n) {
@@ -86,7 +89,7 @@ function SummaryPage({ pool, units, generatedAt }) {
         ))}
       </View>
       <Text style={{ fontSize: 9, color: C.gray, marginBottom: 20 }}>
-        Kurs live saat laporan dibuat: 1 USD = {fmtRpShort(kurs)}
+        {RUPIAH ? 'Dicatat dalam Rupiah' : `Kurs live saat laporan dibuat: 1 USD = ${fmtRpShort(kurs)}`}
       </Text>
 
       {/* Ringkasan Unit table */}
@@ -184,6 +187,7 @@ function UnitDetailPage({ unit, laporan, transaksi }) {
 }
 
 export default function DanaPengembanganPDF({ pool, units, laporanByUnit, transaksiByUnit, generatedAt }) {
+  RUPIAH = (pool?.kurs ?? 17000) === 1
   return (
     <Document title={`${ECOSYSTEM_NAME} Dana Pengembangan - ${generatedAt}`} author={ECOSYSTEM_NAME_FULL}>
       <SummaryPage pool={pool} units={units} generatedAt={generatedAt} />
