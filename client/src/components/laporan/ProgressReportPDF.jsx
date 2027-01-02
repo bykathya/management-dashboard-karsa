@@ -99,7 +99,7 @@ function HalamanAngkaUtama({ e, lingkupNama, bulanLabel, bulanNama }) {
     { e: '💰', label: 'Total Kas Usaha', nilai: rp(e.kasUsaha), sub: 'Saldo rekening bank hari ini, seluruh unit usaha' },
     { e: '🏢', label: 'Total Ekuitas Usaha', nilai: rp(e.ekuitasUsaha), sub: 'Kas + dana di luar kas' },
     { e: '🧮', label: 'Total CPM', nilai: rp(e.cpm), sub: 'Biaya operasional rutin per bulan' },
-    { e: '🌱', label: 'Dana Pengembangan', nilai: rp(e.danaPengembangan), sub: 'Nilai terkini seluruh unit dana' },
+    { e: '🌱', label: 'Dana Pengembangan', nilai: rp(e.danaPengembangan), sub: 'Modal investasi copy trading' },
     { e: '💼', label: 'Dana PE', nilai: rp(e.danaPE), sub: e.danaPEDari ? `Dana Private Equity · data terakhir ${NAMA_BULAN_PENDEK[e.danaPEDari.bulan - 1]} ${e.danaPEDari.tahun}` : 'Dana Private Equity' },
     { e: '🏦', label: 'Total Ekuitas Ekosistem', nilai: rp(e.ekuitasEkosistem), sub: 'Ekuitas Usaha + Dana PE + Forum + Berkah', sub2: '+ Dana Circle & Rumah Usaha + Dana Pengembangan', sorot: true },
   ]

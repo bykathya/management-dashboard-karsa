@@ -35,7 +35,7 @@ function HalamanProgres({ d, bersama }) {
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <KartuAngka e="🏦" label="Total Kas Usaha" nilai={rp(t.kas)} sub="Saldo rekening semua studio" lebar={kolW} tinggi={140} besar={22} />
         <KartuAngka e="💰" label="Total Ekuitas Usaha" nilai={rp(t.ekuitas)} sub="Kas + dana ditahan" lebar={kolW} tinggi={140} besar={22} sorot />
-        <KartuAngka e="🌱" label="Dana Pengembangan" nilai={rp(t.danaPengembangan)} sub="Nilai terkini seluruh unit dana" lebar={kolW} tinggi={140} besar={22} />
+        <KartuAngka e="🌱" label="Dana Pengembangan" nilai={rp(t.danaPengembangan)} sub="Modal investasi copy trading" lebar={kolW} tinggi={140} besar={22} />
         <KartuAngka e="💼" label="Dana PE" nilai={rp(t.danaPE)} sub={`Dana Private Equity${dpDari}`} lebar={kolW} tinggi={140} besar={22} />
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 24 }}>
