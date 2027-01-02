@@ -65,7 +65,8 @@ export const updatePool = async (req, res) => {
 export const getPengelolaList = async (req, res) => {
   try {
     const roles = await prisma.userRole.findMany({
-      where: { roleType: 'PENGELOLA_DANA' },
+      // 2 Jan 2027: Super Admin (Advisor/Kepala Ekosistem) juga bisa dipilih jadi pengelola unit dana
+      where: { roleType: { in: ['PENGELOLA_DANA', 'ADVISOR', 'KEPALA_EKOSISTEM'] }, user: { statusAktif: true } },
       include: { user: { select: { id: true, nama: true } } },
     })
     const unique = Object.values(Object.fromEntries(roles.map((r) => [r.user.id, r.user])))
